@@ -8,8 +8,7 @@ classdef DemoToursTest < matlab.unittest.TestCase
 %   A tour is text and data about other code, which changes without the
 %   tour noticing: a renamed button would leave a step outlining nothing,
 %   a reordered template would open a dialog with another step's settings,
-%   a step taken out would leave the next one's Show me saying its node is
-%   missing. These cases catch each of those without running the app.
+%   a step taken out would leave the next one saying its node is missing. These cases catch each of those without running the app.
 %
 %   Run with: runtests('tests/DemoToursTest.m').
 %
@@ -88,11 +87,11 @@ classdef DemoToursTest < matlab.unittest.TestCase
             routed = testCase.routedActions();
             for tour = testCase.Tours
                 for k = 1:numel(tour.steps)
-                    s = tour.steps(k).show;
+                    s = tour.steps(k).does;
                     if ~isempty(s) && strcmp(s.kind, 'ribbon')
-                        where = sprintf('%s step %d presses "%s"', tour.id, k, s.action);
-                        testCase.verifyTrue(ismember(s.action, buttons), [where ', not on the ribbon.']);
-                        testCase.verifyTrue(ismember(s.action, routed), [where ', which onRibbonAction does not handle.']);
+                        where = sprintf('%s step %d presses "%s"', tour.id, k, s.button);
+                        testCase.verifyTrue(ismember(s.button, buttons), [where ', not on the ribbon.']);
+                        testCase.verifyTrue(ismember(s.button, routed), [where ', which onRibbonAction does not handle.']);
                     end
                 end
             end
@@ -110,7 +109,7 @@ classdef DemoToursTest < matlab.unittest.TestCase
         %   which a reordered template would shift.
             for tour = testCase.Tours
                 for k = 1:numel(tour.steps)
-                    s = tour.steps(k).show;
+                    s = tour.steps(k).does;
                     if isempty(s) || ~strcmp(s.kind, 'transform')
                         continue;
                     end
@@ -134,13 +133,13 @@ classdef DemoToursTest < matlab.unittest.TestCase
         end
 
         function everyNodeAStepWorksOnIsMadeBeforeIt(testCase)
-        %EVERYNODEASTEPWORKSONISMADEBEFOREIT  Followed with Show me from the
+        %EVERYNODEASTEPWORKSONISMADEBEFOREIT  Followed with Next from the
         %   start, no step finds its node missing: each is the recording, or
         %   made by a step before it, as the step's label predicts.
             for tour = testCase.Tours
                 made = {{}};   % the recording
                 for k = 1:numel(tour.steps)
-                    s = tour.steps(k).show;
+                    s = tour.steps(k).does;
                     if isempty(s) || ~iscell(s.node)
                         continue;
                     end
@@ -162,7 +161,7 @@ classdef DemoToursTest < matlab.unittest.TestCase
         function everyTemplateIsInTheLibrary(testCase)
             for tour = testCase.Tours
                 for k = 1:numel(tour.steps)
-                    s = tour.steps(k).show;
+                    s = tour.steps(k).does;
                     if ~isempty(s) && ~isempty(s.template)
                         testCase.verifyTrue(isfile(fullfile(testCase.Root, s.template)), ...
                             sprintf('%s step %d: %s', tour.id, k, s.template));

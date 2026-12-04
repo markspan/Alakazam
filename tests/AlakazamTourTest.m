@@ -1,7 +1,8 @@
 classdef AlakazamTourTest < matlab.unittest.TestCase
 %ALAKAZAMTOURTEST  How the guided tour finds the node a step works on
-%   (AlakazamTour.findNode), which is what lets Show me follow a user who
-%   did the steps before it by hand.
+%   (AlakazamTour.findNode), which is what lets Next follow a user who did
+%   the steps before it by hand, and tell a step already done (findNode on
+%   its result, onEveryRecording after Apply to All) from one to do.
 %
 %   A step names its node by the labels below the tour's recording, as the
 %   tree shows them. The cases pin which recording that is (the first as a
@@ -91,6 +92,19 @@ classdef AlakazamTourTest < matlab.unittest.TestCase
 
             testCase.verifyEmpty(AlakazamTour.findNode(tree, {'Filter', 'DefineBins'}));
             testCase.verifyEmpty(AlakazamTour.findNode(LabelTree(), {}), 'An empty tree.');
+        end
+
+        function applyToAllIsDoneWhenEveryRecordingHasThePath(testCase)
+            tree = LabelTree();
+            tree.addPath({'1_N400_preprocessed', 'Filter', 'DefineBins'});
+            second = tree.add('2_N400_preprocessed');
+
+            testCase.verifyFalse(AlakazamTour.onEveryRecording(tree, {'Filter'}), ...
+                'The second recording has no Filter yet.');
+            tree.add('Filter', second);
+            testCase.verifyTrue(AlakazamTour.onEveryRecording(tree, {'Filter'}));
+            testCase.verifyFalse(AlakazamTour.onEveryRecording(LabelTree(), {'Filter'}), ...
+                'An empty tree has nothing done.');
         end
 
         function aNameWithoutANumberComesAfterThoseWithOne(testCase)

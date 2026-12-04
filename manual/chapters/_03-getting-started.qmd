@@ -17,10 +17,11 @@ an analysis in the application itself, as a companion to a chapter of Luck's
 *Applied ERP Data Analysis* [@luckApplied]. A small window beside the main
 one goes through the chapter a step at a time: what the chapter does there,
 how Alakazam does it and where the two differ, and which button, which it
-outlines on the ribbon. **Show me** does the step for you in the main
-window, with the chapter's settings; a step's dialog opens with them filled
-in, for you to check and confirm. You can do any step by hand instead, and
-**Show me** on the next one carries on from what you made.
+outlines on the ribbon. **Next** does each step in the main window, with the
+chapter's settings: a step's dialog opens with them filled in, for you to
+check and confirm. To do a step by hand instead, do it before pressing
+**Next**; the tour then shows what you made rather than doing it again.
+**Back** only goes back.
 
 There are two tours:
 

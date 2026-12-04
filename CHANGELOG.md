@@ -13,9 +13,9 @@ bar. Dates are those of the tag.
   goes through a chapter of *Applied ERP Data Analysis* in the application, a
   step at a time, in a small window beside the main one. Each step says what
   the chapter does, how Alakazam does it and where the two differ, and
-  outlines its button on the ribbon; **Show me** does the step in the main
+  outlines its button on the ribbon; **Next** does the step in the main
   window, with the chapter's settings in its dialog, for you to check and
-  confirm. Two tours: chapter 2, one participant from the continuous EEG to
+  confirm, and shows a step you did by hand rather than doing it again. Two tours: chapter 2, one participant from the continuous EEG to
   the N400 (then its measurement and scalp map), and chapter 3, ten
   participants through a template, Apply to All and a grand average (then
   the report, data quality and Export as Code). A tour runs in a workspace

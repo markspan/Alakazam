@@ -487,8 +487,8 @@ keep the two in step. The code is in `src/Demo/`:
 
 | File | What it is |
 |---|---|
-| `demoTours.m` | The tours, as data: each step's title, text, the ribbon button it outlines, and what its **Show me** does. Edit a tour here. |
-| `AlakazamTour.m` | The window beside the main one: Back, Show me, Next, End tour. Show me goes through the app's own calls (`onSelectionChanged`, `onRibbonAction`, `onApplyTemplate`, `onApplyToAllRawFiles`), so it does what a click does. |
+| `demoTours.m` | The tours, as data: each step's title, text, the ribbon button it outlines, and what **Next** does on arriving at it (`does`). Edit a tour here. |
+| `AlakazamTour.m` | The window beside the main one: End tour, Back, Next. Next does the step it arrives at through the app's own calls (`onSelectionChanged`, `onRibbonAction`, `onApplyTemplate`, `onApplyToAllRawFiles`), so it does what a click does. |
 | `prepareDemoWorkspace.m` | The tour's own workspace: copies of the recordings in a scratch folder, made afresh each start, after downloading Luck's data when it is missing and the user agrees. |
 
 `Alakazam.onTour` asks which tour, prepares its workspace, opens it with
@@ -499,8 +499,9 @@ A step's dialog opens with the settings of the tour's template node, stored
 as that transformation's last settings first, as the manual's screenshot
 tool does. A step names the node it works on by the labels below the
 recording (a result is labelled with its transformation's name), and
-`AlakazamTour.findNode` looks it up, so Show me also follows steps the user
-did by hand.
+`AlakazamTour.findNode` looks it up, so Next follows steps the user did by
+hand, and a step whose result is already there is shown rather than done
+again (`isDone`). Back never does anything.
 
 A tour is text about other code, so `DemoToursTest` checks it against that
 code without running the app: every outlined or pressed button is on the
