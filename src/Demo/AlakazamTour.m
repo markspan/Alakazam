@@ -283,6 +283,8 @@ classdef AlakazamTour < handle
                     if ~isempty(view)
                         view.applyFocus(struct('Channel', s.channel));
                     end
+                case 'listEvents'
+                    app.onListEvents();
                 otherwise
                     error('AlakazamTour:kind', 'Unknown Show me action "%s".', s.kind);
             end

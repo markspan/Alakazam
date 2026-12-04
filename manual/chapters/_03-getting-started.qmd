@@ -12,31 +12,33 @@ correction on published data. Come back here for the ideas they assume.
 
 ## Or let Alakazam show you {#sec-tour}
 
-**Tour**, in the **Help** group of the **Alakazam** tab, does this chapter in
-the application itself. A small window beside the main one takes you
-through the analysis a step at a time: what to do, why, and which button,
-which it outlines on the ribbon. **Show me** does the step for you in the
-main window, with the settings Luck uses for the data; a step's dialog opens
-with them filled in, for you to check and confirm. You can do any step by
-hand instead, and **Show me** on the next one carries on from what you made.
+**Tour**, in the **Help** group of the **Alakazam** tab, takes you through
+an analysis in the application itself, as a companion to a chapter of Luck's
+*Applied ERP Data Analysis* [@luckApplied]. A small window beside the main
+one goes through the chapter a step at a time: what the chapter does there,
+how Alakazam does it and where the two differ, and which button, which it
+outlines on the ribbon. **Show me** does the step for you in the main
+window, with the chapter's settings; a step's dialog opens with them filled
+in, for you to check and confirm. You can do any step by hand instead, and
+**Show me** on the next one carries on from what you made.
 
 There are two tours:
 
 | Tour | What it does |
 |--------------------|-------------------------------------------------------|
-| **First steps: one recording** | One recording from the raw data to a measured N400: looking at it, filtering, bins and epochs, baseline, artefacts, the average, and the measurement. |
-| **A study: ten recordings** | The same pipeline on ten recordings: a template, Apply to All Raw Files, a grand average, the statistics report, data quality and Export as Code. |
+| **Luck ch. 2: one participant** | Chapter 2: the recording and its events, the high-pass filter, EventList, BINLISTER and epochs (DefineBins in Alakazam), baseline, artifact detection and averaging, the N400 at CPz; then, beyond the chapter, its measurement and its scalp map. |
+| **Luck ch. 3: ten participants** | Chapter 3: the same pipeline as a template on ten participants, Apply to All Raw Files and a grand average; then what chapters 10 and 6 do with it, the statistics report and data quality, and Export as Code. |
 
 : The guided tours. {#tbl-tours}
 
 A tour opens a workspace of its own in a temporary folder, with copies of
 the recordings, so nothing of yours is touched; it replaces the workspace in
 the window as **Open WorkSpace** does, and **Open WorkSpace** brings yours
-back afterwards. The recordings are the ERP CORE N400 data of Luck's
-textbook, chapters 2 and 3 [@kappenman2021; @luckApplied]. The first time a
-tour starts it downloads them into `Data/Luck`, after asking (see `DATA.md`). From the MATLAB command line,
-`startAlakazamTour` starts Alakazam on the first tour, and
-`startAlakazamTour('study')` on the second.
+back afterwards. The recordings are the chapters' own, ERP CORE N400 data
+[@kappenman2021]. The first time a tour starts it downloads them into
+`Data/Luck`, after asking (see `DATA.md`). From the MATLAB command line,
+`startAlakazamTour` starts Alakazam on the chapter 2 tour, and
+`startAlakazamTour('chapter3')` on the chapter 3 one.
 
 ## First, give your recordings a folder of their own
 

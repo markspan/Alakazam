@@ -8,17 +8,19 @@ bar. Dates are those of the tag.
 
 ### Added
 
-- **A guided tour.** **Tour**, in the Help group of the Alakazam tab (or
-  `startAlakazamTour` from the command line), takes you through an analysis
-  in the application, a step at a time, in a small window beside the main
-  one. Each step says what to do and why and outlines its button on the
-  ribbon; **Show me** does the step in the main window, with Luck's settings
-  for the data in its dialog, for you to check and confirm. Two tours:
-  *First steps*, one recording from the raw data to a measured N400, and *A
-  study*, ten recordings through a template, Apply to All, a grand average,
-  the report, data quality and Export as Code. A tour runs in a workspace of
-  its own, on copies of the ERP CORE N400 recordings, which it downloads
-  into `Data/Luck` the first time, after asking.
+- **A guided tour, as a companion to Luck's book.** **Tour**, in the Help
+  group of the Alakazam tab (or `startAlakazamTour` from the command line),
+  goes through a chapter of *Applied ERP Data Analysis* in the application, a
+  step at a time, in a small window beside the main one. Each step says what
+  the chapter does, how Alakazam does it and where the two differ, and
+  outlines its button on the ribbon; **Show me** does the step in the main
+  window, with the chapter's settings in its dialog, for you to check and
+  confirm. Two tours: chapter 2, one participant from the continuous EEG to
+  the N400 (then its measurement and scalp map), and chapter 3, ten
+  participants through a template, Apply to All and a grand average (then
+  the report, data quality and Export as Code). A tour runs in a workspace
+  of its own, on copies of the chapters' recordings, which it downloads into
+  `Data/Luck` the first time, after asking.
 
 ### Changed
 

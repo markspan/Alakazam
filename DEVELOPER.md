@@ -479,7 +479,11 @@ reference that does not describe it.
 ## The guided tour
 
 **Tour** (the Help group) and `startAlakazamTour` run a guided tour of an
-analysis in the application itself. The code is in `src/Demo/`:
+analysis in the application itself, as a companion to a chapter of Luck's
+*Applied ERP Data Analysis* (chapters 2 and 3, on their own recordings and
+templates). What a step says the book does comes from `Docs/luck.md`, in the
+tour's own words, and the differences it names are the ones measured there;
+keep the two in step. The code is in `src/Demo/`:
 
 | File | What it is |
 |---|---|

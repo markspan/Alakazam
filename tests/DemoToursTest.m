@@ -37,7 +37,7 @@ classdef DemoToursTest < matlab.unittest.TestCase
 
     methods (Test)
         function thereAreTheTwoToursTheButtonOffers(testCase)
-            testCase.verifyEqual({testCase.Tours.id}, {'firstSteps', 'study'});
+            testCase.verifyEqual({testCase.Tours.id}, {'chapter2', 'chapter3'});
             for tour = testCase.Tours
                 testCase.verifyNotEmpty(tour.steps, tour.id);
                 testCase.verifyNotEmpty(tour.summary, tour.id);
