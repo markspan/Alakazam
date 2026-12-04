@@ -146,9 +146,53 @@ classdef AlakazamRibbon < handle
             this.TabsData = this.buildTabsData(transRoots);
             this.Component.Data = this.buildData();
         end
+
+        function found = highlight(this, itemId)
+        %HIGHLIGHT  Outline the button ITEMID, showing its tab first, for a
+        %   guided tour (AlakazamTour) pointing at what to press. ITEMID is
+        %   an item id as onRibbonAction receives it ('help',
+        %   'transform:Filter'); '' takes the outline away. FOUND is false
+        %   when no tab has that button, in which case nothing changes.
+        %
+        %   The outline is the page's to draw (AlakazamRibbon.html,
+        %   alzHighlight), which keeps it across a redraw. A button in a
+        %   group's overflow cannot be seen, so the page outlines the
+        %   group's title as well, the control that shows it.
+            itemId = char(itemId);
+            tabId = '';
+            if ~isempty(itemId)
+                tabId = this.tabOf(itemId);
+            end
+            found = isempty(itemId) || ~isempty(tabId);
+            if ~found
+                return;
+            end
+            try
+                sendEventToHTMLSource(this.Component, 'highlight', ...
+                    struct('tabId', tabId, 'itemId', itemId));
+            catch
+                % A MATLAB without sendEventToHTMLSource (before R2023a):
+                % the tour still names the button in its text.
+            end
+        end
     end
 
     methods (Access = private)
+        function tabId = tabOf(this, itemId)
+        %TABOF  The id of the tab holding the button ITEMID, or '' if none.
+            tabId = '';
+            for t = 1:numel(this.TabsData)
+                groups = this.TabsData{t}.groups;
+                for g = 1:numel(groups)
+                    items = groups{g}.items;
+                    if any(cellfun(@(item) strcmp(item.id, itemId), items))
+                        tabId = this.TabsData{t}.id;
+                        return;
+                    end
+                end
+            end
+        end
+
         function buildPopup(this, parent)
         %BUILDPOPUP  Create the (hidden) PopupComponent used by an overflow
         %   group's dropdown, parented directly to the figure with an
@@ -494,11 +538,15 @@ classdef AlakazamRibbon < handle
         %HELPITEMS  In-app help viewer launcher (see Alakazam.onHelp) --
         %   the manual, rendered and searchable (Ctrl+F) right here, for a
         %   user who is never going to open a documentation folder in a
-        %   repository.
+        %   repository. Beside it, the guided tour (Alakazam.onTour), which
+        %   shows the same ground in the application itself.
             icon = this.encodeSvgFile(fullfile(iconsDir, 'Help.svg'));
             items = {struct('id', 'help', 'label', 'Help', ...
                 'tooltip', 'Open the manual, in the application', ...
-                'icon', icon)};
+                'icon', icon), ...
+                struct('id', 'tour', 'label', 'Tour', ...
+                'tooltip', 'A guided tour of Alakazam, step by step on example data', ...
+                'icon', this.encodeSvgFile(fullfile(iconsDir, 'Tour.svg')))};
         end
 
         function items = aboutItems(this, iconsDir)

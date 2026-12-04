@@ -13,9 +13,9 @@ function setupDirectories(this)
     % Dialogs, IO (import/export/format conversion), Reports (the Quarto/R
     % report generators and the CSV exporters that feed them, including the
     % +ReportDoc/+ReportSections packages -- IO's own name stopped describing
-    % most of what lived there once this grew past three files) and Support
-    % helpers.
-    for sub = {'Views', 'Dialogs', 'IO', 'Reports', 'Support'}
+    % most of what lived there once this grew past three files), Support
+    % helpers, and Demo, the guided tour (AlakazamTour).
+    for sub = {'Views', 'Dialogs', 'IO', 'Reports', 'Support', 'Demo'}
         addpath(fullfile(this.RootDir, sub{1}), '-end');
     end
     addpath(genpath(fullfile(this.RootDir, 'Transformations')));

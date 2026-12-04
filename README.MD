@@ -138,6 +138,12 @@ Point the workspace at a folder of recordings (EEGLAB `.set`, BrainVision
 listed in [`DATA.md`](DATA.md). The manual's *Getting started* chapter walks
 through a first analysis, from a raw recording to numbers you can analyse.
 
+Or let Alakazam show you: **Tour**, on the **Alakazam** tab (or
+`startAlakazamTour` instead of `startAlakazam`), takes you through the same
+analysis in the application, a step at a time, on the example data, in a
+workspace of its own. A second tour does a study of ten recordings, a grand
+average and a report.
+
 ## Documentation
 
 | Document | For |

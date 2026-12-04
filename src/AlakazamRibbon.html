@@ -82,6 +82,20 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; font-family:
 .alz-group-title.expandable:hover { filter: brightness(1.18); }
 .alz-group-title.expandable.alz-popup-open { filter: brightness(1.18); }
 
+/* The button a guided tour points at (AlakazamTour, via the 'highlight'
+   event): an amber outline that pulses, so it is found at a glance without
+   hiding the icon. On the group title instead when the button is in the
+   group's overflow, where it cannot be seen until the title is clicked. */
+@keyframes alz-pulse {
+    0%, 100% { box-shadow: 0 0 0 2px #e8a33d; }
+    50%      { box-shadow: 0 0 0 5px rgba(232, 163, 61, 0.45); }
+}
+.alz-item.alz-highlight, .alz-group-title.alz-highlight {
+    border-color: #e8a33d; background: #fff4e0;
+    animation: alz-pulse 1.2s ease-in-out infinite;
+}
+.alz-group-title.alz-highlight { color: #333; }
+
 /* While MATLAB is working (busyCursor.m): the busy cursor everywhere on
    the page, over the buttons' hand as well. */
 body.alz-busy, body.alz-busy * { cursor: wait !important; }
@@ -119,11 +133,17 @@ body.alz-busy, body.alz-busy * { cursor: wait !important; }
 //                 than the ribbon itself needs.
 // Events from MATLAB (sendEventToHTMLSource):
 //   busy          true | false -- the busy cursor on or off (see setup).
+//   highlight     {tabId, itemId}: outline that button, showing its tab
+//                 first; itemId '' clears it (AlakazamRibbon.highlight, for
+//                 a guided tour).
 
 var alzData = null;
 var alzActiveTab = null;
 var alzComponent = null;
 var alzOpenGroupTitleEl = null;   // the .alz-group-title currently showing 'popup open' styling, or null
+// The item a guided tour points at, or '' for none. Kept here rather than
+// on the element, since every render rebuilds the elements.
+var alzHighlightId = '';
 
 function alzRender(data) {
     alzData = data || { tabs: [] };
@@ -167,8 +187,14 @@ function alzRenderContent() {
 
         var itemsEl = document.createElement('div');
         itemsEl.className = 'alz-group-items';
-        items.forEach(function (item) {
-            itemsEl.appendChild(alzBuildItem(item));
+        var hiddenHighlight = false;   // the highlighted item is in this group's overflow
+        items.forEach(function (item, itemIndex) {
+            var itemEl = alzBuildItem(item);
+            if (alzHighlightId && item.id === alzHighlightId) {
+                itemEl.classList.add('alz-highlight');
+                hiddenHighlight = items.length > ALZ_PER_ROW && itemIndex >= ALZ_PER_ROW;
+            }
+            itemsEl.appendChild(itemEl);
         });
         groupEl.appendChild(itemsEl);
 
@@ -185,6 +211,9 @@ function alzRenderContent() {
             alzWireTitleExpander(groupEl, titleEl, group.title, groupIndex, items.length - ALZ_PER_ROW);
         } else {
             titleEl.textContent = group.title;
+        }
+        if (hiddenHighlight) {
+            titleEl.classList.add('alz-highlight');
         }
         groupEl.appendChild(titleEl);
 
@@ -293,6 +322,24 @@ function setup(htmlComponent) {
     htmlComponent.addEventListener('busy', function (event) {
         document.body.classList.toggle('alz-busy', !!event.Data);
     });
+    htmlComponent.addEventListener('highlight', function (event) {
+        alzHighlight(event.Data || {});
+    });
+}
+
+function alzHighlight(target) {
+    // Point at one button for a guided tour: show its tab, as a click on the
+    // tab would (MATLAB is told, so its ActiveTab agrees), and outline the
+    // button. An empty itemId takes the outline away and leaves the tab.
+    alzHighlightId = target.itemId || '';
+    if (alzHighlightId && target.tabId && target.tabId !== alzData.activeTab) {
+        alzClosePopup();
+        alzData.activeTab = target.tabId;
+        alzRender(alzData);
+        alzSendEvent('tabChanged', { id: target.tabId });
+    } else {
+        alzRenderContent();
+    }
 }
 </script>
 </body>

@@ -124,7 +124,7 @@ end
 function addAppPaths(src)
 %ADDAPPPATHS  The folders Alakazam.setupDirectories puts on the path.
     addpath(src, '-end');
-    for sub = {'Views', 'Dialogs', 'IO', 'Reports', 'Support'}
+    for sub = {'Views', 'Dialogs', 'IO', 'Reports', 'Support', 'Demo'}
         addpath(fullfile(src, sub{1}), '-end');
     end
     addpath(genpath(fullfile(src, 'Transformations')));

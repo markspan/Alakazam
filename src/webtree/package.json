@@ -5,7 +5,7 @@
   "description": "Build tooling for src/WorkSpaceTree.html: a self-contained uihtml page wrapping yy-tree, used by WorkSpaceTree.m.",
   "scripts": {
     "build": "node build.mjs && node assemble.mjs",
-    "test": "node test_node.mjs"
+    "test": "node test_node.mjs && node test_ribbon.mjs"
   },
   "license": "MIT",
   "dependencies": {

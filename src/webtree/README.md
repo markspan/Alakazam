@@ -34,7 +34,7 @@ cd src/webtree
 npm install
 npm run build          # -> dist/alakazam-tree.bundle.js, dist/alakazam-tree.html
 cp dist/alakazam-tree.html ../WorkSpaceTree.html
-npm test                # jsdom-based tests: render/click/dblclick/menu/drag
+npm test                # jsdom-based tests: render/click/dblclick/menu/drag, ribbon highlight
 ```
 
 `node_modules/` and `dist/` are gitignored; only the final assembled page is
@@ -57,3 +57,7 @@ committed, at `src/WorkSpaceTree.html`.
   zero); the drag/revert logic is instead tested by driving the wrapper
   through the exact `move-pending`/`move` event contract verified directly
   in yy-tree's own `input.js` source.
+- `test_ribbon.mjs`: jsdom tests of the ribbon page (`src/AlakazamRibbon.html`,
+  hand-written and not part of this bundle), of the `highlight` event the
+  guided tour sends to point at a button. Here because this is where the
+  repository's jsdom is; `npm test` runs it after `test_node.mjs`.

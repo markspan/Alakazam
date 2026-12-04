@@ -25,7 +25,7 @@ is disabled rather than hidden, so the layout never shifts.
 | Settings | **Global** | The application's preferences (@sec-settings). |
 | Plugins | **Install plugins**, **From a link** | The plugins on offer and those installed: install, upgrade or uninstall them; or install one from a zip file or a link (@sec-plugins). |
 | View | **Tabs**, **Grid**, **Stack** | How the open plots are arranged (@sec-plot-area). |
-| Help | **Help** | This manual, inside the application. |
+| Help | **Help**, **Tour** | This manual, inside the application; a guided tour of an analysis, on example data (@sec-tour). |
 | About | **About**, **Update** | Version and licence; check for a newer release. |
 
 : The **Alakazam** tab. {#tbl-ribbon-home}

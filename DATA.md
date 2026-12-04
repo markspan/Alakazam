@@ -11,6 +11,11 @@ Google Cloud project — see the function's own header comment
 (`help downloadLuckData`) for how it works and how to re-share the data if
 the source files ever move.
 
+The guided tours (**Tour** on the Alakazam tab, or `startAlakazamTour`) use
+the chapter 2 and 3 recordings, and run `downloadLuckData` themselves, after
+asking, when they are not there. A tour works on copies, in a temporary
+workspace of its own, so it never writes to `Data/`.
+
 ## Location
 
 Alakazam's `.wksp` workspace files assume this data lives at a fixed path:

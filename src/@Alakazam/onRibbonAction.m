@@ -22,6 +22,8 @@ function onRibbonAction(this, id)
             this.openSettings();
         case 'help'
             this.onHelp();
+        case 'tour'
+            this.onTour();
         case 'about'
             this.onAbout();
         case 'update'
