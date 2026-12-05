@@ -1,12 +1,17 @@
 classdef LabelTree < handle
 %LABELTREE  A tree of labelled nodes with the two lookups of WorkSpaceTree
-%   that finding a node by its path uses: allNodes and pathOf.
+%   that finding a node by its path uses, allNodes and pathOf, and the
+%   SelectedNodes that a tour step sets.
 %
 %   Ids are numbered as WorkSpaceTree numbers them (n1, n2, ...) and
 %   allNodes lists them as it does, in text order, n10 before n2: the order
 %   AlakazamTour.findNode must not mistake for the order they were made in.
 %
 %   See also WORKSPACETREE, ALAKAZAMTOUR, FAKETREE.
+
+    properties
+        SelectedNodes = []   % the selection, which the tour sets as a click on the tree does
+    end
 
     properties (Access = private)
         Labels = {}      % one per node, by number

@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alakazam tour</title>
+<!--
+  The guided tour's window (AlakazamTour.m), drawn as the manual is: the same
+  type, colours, section numbers and callouts as the HTML manual (Quarto's
+  cosmo theme). Hand-written, like AlakazamRibbon.html, and tested with jsdom
+  in src/webtree/test_tour.mjs.
+
+  Data from MATLAB (htmlComponent.Data), one step at a time:
+    tour        the tour's title, shown small above the step
+    index       the step shown, from 1
+    count       how many steps the tour has
+    title       the step's title
+    text        the step's text: paragraphs separated by a blank line, with
+                **bold** (a button or menu, as the manual writes them),
+                *italic* (a book's title) and `code` (a file or a folder)
+    status      '' or a note on the step: done already, or what is missing
+    statusKind  'done', 'problem' or ''
+    busy        true while the step runs in the main window: the buttons are
+                off, so a second press cannot start another step
+    pointing    true when the step outlines a button on the ribbon
+    guide       whether the guide is shown
+
+  Events sent to MATLAB (htmlComponent.sendEventToMATLAB):
+    next, back, end     the three buttons
+    guide {show}        the guide's own hide button
+
+  THE GUIDE is a small EEG electrode in a wizard's hat, the tour's own, drawn
+  here in SVG. It reacts to what the tour is doing and is otherwise still:
+  it points up at the ribbon when a step outlines a button there, looks
+  towards the dialog while one is open, tilts its head at a step that cannot
+  be done, hops when it shows a step already done, and waves at the end. It
+  blinks now and then, and does nothing else on its own. With the system's
+  reduced-motion setting it only changes pose. Its hide button, or the
+  setting in Settings (Graphics, Guided tour), turns it off.
+-->
+<style>
+:root {
+    --primary: #2780e3;
+    --primary-dark: #1f66b6;
+    --link: #2761e3;
+    --body: #373a3c;
+    --muted: #747a7f;
+    --code: #7d12ba;
+    --code-bg: rgba(233, 236, 239, 0.65);
+    --border: #dee2e6;
+    --warning: #ff7518;
+    --warning-bg: #fff1e8;
+    --success: #3fb618;
+    --success-bg: #ecf8e8;
+}
+html, body {
+    margin: 0;
+    height: 100%;
+}
+body {
+    display: flex;
+    flex-direction: column;
+    font-family: "Source Sans Pro", "Source Sans 3", -apple-system, BlinkMacSystemFont, "Segoe UI",
+        Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--body);
+    background: #fff;
+    overflow: hidden;
+}
+
+/* The step, headed as a section of the manual: its number in the theme's
+   blue, then the title. */
+header {
+    padding: 14px 18px 6px;
+}
+#tourEyebrow {
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+h1 {
+    margin: 4px 0 8px;
+    font-size: 1.45rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+#tourNum {
+    color: var(--primary);
+    font-weight: 400;
+    margin-right: 0.3em;
+}
+.progress {
+    height: 3px;
+    background: #eef0f2;
+}
+#tourProgressBar {
+    height: 100%;
+    width: 0;
+    background: var(--primary);
+    transition: width 0.3s ease;
+}
+#tourCounter {
+    margin-top: 4px;
+    font-size: 0.8rem;
+    color: var(--muted);
+}
+
+main {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 6px 18px 4px;
+}
+main p {
+    margin: 0 0 0.8em;
+}
+strong {
+    font-weight: 700;
+}
+code {
+    font-family: SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-size: 0.875em;
+    color: var(--code);
+    background: var(--code-bg);
+    padding: 0.1em 0.2em;
+}
+
+/* A note on the step, as the manual's callouts: a coloured bar on the left,
+   an icon, the text. */
+.callout {
+    display: none;
+    margin: 2px 18px 10px;
+    padding: 8px 10px 8px 34px;
+    position: relative;
+    border: 1px solid var(--border);
+    border-left: 5px solid var(--muted);
+    border-radius: 6px;
+    font-size: 0.92rem;
+    line-height: 1.4;
+}
+.callout.shown {
+    display: block;
+}
+.callout::before {
+    position: absolute;
+    left: 9px;
+    top: 7px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.8rem;
+    line-height: 18px;
+    text-align: center;
+}
+.callout.done {
+    border-left-color: var(--success);
+    background: var(--success-bg);
+}
+.callout.done::before {
+    content: "\2713";
+    background: var(--success);
+}
+.callout.problem {
+    border-left-color: var(--warning);
+    background: var(--warning-bg);
+}
+.callout.problem::before {
+    content: "!";
+    background: var(--warning);
+}
+
+footer {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    padding: 8px 14px 12px;
+    border-top: 1px solid var(--border);
+}
+.spacer {
+    flex: 1 1 auto;
+}
+button {
+    font: inherit;
+    font-size: 0.95rem;
+    padding: 5px 14px;
+    border: 1px solid #adb5bd;
+    border-radius: 3px;
+    background: #fff;
+    color: var(--body);
+    cursor: pointer;
+}
+button:hover:not(:disabled) {
+    background: #f1f3f5;
+}
+button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+#tourNext {
+    min-width: 76px;
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+    font-weight: 600;
+}
+#tourNext:hover:not(:disabled) {
+    background: var(--primary-dark);
+}
+#tourEnd {
+    border-color: transparent;
+    color: var(--link);
+    padding-left: 6px;
+    padding-right: 6px;
+}
+#tourEnd:hover:not(:disabled) {
+    background: none;
+    text-decoration: underline;
+}
+
+/* ---- The guide ------------------------------------------------------- */
+#tourGuide {
+    position: relative;
+    width: 64px;
+    height: 80px;
+    margin: -10px 0 -6px -4px;
+}
+#tourGuide.hidden {
+    display: none;
+}
+#tourGuideHide {
+    position: absolute;
+    top: 0;
+    right: -4px;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 0.75rem;
+    line-height: 16px;
+    color: var(--muted);
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+#tourGuide:hover #tourGuideHide,
+#tourGuideHide:focus {
+    opacity: 1;
+}
+#tourGuide svg {
+    display: block;
+    overflow: visible;
+}
+#tourGuide svg * {
+    transform-box: view-box;
+}
+.g-body {
+    transform-origin: 32px 62px;
+}
+.g-eyes {
+    transform-origin: 32px 43px;
+    animation: g-blink 5.5s infinite;
+}
+.g-arm {
+    transform-origin: 14px 46px;
+    transition: transform 0.35s ease;
+}
+.g-star {
+    transform-origin: 33px 17px;
+}
+.g-think, .g-q, .g-mouth-o, .g-mouth-flat, .g-mouth-grin {
+    opacity: 0;
+}
+.g-mouth-smile {
+    opacity: 1;
+}
+.g-think circle {
+    animation: g-dot 1.2s infinite;
+}
+.g-think circle:nth-child(2) {
+    animation-delay: 0.2s;
+}
+.g-think circle:nth-child(3) {
+    animation-delay: 0.4s;
+}
+
+/* Pointing up at the ribbon, where the step's button is outlined. */
+.mood-point .g-arm {
+    transform: rotate(123deg);
+    animation: g-nudge 0.5s ease 0.35s 2;
+}
+/* A dialog is open, to the left: eyes that way, and thinking. */
+.mood-wait .g-eyes {
+    transform: translateX(-1.6px);
+    animation: none;
+}
+.mood-wait .g-think {
+    opacity: 1;
+}
+.mood-wait .g-mouth-smile {
+    opacity: 0;
+}
+.mood-wait .g-mouth-o {
+    opacity: 1;
+}
+/* Something is missing. */
+.mood-puzzled .g-body {
+    transform: rotate(-9deg);
+}
+.mood-puzzled .g-q {
+    opacity: 1;
+}
+.mood-puzzled .g-mouth-smile {
+    opacity: 0;
+}
+.mood-puzzled .g-mouth-flat {
+    opacity: 1;
+}
+/* A step done already, shown: a hop and a twinkle. */
+.mood-cheer .g-body {
+    animation: g-hop 0.45s ease 2;
+}
+.mood-cheer .g-star {
+    animation: g-twinkle 0.9s ease 1;
+}
+.mood-cheer .g-mouth-smile {
+    opacity: 0;
+}
+.mood-cheer .g-mouth-grin {
+    opacity: 1;
+}
+/* The last step: goodbye. */
+.mood-wave .g-arm {
+    transform: rotate(130deg);
+    animation: g-wave 0.6s ease-in-out 0.35s 3 alternate;
+}
+.mood-wave .g-mouth-smile {
+    opacity: 0;
+}
+.mood-wave .g-mouth-grin {
+    opacity: 1;
+}
+/* A new step: one small hop. */
+#tourGuide.hop .g-body {
+    animation: g-hop 0.4s ease 1;
+}
+
+@keyframes g-blink {
+    0%, 95%, 100% { transform: scaleY(1); }
+    97% { transform: scaleY(0.1); }
+}
+@keyframes g-hop {
+    0%, 100% { transform: translateY(0); }
+    45% { transform: translateY(-7px); }
+}
+@keyframes g-nudge {
+    0%, 100% { transform: rotate(123deg); }
+    50% { transform: rotate(113deg); }
+}
+@keyframes g-wave {
+    from { transform: rotate(112deg); }
+    to { transform: rotate(150deg); }
+}
+@keyframes g-twinkle {
+    0%, 100% { transform: scale(1) rotate(0); }
+    50% { transform: scale(1.5) rotate(36deg); }
+}
+@keyframes g-dot {
+    0%, 100% { opacity: 0.25; }
+    50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #tourGuide *, #tourGuide.hop .g-body {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+</style>
+</head>
+<body>
+<header>
+    <div id="tourEyebrow"></div>
+    <h1><span id="tourNum"></span><span id="tourTitle"></span></h1>
+    <div class="progress"><div id="tourProgressBar"></div></div>
+    <div id="tourCounter"></div>
+</header>
+<main id="tourText"></main>
+<div id="tourStatus" class="callout" role="status"></div>
+<footer>
+    <div id="tourGuide" class="mood-idle">
+        <svg viewBox="0 0 64 80" width="64" height="80" aria-hidden="true">
+            <path class="g-cable" d="M32 62 C32 70 42 70 47 73 S57 79 63 76" fill="none"
+                stroke="#8a96a3" stroke-width="2.5" stroke-linecap="round"/>
+            <g class="g-body">
+                <g class="g-arm">
+                    <path d="M14 46 Q9 50 8 56" fill="none" stroke="#8a96a3" stroke-width="2.5"
+                        stroke-linecap="round"/>
+                    <circle cx="8" cy="57" r="2.4" fill="#dfe6ee" stroke="#8a96a3" stroke-width="1.5"/>
+                </g>
+                <circle cx="32" cy="44" r="18" fill="#dfe6ee" stroke="#8a96a3" stroke-width="2"/>
+                <circle cx="32" cy="44" r="13" fill="#f7f9fb"/>
+                <circle cx="24.5" cy="48" r="1.7" fill="#f4b6c2" opacity="0.8"/>
+                <circle cx="39.5" cy="48" r="1.7" fill="#f4b6c2" opacity="0.8"/>
+                <g class="g-eyes">
+                    <ellipse cx="27" cy="43" rx="1.8" ry="2.4" fill="#373a3c"/>
+                    <ellipse cx="37" cy="43" rx="1.8" ry="2.4" fill="#373a3c"/>
+                </g>
+                <path class="g-mouth-smile" d="M28.5 48.5 Q32 51.5 35.5 48.5" fill="none" stroke="#373a3c"
+                    stroke-width="1.5" stroke-linecap="round"/>
+                <path class="g-mouth-grin" d="M28 48 Q32 53.5 36 48 Z" fill="#373a3c"/>
+                <circle class="g-mouth-o" cx="32" cy="49.5" r="1.6" fill="#373a3c"/>
+                <path class="g-mouth-flat" d="M29 50 Q31 49 32 50 T35 50" fill="none" stroke="#373a3c"
+                    stroke-width="1.4" stroke-linecap="round"/>
+                <g class="g-hat">
+                    <path d="M19.5 29 Q32 24.5 44.5 29 L34 5 Z" fill="#2761e3"/>
+                    <ellipse cx="32" cy="29" rx="14.5" ry="3" fill="#1f4fb8"/>
+                    <path class="g-star" fill="#f5b301"
+                        d="M33 13.6 L34.1 16 L36.7 16.3 L34.8 18 L35.3 20.6 L33 19.3 L30.7 20.6 L31.2 18 L29.3 16.3 L31.9 16 Z"/>
+                </g>
+            </g>
+            <g class="g-think" fill="#747a7f">
+                <circle cx="50" cy="20" r="1.6"/>
+                <circle cx="55" cy="15" r="2"/>
+                <circle cx="61" cy="9" r="2.4"/>
+            </g>
+            <text class="g-q" x="50" y="24" font-size="15" font-weight="700" fill="#ff7518"
+                font-family="Segoe UI, Arial, sans-serif">?</text>
+        </svg>
+        <button id="tourGuideHide" type="button" title="Hide the guide" aria-label="Hide the guide">&#x2715;</button>
+    </div>
+    <div class="spacer"></div>
+    <button id="tourEnd" type="button" title="Close the tour; the workspace stays open">End tour</button>
+    <button id="tourBack" type="button" title="The step before, to read again">Back</button>
+    <button id="tourNext" type="button" title="The next step, done in the main window">Next</button>
+</footer>
+
+<script>
+var tourComponent = null;
+var tourShownIndex = null;
+
+function tourEscape(text) {
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+// One paragraph's inline markup, as the manual writes it: `code` first, so
+// that nothing inside a code span is read as emphasis, then **bold** and
+// *italic*. Everything is escaped: a step's text is text, never HTML.
+function tourInline(text) {
+    return String(text).split('`').map(function (part, i) {
+        part = tourEscape(part);
+        if (i % 2 === 1) {
+            return '<code>' + part + '</code>';
+        }
+        return part.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+            .replace(/\*(.+?)\*/g, '<em>$1</em>');
+    }).join('');
+}
+
+// A step's text as paragraphs: they are separated by a blank line.
+function tourMarkup(text) {
+    return String(text || '').split(/\n\s*\n/).map(function (p) {
+        return p.trim();
+    }).filter(function (p) {
+        return p.length > 0;
+    }).map(function (p) {
+        return '<p>' + tourInline(p) + '</p>';
+    }).join('');
+}
+
+// What the guide does, from what the tour is doing; the first that applies.
+function tourMood(d) {
+    if (d.busy) { return 'wait'; }
+    if (d.statusKind === 'problem') { return 'puzzled'; }
+    if (d.statusKind === 'done') { return 'cheer'; }
+    if (d.count > 0 && d.index === d.count) { return 'wave'; }
+    if (d.pointing) { return 'point'; }
+    return 'idle';
+}
+
+function tourRender(d) {
+    d = d || {};
+    var index = Number(d.index) || 1;
+    var count = Number(d.count) || 1;
+    var busy = !!d.busy;
+    var stepChanged = tourShownIndex !== index;
+
+    document.getElementById('tourEyebrow').textContent = d.tour || '';
+    document.getElementById('tourNum').textContent = String(index);
+    document.getElementById('tourTitle').textContent = d.title || '';
+    document.getElementById('tourProgressBar').style.width = (100 * index / count) + '%';
+    document.getElementById('tourCounter').textContent = 'Step ' + index + ' of ' + count;
+    var text = document.getElementById('tourText');
+    text.innerHTML = tourMarkup(d.text);
+    if (stepChanged) {
+        text.scrollTop = 0;
+    }
+
+    var status = document.getElementById('tourStatus');
+    status.className = 'callout';
+    status.innerHTML = '';
+    if (d.status) {
+        status.innerHTML = tourInline(d.status);
+        status.classList.add('shown');
+        if (d.statusKind) {
+            status.classList.add(d.statusKind);
+        }
+    }
+
+    document.getElementById('tourBack').disabled = busy || index <= 1;
+    document.getElementById('tourNext').disabled = busy;
+    document.getElementById('tourEnd').disabled = busy;
+    document.getElementById('tourNext').textContent = index >= count ? 'Finish' : 'Next';
+
+    var guide = document.getElementById('tourGuide');
+    guide.className = 'mood-' + tourMood(d);
+    if (d.guide === false) {
+        guide.classList.add('hidden');
+    } else if (stepChanged && tourShownIndex !== null) {
+        guide.classList.add('hop');
+    }
+    tourShownIndex = index;
+}
+
+function tourSend(name, payload) {
+    if (tourComponent) {
+        tourComponent.sendEventToMATLAB(name, payload || {});
+    }
+}
+
+function setup(htmlComponent) {
+    tourComponent = htmlComponent;
+    tourRender(htmlComponent.Data);
+    htmlComponent.addEventListener('DataChanged', function () {
+        tourRender(htmlComponent.Data);
+    });
+    document.getElementById('tourNext').addEventListener('click', function () { tourSend('next'); });
+    document.getElementById('tourBack').addEventListener('click', function () { tourSend('back'); });
+    document.getElementById('tourEnd').addEventListener('click', function () { tourSend('end'); });
+    document.getElementById('tourGuideHide').addEventListener('click', function () {
+        document.getElementById('tourGuide').classList.add('hidden');
+        tourSend('guide', { show: false });
+    });
+    document.getElementById('tourGuide').addEventListener('animationend', function (event) {
+        if (event.animationName === 'g-hop') {
+            document.getElementById('tourGuide').classList.remove('hop');
+        }
+    });
+}
+</script>
+</body>
+</html>

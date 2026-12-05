@@ -15,7 +15,12 @@ bar. Dates are those of the tag.
   the chapter does, how Alakazam does it and where the two differ, and
   outlines its button on the ribbon; **Next** does the step in the main
   window, with the chapter's settings in its dialog, for you to check and
-  confirm, and shows a step you did by hand rather than doing it again. Two tours: chapter 2, one participant from the continuous EEG to
+  confirm, and shows a step you did by hand rather than doing it again; when
+  a dialog is cancelled, the window says which step to go Back to. The
+  window reads as a page of the manual, and a small guide in its corner, an
+  electrode in a wizard's hat, points at the ribbon, waits while a dialog is
+  open, and can be put away (**Show the guide** in the settings). Two
+  tours: chapter 2, one participant from the continuous EEG to
   the N400 (then its measurement and scalp map), and chapter 3, ten
   participants through a template, Apply to All and a grand average (then
   the report, data quality and Export as Code). A tour runs in a workspace

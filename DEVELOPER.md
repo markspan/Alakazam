@@ -488,7 +488,8 @@ keep the two in step. The code is in `src/Demo/`:
 | File | What it is |
 |---|---|
 | `demoTours.m` | The tours, as data: each step's title, text, the ribbon button it outlines, and what **Next** does on arriving at it (`does`). Edit a tour here. |
-| `AlakazamTour.m` | The window beside the main one: End tour, Back, Next. Next does the step it arrives at through the app's own calls (`onSelectionChanged`, `onRibbonAction`, `onApplyTemplate`, `onApplyToAllRawFiles`), so it does what a click does. |
+| `AlakazamTour.m` | The window beside the main one: End tour, Back, Next. Next does the step it arrives at through the app's own calls (`onSelectionChanged`, `onRibbonAction`, `onApplyTemplate`, `onApplyToAllRawFiles`), so it does what a click does. It keeps the state and sends it to the page as its `Data`. |
+| `AlakazamTour.html` | The window's page, drawn as the HTML manual is (Quarto's cosmo theme: its type, colours, section numbers and callouts). It renders a step's marks (`**bold**`, `*italic*`, `` `code` ``) and escapes everything else, and draws the guide, an SVG electrode in a wizard's hat whose pose follows the tour's state (`tourMood`). Hidden by its own button or the **Show the guide** setting (`graphics.tour.showGuide`). |
 | `prepareDemoWorkspace.m` | The tour's own workspace: copies of the recordings in a scratch folder, made afresh each start, after downloading Luck's data when it is missing and the user agrees. |
 
 `Alakazam.onTour` asks which tour, prepares its workspace, opens it with
@@ -501,15 +502,29 @@ tool does. A step names the node it works on by the labels below the
 recording (a result is labelled with its transformation's name), and
 `AlakazamTour.findNode` looks it up, so Next follows steps the user did by
 hand, and a step whose result is already there is shown rather than done
-again (`isDone`). Back never does anything.
+again (`isDone`). Back never does anything, so a step is done again from the
+step before it (Back to there, then Next): a step whose dialog was closed
+without OK says so, and a later step that finds its node missing names the
+step to go Back to (`howToRedo`).
+
+The window sits at the main window's right edge, clear of the dialogs, which
+open at the left. `startAlakazamTour` opens it before the ribbon has widened
+the main window to fit (`onRibbonWidthMeasured`), which then calls
+`followMainWindow` to move the tour along, unless the user has moved it.
 
 A tour is text about other code, so `DemoToursTest` checks it against that
 code without running the app: every outlined or pressed button is on the
 ribbon and routed, every step run is a transformation and gets its own
 template node's settings, and every node a step works on is made by an
 earlier step. Change a button's id, a template's order or a step's place
-and it fails. `AlakazamTourTest` covers the node lookup,
-`PrepareDemoWorkspaceTest` the workspace, `RibbonHighlightTest` the
+and it fails. `AlakazamTourTest` covers the node lookup, and, on a
+stand-in for the app (`FakeApp`, `LabelTree`), where the window sits, that
+following its advice after a cancelled dialog does the step, that a step
+done by hand is not done again, and that Next or Back pressed while a step's
+dialog is open does nothing (a dialog's wait runs callbacks).
+`src/webtree/test_tour.mjs` (jsdom) covers the page: the heading, the marks
+and their escaping, the buttons and busy state, the events, the callouts and
+the guide's moods. `PrepareDemoWorkspaceTest` covers the workspace, `RibbonHighlightTest` the
 ribbon's half of the outline, and `src/webtree/test_ribbon.mjs` (jsdom,
 `npm test`) the page's half.
 

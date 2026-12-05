@@ -21,7 +21,11 @@ outlines on the ribbon. **Next** does each step in the main window, with the
 chapter's settings: a step's dialog opens with them filled in, for you to
 check and confirm. To do a step by hand instead, do it before pressing
 **Next**; the tour then shows what you made rather than doing it again.
-**Back** only goes back.
+**Back** only goes back. The window reads as a page of this manual, and in
+its corner a small guide, an electrode in a wizard's hat, points at the
+ribbon when a step is about a button there and waits while a dialog is
+open. Its hide button, or **Show the guide** in the settings
+(@tbl-settings), puts it away.
 
 There are two tours:
 

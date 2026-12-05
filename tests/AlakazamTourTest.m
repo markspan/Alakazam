@@ -11,8 +11,11 @@ classdef AlakazamTourTest < matlab.unittest.TestCase
 %   number in its id, since the tree lists n10 before n2), and that a step
 %   not done yet gives nothing, which the window then says.
 %
-%   The window itself needs the running application, and is left to trying
-%   the tour: see the manual's Getting started.
+%   Where the window sits is pinned on a stand-in for the application (its
+%   main window, and a ribbon that takes the outline): it keeps to the main
+%   window's right edge as that window widens, unless the user has moved
+%   it. The steps themselves need the running application, and are left to
+%   trying the tour: see the manual's Getting started.
 %
 %   Run with: runtests('tests/AlakazamTourTest.m').
 %
@@ -21,7 +24,7 @@ classdef AlakazamTourTest < matlab.unittest.TestCase
     methods (TestClassSetup)
         function addSourceToPath(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
-            for p = {fullfile(root, 'src', 'Demo'), fullfile(root, 'tests', 'fixtures')}
+            for p = {fullfile(root, 'src'), fullfile(root, 'src', 'Demo'), fullfile(root, 'tests', 'fixtures')}
                 testCase.applyFixture(matlab.unittest.fixtures.PathFixture(p{1}));
             end
         end
@@ -118,5 +121,166 @@ classdef AlakazamTourTest < matlab.unittest.TestCase
                 'the recording > Filter > DefineBins');
             testCase.verifyEqual(AlakazamTour.describePath({}), 'the recording');
         end
+
+        function theWindowFollowsTheMainWindowAsItWidens(testCase)
+        %THEWINDOWFOLLOWSTHEMAINWINDOWASITWIDENS  startAlakazamTour opens the
+        %   tour at once, and the main window widens a moment later, when its
+        %   ribbon has measured itself (onRibbonWidthMeasured, which then
+        %   calls followMainWindow). The tour goes to the new right edge.
+            [tour, main] = testCase.openTour();
+            main.Position(3) = main.Position(3) + 400;
+
+            tour.followMainWindow();
+
+            right = main.Position(1) + main.Position(3);
+            testCase.verifyEqual(sum(tour.Figure.Position([1 3])), right - 24, 'AbsTol', 2, ...
+                'The tour window should end 24 pixels inside the main window''s new right edge.');
+        end
+
+        function aWindowTheUserMovedStaysWhereTheyPutIt(testCase)
+            [tour, main] = testCase.openTour();
+            window = tour.Figure;
+            window.Position(1:2) = window.Position(1:2) - [300 100];
+            moved = window.Position;
+            main.Position(3) = main.Position(3) + 400;
+
+            tour.followMainWindow();
+
+            testCase.verifyEqual(window.Position, moved, 'AbsTol', 2);
+        end
+
+        function whatTheWindowSaysAfterACancelDoesTheStep(testCase)
+        %WHATTHEWINDOWSAYSAFTERACANCELDOESTHESTEP  Next does the step after
+        %   the one shown, so a cancelled step is done again from the step
+        %   before it. The window says so when the dialog is cancelled, and
+        %   names that step when a later one finds its node missing; doing
+        %   what it says, Back to the step it names and Next, does the step.
+            tree = LabelTree();
+            recording = tree.add('6_N400_preprocessed');
+            pressed = {};
+            answersOK = false;   % the stand-in's dialogs: Cancel until set
+            function press(id)
+                pressed{end + 1} = id;
+                if answersOK && strcmp(id, 'transform:Filter.m')
+                    tree.add('Filter', recording);
+                end
+            end
+            tour = testCase.openTour(threeSteps(), struct('Workspace', FakeApp(struct('Tree', tree)), ...
+                'onSelectionChanged', @(~, ~) fprintf(''), 'onRibbonAction', @press));
+
+            tour.next();
+            testCase.verifySubstring(tour.Status, 'press Back, then Next', ...
+                'A cancelled dialog: the window says how to do the step again.');
+            tour.next();
+            testCase.verifySubstring(tour.Status, 'the recording > Filter, which is not in the tree');
+            advice = regexp(tour.Status, 'go Back to step (\d+) and press Next', 'tokens', 'once');
+            testCase.assertNotEmpty(advice, ['The window should name the step to go Back to: ' tour.Status]);
+
+            while tour.Index > str2double(advice{1})
+                tour.back();
+            end
+            answersOK = true;
+            tour.next();
+
+            testCase.verifyNotEmpty(AlakazamTour.findNode(tree, {'Filter'}), ...
+                'Doing what the window says should have done the Filter step.');
+            testCase.verifyEqual(pressed(end), {'transform:Filter.m'});
+            testCase.verifyEmpty(tour.Status);
+        end
+
+        function aClickWhileAStepRunsDoesNothing(testCase)
+        %ACLICKWHILEASTEPRUNSDOESNOTHING  A dialog's wait runs callbacks, so
+        %   Next pressed while a step's dialog is open would start the next
+        %   step inside this one. The page greys its buttons (test_tour.mjs),
+        %   and the tour refuses as well: the click may already be on its way.
+            tree = LabelTree();
+            recording = tree.add('6_N400_preprocessed');
+            tour = [];
+            during = [];
+            function press(~)
+                during = tour.Index;
+                tour.next();
+                during(2) = tour.Index;
+                tour.back();
+                during(3) = tour.Index;
+                tree.add('Filter', recording);   % then the user presses OK
+            end
+            tour = testCase.openTour(threeSteps(), struct('Workspace', FakeApp(struct('Tree', tree)), ...
+                'onSelectionChanged', @(~, ~) fprintf(''), 'onRibbonAction', @press));
+
+            tour.next();
+
+            testCase.verifyEqual(during, [2 2 2], ...
+                'Next and Back pressed while the step''s dialog was open should do nothing.');
+            testCase.verifyEqual(tour.Index, 2);
+            testCase.verifyEmpty(tour.Status, 'The step itself was done.');
+        end
+
+        function aStepDoneByHandIsShownNotDoneAgain(testCase)
+            tree = LabelTree();
+            recording = tree.add('6_N400_preprocessed');
+            byHand = tree.add('Filter', recording);
+            pressed = {};
+            selected = {};
+            tour = testCase.openTour(threeSteps(), struct('Workspace', FakeApp(struct('Tree', tree)), ...
+                'onSelectionChanged', @(node, ~) noteSelection(node), ...
+                'onRibbonAction', @(id) notePress(id)));
+            function noteSelection(node)
+                selected{end + 1} = node.Id;
+            end
+            function notePress(id)
+                pressed{end + 1} = id;
+            end
+
+            tour.next();
+
+            testCase.verifyEmpty(pressed, 'The step was done by hand: Filter is not pressed again.');
+            testCase.verifyEqual(selected(end), {byHand}, 'The Filter node made by hand is shown.');
+            testCase.verifySubstring(tour.Status, 'done this step already');
+        end
     end
+
+    methods (Access = private)
+        function [tour, main] = openTour(testCase, steps, members)
+        %OPENTOUR  A tour of STEPS (a single step that does nothing when not
+        %   given), on a stand-in for the application with MEMBERS: a main
+        %   window of the size the real one opens at, and a ribbon that takes
+        %   the outline.
+            if nargin < 2
+                steps = tourStep('One', []);
+            end
+            if nargin < 3
+                members = struct();
+            end
+            try
+                main = uifigure('Position', [100 100 1280 720]);
+            catch err
+                testCase.assumeFail(['A uifigure could not be created here: ' err.message]);
+            end
+            testCase.addTeardown(@() delete(main));
+            members.MainFigure = main;
+            members.Ribbon = FakeApp(struct('highlight', @(~) fprintf('')));
+            tour = AlakazamTour(FakeApp(members), struct('title', 'Test', 'steps', steps));
+            testCase.addTeardown(@() delete(tour));
+        end
+    end
+end
+
+% ======================================================================= %
+function steps = threeSteps()
+%THREESTEPS  A welcome, then Filter on the recording, then DefineBins on
+%   that: the start of the chapter 2 tour, as demoTours writes it.
+    steps = [tourStep('Welcome', []), ...
+             tourStep('High-pass filter', runStep({}, 'Filter.m')), ...
+             tourStep('Epochs', runStep({'Filter'}, 'DefineBins.m'))];
+end
+
+function s = tourStep(title, does)
+    s = struct('title', title, 'text', 'What the step is about.', 'highlight', '', 'does', {does});
+end
+
+function d = runStep(path, entry)
+%RUNSTEP  What demoTours' runStep makes, without a template.
+    d = struct('kind', 'transform', 'node', {path}, 'entry', entry, 'template', '', ...
+        'templateNode', 0, 'button', '', 'channel', '');
 end

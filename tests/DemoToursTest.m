@@ -15,7 +15,7 @@ classdef DemoToursTest < matlab.unittest.TestCase
 %   See also DEMOTOURS, ALAKAZAMTOUR, ALAKAZAMTOURTEST.
 
     properties (Constant, Access = private)
-        MaxTextChars = 700    % what the tour window shows without scrolling
+        MaxTextChars = 700    % what the tour window shows without scrolling, marks not counted
         MaxTitleChars = 32    % one line at the window's width
     end
 
@@ -51,7 +51,34 @@ classdef DemoToursTest < matlab.unittest.TestCase
                     testCase.verifyNotEmpty(s.title, where);
                     testCase.verifyLessThanOrEqual(numel(s.title), testCase.MaxTitleChars, where);
                     testCase.verifyNotEmpty(s.text, where);
-                    testCase.verifyLessThanOrEqual(numel(s.text), testCase.MaxTextChars, where);
+                    shown = erase(s.text, {'**', '*', '`'});   % what the reader sees
+                    testCase.verifyLessThanOrEqual(numel(shown), testCase.MaxTextChars, where);
+                end
+            end
+        end
+
+        function theMarksPairUp(testCase)
+        %THEMARKSPAIRUP  A step's text is drawn as the manual is
+        %   (AlakazamTour.html): **bold**, *italic* and `code`, each within
+        %   one paragraph. A mark left open would show as a stray star or
+        %   backtick, or run the emphasis on to the paragraph's end. Titles
+        %   and summaries are shown as plain text, so they carry no marks.
+            for tour = testCase.Tours
+                testCase.verifyFalse(contains(tour.summary, {'*', '`'}), [tour.id ' summary']);
+                for k = 1:numel(tour.steps)
+                    s = tour.steps(k);
+                    where = sprintf('%s step %d', tour.id, k);
+                    testCase.verifyFalse(contains(s.title, {'*', '`'}), [where ' title']);
+                    for p = strsplit(s.text, [newline newline])
+                        paragraph = p{1};
+                        testCase.verifyEqual(mod(count(paragraph, '`'), 2), 0, ...
+                            [where ': a backtick left open in "' paragraph '"']);
+                        plain = regexprep(paragraph, '`[^`]*`', '');   % code is not emphasis
+                        testCase.verifyEqual(mod(count(plain, '**'), 2), 0, ...
+                            [where ': a ** left open in "' paragraph '"']);
+                        testCase.verifyEqual(mod(count(erase(plain, '**'), '*'), 2), 0, ...
+                            [where ': a * left open in "' paragraph '"']);
+                    end
                 end
             end
         end

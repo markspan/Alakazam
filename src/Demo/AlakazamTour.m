@@ -28,10 +28,36 @@ classdef AlakazamTour < handle
 %
 %   When a step cannot be done, because what it works on is not there (a
 %   dialog before it was cancelled, say), the window says so and how to go
-%   on; the tour does not end.
+%   on; the tour does not end. Since Next does the step after the one
+%   shown, a step is done again from the step before it, and that is the
+%   step the window names (howToRedo). A step whose dialog was closed
+%   without OK says so at once: Back, then Next.
+%
+%   THE WINDOW IS A PAGE, AlakazamTour.html, drawn as the HTML manual is
+%   (its type, colours, section numbers and callouts), so the tour reads as
+%   a page of the manual beside the application. A step's text may mark a
+%   button **bold**, a book *italic* and a file `code` (see demoTours); the
+%   page does the rest. This class keeps the state (the step, its status,
+%   whether a step is running) and sends it to the page as its Data; the
+%   page sends back next, back, end and guide. While a step runs, the page's
+%   buttons are off, and next, back and End tour refuse here as well: a
+%   dialog's wait still runs callbacks, so a click could otherwise start a
+%   second step inside the first.
+%
+%   The page has a guide, a small electrode in a wizard's hat that reacts to
+%   what the tour is doing (see AlakazamTour.html). Its hide button, or
+%   Settings (Graphics, Guided tour, Show the guide), turns it off, and the
+%   choice is kept.
 %
 %   It stays above the main window (WindowStyle 'alwaysontop', where this
-%   MATLAB has it), at its right edge, and closes with it.
+%   MATLAB has it), at its right edge, and closes with it. The main window
+%   can still widen after the tour has opened: startAlakazamTour opens the
+%   tour at once, and the ribbon measures the room it needs a moment later
+%   (Alakazam.onRibbonWidthMeasured). followMainWindow then takes the tour
+%   back to the right edge, unless the user has moved it. Left where it
+%   opened, it sat over the middle of the plots, over the right of the
+%   wide dialogs (Filter, ERP Measure), and over the part of the waveform
+%   the N400 step asks the user to look at.
 %
 %   See also DEMOTOURS, PREPAREDEMOWORKSPACE, ALAKAZAM.STARTTOUR.
 
@@ -41,21 +67,23 @@ classdef AlakazamTour < handle
         Figure      % the tour window, a uifigure
     end
 
+    properties (Dependent, SetAccess = private)
+        Status      % what the window says below the step's text: '' or a note on the step
+    end
+
     properties (Access = private)
         App             % the Alakazam it guides
-        TitleLabel      % the step's title
-        CounterLabel    % "Step 3 of 13"
-        TextLabel       % the step's text
-        StatusLabel     % what the step could not do, or that it was done already
-        BackButton
-        NextButton
-        EndButton
+        Page            % the window's content, a uihtml page (AlakazamTour.html)
+        StatusText = '' % what the step could not do, or that it was done already
+        StatusKind = '' % 'done', 'problem' or '': how the page shows StatusText
+        Busy = false    % a step is running in the main window: Next, Back and End tour wait
+        GuideShown = true   % whether the page shows its guide
         AppListener     % deletes this window with the main one
+        Placed          % where the tour last put its window, to tell whether the user has moved it
     end
 
     properties (Constant, Access = private)
-        Size = [400 520]                % the window, in pixels
-        StatusColour = [0.62 0.36 0.02] % amber, as the ribbon's outline
+        Size = [420 580]    % the window, in pixels
     end
 
     methods
@@ -83,7 +111,10 @@ classdef AlakazamTour < handle
 
         function next(this)
         %NEXT  The next step, done in the main window; Finish, on the last,
-        %   ends the tour.
+        %   ends the tour. Nothing while a step is still running.
+            if this.Busy
+                return;
+            end
             if this.Index >= numel(this.Tour.steps)
                 delete(this);
                 return;
@@ -94,7 +125,30 @@ classdef AlakazamTour < handle
 
         function back(this)
         %BACK  The step before, to read again. Nothing is done.
+            if this.Busy
+                return;
+            end
             this.goTo(this.Index - 1);
+        end
+
+        function text = get.Status(this)
+            text = char(this.StatusText);
+        end
+
+        function followMainWindow(this)
+        %FOLLOWMAINWINDOW  Back to the main window's right edge, after the
+        %   main window has changed size (see the class header). A window
+        %   the user has moved since the tour placed it stays where they put
+        %   it: a couple of pixels either way is the window manager's doing,
+        %   not theirs.
+            if isempty(this.Figure) || ~isvalid(this.Figure)
+                return;
+            end
+            if max(abs(this.Figure.Position(1:2) - this.Placed(1:2))) > 2
+                return;
+            end
+            this.Figure.Position = this.anchoredPosition();
+            this.Placed = this.Figure.Position;
         end
     end
 
@@ -153,9 +207,38 @@ classdef AlakazamTour < handle
         %DESCRIBEPATH  PATH as the user reads it: "the recording > Filter".
             text = strjoin([{'the recording'}, reshape(cellstr(path), 1, [])], ' > ');
         end
+
+        function tf = makes(d)
+        %MAKES  Whether step action D leaves behind something isDone can
+        %   find, so that its absence after the step means the step was not
+        %   done: a dialog closed without OK, or a step that failed. ERP &
+        %   Report is not counted: its report node appears only when Quarto
+        %   and R have rendered it, and the CSV it writes either way is in
+        %   no tree.
+            tf = ~isempty(d) && (ismember(d.kind, {'transform', 'template', 'applyToAll'}) ...
+                || (strcmp(d.kind, 'ribbon') && strcmp(d.button, 'defineGrandAverage')));
+        end
     end
 
     methods (Static, Access = private)
+        function release(tour)
+        %RELEASE  The end of a step: the buttons back on, unless the tour
+        %   was closed while its step ran (its window's close box).
+            if isvalid(tour)
+                tour.setBusy(false);
+            end
+        end
+
+        function shown = guideSetting()
+        %GUIDESETTING  Whether to show the guide: Settings, Graphics, Guided
+        %   tour. Shown when the setting cannot be read.
+            try
+                shown = logical(AlakazamSettings.get('graphics', 'tour', 'showGuide'));
+            catch
+                shown = true;
+            end
+        end
+
         function [nodes, recordings] = recordingsIn(tree)
         %RECORDINGSIN  TREE's nodes, and its roots in natural order.
             nodes = tree.allNodes();
@@ -186,39 +269,83 @@ classdef AlakazamTour < handle
 
     methods (Access = private)
         function build(this)
-        %BUILD  The window: title, counter, text, a status line and the
-        %   buttons, at the main window's right edge.
-            main = this.App.MainFigure.Position;
-            left = main(1) + main(3) - this.Size(1) - 24;
-            bottom = main(2) + main(4) - this.Size(2) - 160;   % below the ribbon
+        %BUILD  The window, at the main window's right edge: one page,
+        %   AlakazamTour.html, which draws the step and its buttons.
             this.Figure = uifigure('Name', ['Alakazam tour: ' this.Tour.title], ...
-                'Position', [left, max(bottom, 40), this.Size], ...
+                'Position', this.anchoredPosition(), ...
                 'CloseRequestFcn', @(~, ~) delete(this));
+            this.Placed = this.Figure.Position;
             try
                 this.Figure.WindowStyle = 'alwaysontop';
             catch
                 % Older MATLAB: an ordinary window, brought forward after
                 % each step instead (doStep).
             end
-            grid = uigridlayout(this.Figure, [5 1], ...
-                'RowHeight', {28, 18, '1x', 'fit', 32}, 'Padding', [16 14 16 14], 'RowSpacing', 8);
-            this.TitleLabel = uilabel(grid, 'FontSize', 16, 'FontWeight', 'bold', 'WordWrap', 'on');
-            this.CounterLabel = uilabel(grid, 'FontSize', 11, 'FontColor', [0.4 0.4 0.4]);
-            this.TextLabel = uilabel(grid, 'FontSize', 13, 'WordWrap', 'on', ...
-                'VerticalAlignment', 'top');
-            this.StatusLabel = uilabel(grid, 'FontSize', 12, 'WordWrap', 'on', ...
-                'FontColor', this.StatusColour, 'Text', '');
-            buttons = uigridlayout(grid, [1 3], 'ColumnWidth', {'1x', 80, 80}, ...
-                'Padding', [0 0 0 0], 'ColumnSpacing', 6);
-            this.EndButton = uibutton(buttons, 'Text', 'End tour', ...
-                'Tooltip', 'Close the tour; the workspace stays open', ...
-                'ButtonPushedFcn', @(~, ~) delete(this));
-            this.BackButton = uibutton(buttons, 'Text', 'Back', ...
-                'Tooltip', 'The step before, to read again', ...
-                'ButtonPushedFcn', @(~, ~) this.back());
-            this.NextButton = uibutton(buttons, 'Text', 'Next', 'FontWeight', 'bold', ...
-                'Tooltip', 'The next step, done in the main window', ...
-                'ButtonPushedFcn', @(~, ~) this.next());
+            grid = uigridlayout(this.Figure, [1 1], 'Padding', [0 0 0 0]);
+            this.GuideShown = AlakazamTour.guideSetting();
+            this.Page = uihtml(grid, ...
+                'HTMLSource', fullfile(fileparts(mfilename('fullpath')), 'AlakazamTour.html'), ...
+                'HTMLEventReceivedFcn', @(~, evt) this.onPageEvent(evt));
+        end
+
+        function render(this)
+        %RENDER  Send the page what it shows (see AlakazamTour.html).
+            if isempty(this.Page) || ~isvalid(this.Page)
+                return;
+            end
+            steps = this.Tour.steps;
+            s = steps(this.Index);
+            this.Page.Data = struct('tour', this.Tour.title, 'index', this.Index, ...
+                'count', numel(steps), 'title', s.title, 'text', s.text, ...
+                'status', this.StatusText, 'statusKind', this.StatusKind, 'busy', this.Busy, ...
+                'pointing', ~isempty(s.highlight), 'guide', this.GuideShown);
+        end
+
+        function setStatus(this, text, kind)
+        %SETSTATUS  A note below the step's text: KIND 'done' (shown, not
+        %   done again) or 'problem' (not done, and what to do).
+            this.StatusText = text;
+            this.StatusKind = kind;
+            this.render();
+        end
+
+        function onPageEvent(this, evt)
+        %ONPAGEEVENT  The page's buttons. next and back refuse while a step
+        %   runs (see the class header), and so does End tour here.
+            switch evt.HTMLEventName
+                case 'next'
+                    this.next();
+                case 'back'
+                    this.back();
+                case 'end'
+                    if ~this.Busy
+                        delete(this);
+                    end
+                case 'guide'
+                    this.showGuide(evt.HTMLEventData.show);
+            end
+        end
+
+        function showGuide(this, show)
+        %SHOWGUIDE  The guide on or off, kept in the settings for the next
+        %   tour. A settings file that cannot be written leaves the choice
+        %   for this tour only.
+            this.GuideShown = logical(show);
+            try
+                AlakazamSettings.set('graphics', 'tour', 'showGuide', this.GuideShown);
+                AlakazamSettings.save();
+            catch
+            end
+            this.render();
+        end
+
+        function pos = anchoredPosition(this)
+        %ANCHOREDPOSITION  Where the window goes: against the main window's
+        %   right edge, just below the ribbon.
+            main = this.App.MainFigure.Position;
+            left = main(1) + main(3) - this.Size(1) - 24;
+            bottom = main(2) + main(4) - this.Size(2) - 160;   % below the ribbon
+            pos = [left, max(bottom, 40), this.Size];
         end
 
         function goTo(this, index)
@@ -226,18 +353,10 @@ classdef AlakazamTour < handle
         %   Only the window changes: doStep does the step.
             steps = this.Tour.steps;
             this.Index = min(max(round(index), 1), numel(steps));
-            s = steps(this.Index);
-            this.TitleLabel.Text = s.title;
-            this.CounterLabel.Text = sprintf('Step %d of %d', this.Index, numel(steps));
-            this.TextLabel.Text = s.text;
-            this.StatusLabel.Text = '';
-            this.BackButton.Enable = this.Index > 1;
-            if this.Index == numel(steps)
-                this.NextButton.Text = 'Finish';
-            else
-                this.NextButton.Text = 'Next';
-            end
-            this.App.Ribbon.highlight(s.highlight);
+            this.StatusText = '';
+            this.StatusKind = '';
+            this.render();
+            this.App.Ribbon.highlight(steps(this.Index).highlight);
         end
 
         function doStep(this)
@@ -250,35 +369,37 @@ classdef AlakazamTour < handle
             if isempty(d)
                 return;
             end
-            this.setEnabled(false);
-            restore = onCleanup(@() this.setEnabled(true));
+            this.setBusy(true);
+            restore = onCleanup(@() AlakazamTour.release(this));
             drawnow;   % the step's text shows before its dialog opens
             try
                 if this.isDone(d)
                     this.showResult(d);
-                    this.StatusLabel.Text = ['You have done this step already, so the tour ' ...
-                        'shows it rather than doing it again.'];
+                    this.setStatus(['You have done this step already, so the tour shows it ' ...
+                        'rather than doing it again.'], 'done');
                 else
                     this.perform(d);
+                    % Next does the step after the one shown, so a step is
+                    % done again from the one before it: Back, then Next.
+                    if isempty(this.Status) && AlakazamTour.makes(d) && ~this.isDone(d)
+                        this.setStatus(['This step made nothing: its dialog was closed ' ...
+                            'without OK, or the step did not work. To do it again, press ' ...
+                            'Back, then Next.'], 'problem');
+                    end
                 end
             catch err
-                this.StatusLabel.Text = sprintf('That did not work: %s', err.message);
+                this.setStatus(sprintf('That did not work: %s', err.message), 'problem');
             end
             if isvalid(this.Figure)
                 figure(this.Figure);   % back in front, for the next step
             end
         end
 
-        function setEnabled(this, on)
-        %SETENABLED  The buttons on or off while a step runs, so that a second
-        %   press cannot start one while a dialog is open. Back returns to
-        %   what the step allows.
-            if ~isvalid(this.Figure)
-                return;
-            end
-            this.EndButton.Enable = on;
-            this.NextButton.Enable = on;
-            this.BackButton.Enable = on && this.Index > 1;
+        function setBusy(this, busy)
+        %SETBUSY  A step is running, or has finished: the page's buttons off
+        %   or on (see the class header).
+            this.Busy = busy;
+            this.render();
         end
 
         function tf = isDone(this, d)
@@ -344,8 +465,7 @@ classdef AlakazamTour < handle
                 tree = app.Workspace.GrandAveragesTree;
                 nodes = tree.allNodes();
                 if isempty(nodes)
-                    this.StatusLabel.Text = ['There is no grand average yet. Go Back and ' ...
-                        'press Next to define one, or define it on the Grand Average tab.'];
+                    this.setStatus(['There is no grand average yet. ' this.howToRedo()], 'problem');
                     return;
                 end
                 this.select(tree, AlakazamTour.newest(nodes));
@@ -355,10 +475,8 @@ classdef AlakazamTour < handle
             if iscell(d.node)
                 node = AlakazamTour.findNode(app.Workspace.Tree, d.node);
                 if isempty(node)
-                    this.StatusLabel.Text = sprintf(['This step works on %s, which is not in ' ...
-                        'the tree: a step before it was cancelled or not done. Go Back to ' ...
-                        'that step and press Next to do it again, or do it by hand.'], ...
-                        AlakazamTour.describePath(d.node));
+                    this.setStatus(sprintf('This step works on %s, which is not in the tree. %s', ...
+                        AlakazamTour.describePath(d.node), this.howToRedo()), 'problem');
                     return;
                 end
                 this.select(app.Workspace.Tree, node);
@@ -386,6 +504,28 @@ classdef AlakazamTour < handle
                 otherwise
                     error('AlakazamTour:kind', 'Unknown step action "%s".', d.kind);
             end
+        end
+
+        function text = howToRedo(this)
+        %HOWTOREDO  How to do the step that what this one needs comes from:
+        %   the first step before it that makes something (makes) and has
+        %   not made it. Next does the step after the one shown, so that step
+        %   is done again from the one before it; "go Back to that step and
+        %   press Next", as this once said, did the step after it instead.
+            for k = 1:this.Index - 1
+                d = this.Tour.steps(k).does;
+                if AlakazamTour.makes(d) && ~this.isDone(d)
+                    if k > 1
+                        text = sprintf(['Step %d, %s, has not been done. To do it now, go ' ...
+                            'Back to step %d and press Next, or do it by hand.'], ...
+                            k, this.Tour.steps(k).title, k - 1);
+                        return;
+                    end
+                    break;   % the first step is done as the tour opens, never by Next
+                end
+            end
+            text = ['Do the step that makes it by hand, or go Back to an earlier step and ' ...
+                'press Next from there.'];
         end
 
         function select(this, tree, node)

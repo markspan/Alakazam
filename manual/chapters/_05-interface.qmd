@@ -401,6 +401,7 @@ clamped y-axis, the band width, and the ERP image's grouping and sort order).
 | | **Reverse the sort** | off | Put the largest sort value at the top of the ERP image, as EEGLAB's `erpimage` does. |
 | | **Colour map** | diverging | The map of every signed, zero-centred plot: ERP image, time-frequency power, scalp maps. **diverging** is a blue-white-red scale centred on zero; the alternatives are MATLAB's **parula**, **jet**, **turbo**, **hot** and **cool**. |
 | | **Smooth spectrum** | off | Smooth a spectrum with a light moving average before drawing it. The data are not changed. |
+| | **Show the guide** | on | The small guide in the guided tour's window (@sec-tour). Its own hide button turns this off. |
 | Processing | **Process recordings in parallel** | on | Whether **Apply to All Raw Files** uses parallel workers, when the Parallel Computing Toolbox is installed. |
 | | **Most recordings at once** | 0 | The number of workers; 0 takes the smallest of the number of recordings, the physical cores and what free memory allows for the largest recording. |
 | Frequency bands | label, start, stop, colour | sub-delta to gamma | The bands shaded beneath a spectrum: sub-delta 0 to 0.5 Hz, delta 0.5 to 3.5, theta 3.5 to 7.5, alpha 7.5 to 12.5, beta 12.5 to 30, gamma 30 to 100. |

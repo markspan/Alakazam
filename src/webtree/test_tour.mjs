@@ -1,0 +1,131 @@
+// jsdom test of the guided tour's page (src/Demo/AlakazamTour.html), which
+// AlakazamTour.m fills with one step at a time. Not part of the tree's
+// bundle: the page is hand-written and loaded as it is, and tested here
+// because this is where the repository's jsdom lives, as test_ribbon.mjs.
+//
+// Run with: npm test (or node test_tour.mjs), from src/webtree.
+import { JSDOM } from 'jsdom'
+import fs from 'fs'
+import assert from 'assert'
+import { fileURLToPath } from 'url'
+import path from 'path'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const html = fs.readFileSync(path.join(here, '..', 'Demo', 'AlakazamTour.html'), 'utf8')
+const { window } = new JSDOM(html, { runScripts: 'dangerously' })
+const doc = window.document
+const $ = (id) => doc.getElementById(id)
+
+// A step as AlakazamTour.render sends it.
+const step = (changes) => Object.assign({
+    tour: 'Luck ch. 2: one participant',
+    index: 5,
+    count: 13,
+    title: 'High-pass filter',
+    text: 'Press **Filter** on the **Tools** tab.\n\nRead *Applied ERP Data Analysis*, and `BDF_N400.txt`.',
+    status: '',
+    statusKind: '',
+    busy: false,
+    pointing: true,
+    guide: true
+}, changes)
+const listeners = {}
+const sent = []
+const component = {
+    Data: step({}),
+    addEventListener: (name, fn) => { listeners[name] = fn },
+    sendEventToMATLAB: (name, payload) => sent.push({ name, payload })
+}
+window.setup(component)
+const show = (changes) => {
+    component.Data = step(changes)
+    listeners.DataChanged()
+}
+const texts = (selector) => [...doc.querySelectorAll(selector)].map((e) => e.textContent)
+const mood = () => [...$('tourGuide').classList].find((c) => c.startsWith('mood-'))
+
+// The step is headed as a section of the manual: its number, then its title.
+assert.strictEqual($('tourEyebrow').textContent, 'Luck ch. 2: one participant')
+assert.strictEqual($('tourNum').textContent, '5')
+assert.strictEqual($('tourTitle').textContent, 'High-pass filter')
+assert.strictEqual($('tourCounter').textContent, 'Step 5 of 13')
+assert.ok(Math.abs(parseFloat($('tourProgressBar').style.width) - 100 * 5 / 13) < 0.01)
+
+// The text: a paragraph for each, with the manual's three marks.
+assert.strictEqual(doc.querySelectorAll('#tourText p').length, 2)
+assert.deepStrictEqual(texts('#tourText strong'), ['Filter', 'Tools'])
+assert.deepStrictEqual(texts('#tourText em'), ['Applied ERP Data Analysis'])
+assert.deepStrictEqual(texts('#tourText code'), ['BDF_N400.txt'])
+
+// Nothing inside code is emphasis, and a text is never HTML.
+show({ text: 'Type `a*b*c` and **press** it; a <b>tag</b> & all.' })
+assert.deepStrictEqual(texts('#tourText code'), ['a*b*c'])
+assert.deepStrictEqual(texts('#tourText em'), [])
+assert.deepStrictEqual(texts('#tourText strong'), ['press'])
+assert.strictEqual(doc.querySelectorAll('#tourText b').length, 0)
+assert.ok($('tourText').textContent.includes('a <b>tag</b> & all.'))
+
+// The buttons: Back is off on the first step, Next is Finish on the last,
+// and nothing can be pressed while a step runs.
+show({ index: 1 })
+assert.strictEqual($('tourBack').disabled, true)
+assert.strictEqual($('tourNext').disabled, false)
+show({ index: 13 })
+assert.strictEqual($('tourNext').textContent, 'Finish')
+show({ index: 6 })
+assert.strictEqual($('tourNext').textContent, 'Next')
+$('tourNext').click()
+$('tourBack').click()
+$('tourEnd').click()
+assert.deepStrictEqual(sent.map((e) => e.name), ['next', 'back', 'end'])
+sent.length = 0
+show({ busy: true })
+assert.ok(['tourNext', 'tourBack', 'tourEnd'].every((id) => $(id).disabled))
+$('tourNext').click()
+$('tourEnd').click()
+assert.deepStrictEqual(sent, [], 'Nothing is sent while a step runs.')
+
+// A note on the step is a callout, coloured by its kind; none, no callout.
+show({})
+assert.ok(!$('tourStatus').classList.contains('shown'))
+show({ status: 'This step made nothing.', statusKind: 'problem' })
+assert.ok($('tourStatus').classList.contains('shown'))
+assert.ok($('tourStatus').classList.contains('problem'))
+assert.strictEqual($('tourStatus').textContent, 'This step made nothing.')
+show({ status: 'You have done this step already.', statusKind: 'done' })
+assert.ok($('tourStatus').classList.contains('done'))
+show({})
+assert.ok(!$('tourStatus').classList.contains('shown'), 'The next step starts without the note.')
+
+// The guide follows what the tour is doing; the first that applies.
+show({ busy: true, status: 'x', statusKind: 'problem' })
+assert.strictEqual(mood(), 'mood-wait', 'A dialog is open: it waits.')
+show({ status: 'x', statusKind: 'problem' })
+assert.strictEqual(mood(), 'mood-puzzled')
+show({ status: 'x', statusKind: 'done' })
+assert.strictEqual(mood(), 'mood-cheer')
+show({ index: 13, pointing: false })
+assert.strictEqual(mood(), 'mood-wave', 'The last step: goodbye.')
+show({ pointing: true })
+assert.strictEqual(mood(), 'mood-point', 'A step that outlines a button: it points at the ribbon.')
+show({ pointing: false })
+assert.strictEqual(mood(), 'mood-idle')
+
+// A new step: one hop. The same step drawn again: none.
+show({ index: 7, pointing: false })
+assert.ok($('tourGuide').classList.contains('hop'))
+show({ index: 7, pointing: false, status: '' })
+assert.ok(!$('tourGuide').classList.contains('hop'))
+
+// Hidden by the setting, or by its own button, which tells MATLAB.
+show({ guide: false })
+assert.ok($('tourGuide').classList.contains('hidden'))
+show({ guide: true })
+assert.ok(!$('tourGuide').classList.contains('hidden'))
+sent.length = 0
+$('tourGuideHide').click()
+assert.ok($('tourGuide').classList.contains('hidden'))
+// (Through JSON: the payload is the page's object, from jsdom's realm.)
+assert.deepStrictEqual(JSON.parse(JSON.stringify(sent)), [{ name: 'guide', payload: { show: false } }])
+
+console.log('test_tour: all tour page checks passed')

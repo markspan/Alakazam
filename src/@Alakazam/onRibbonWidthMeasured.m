@@ -21,5 +21,10 @@ function onRibbonWidthMeasured(this, width)
         % method's own header already describes.
         pos = fitOnScreen(pos);
         this.MainFigure.Position = pos;
+        % A guided tour opened before the window grew (startAlakazamTour
+        % opens one at once) keeps to the window's new right edge.
+        if ~isempty(this.TourWindow) && isvalid(this.TourWindow)
+            this.TourWindow.followMainWindow();
+        end
     end
 end
