@@ -29,13 +29,25 @@
     next, back, end     the three buttons
     guide {show}        the guide's own hide button
 
-  THE GUIDE is a small EEG electrode in a wizard's hat, the tour's own, drawn
-  here in SVG. It reacts to what the tour is doing and is otherwise still:
-  it points up at the ribbon when a step outlines a button there, looks
-  towards the dialog while one is open, tilts its head at a step that cannot
-  be done, hops when it shows a step already done, and waves at the end. It
-  blinks now and then, and does nothing else on its own. With the system's
-  reduced-motion setting it only changes pose. Its hide button, or the
+  THE GUIDE is a small EEG electrode in a wizard's hat, with a wand, the
+  tour's own, drawn here in SVG. Two things move it:
+
+    Its MOOD (data-mood, tourMood) is what the tour is doing, and holds as
+    long as that does: it points its wand up at the ribbon when a step
+    outlines a button there, looks towards the dialog and sways while one
+    is open, tilts its head at a step that cannot be done, cheers at a step
+    already done, and waves on the last step.
+
+    Its ACTS (data-act, tourGuidePlay) are short, a second or so, one at a
+    time: it jumps up into the window when the tour opens, hops at each new
+    step, and jumps back down out of it at End tour or Finish, which waits
+    for that half second before telling MATLAB. When nothing else is going
+    on it fidgets now and then (tourGuideFidget, every 7 to 14 s): looks
+    around, tips its hat, makes sparkles with its wand, twirls, hops. While
+    pointing, it zaps a few sparkles from the wand instead.
+
+  It blinks. With the system's reduced-motion setting it only changes pose:
+  no acts, no fidgets, and End tour closes at once. Its hide button, or the
   setting in Settings (Graphics, Guided tour), turns it off.
 -->
 <style>
@@ -251,6 +263,7 @@ button:disabled {
 #tourGuide svg {
     display: block;
     overflow: visible;
+    transform-origin: 50% 100%;
 }
 #tourGuide svg * {
     transform-box: view-box;
@@ -266,10 +279,14 @@ button:disabled {
     transform-origin: 14px 46px;
     transition: transform 0.35s ease;
 }
+.g-hat {
+    transform-origin: 32px 29px;
+}
 .g-star {
     transform-origin: 33px 17px;
 }
-.g-think, .g-q, .g-mouth-o, .g-mouth-flat, .g-mouth-grin {
+.g-think, .g-q, .g-mouth-o, .g-mouth-flat, .g-mouth-grin,
+.g-burst path, .g-zap path {
     opacity: 0;
 }
 .g-mouth-smile {
@@ -285,74 +302,154 @@ button:disabled {
     animation-delay: 0.4s;
 }
 
-/* Pointing up at the ribbon, where the step's button is outlined. */
-.mood-point .g-arm {
+/* Moods: what the tour is doing (tourMood). */
+[data-mood="point"] .g-arm {
     transform: rotate(123deg);
     animation: g-nudge 0.5s ease 0.35s 2;
 }
-/* A dialog is open, to the left: eyes that way, and thinking. */
-.mood-wait .g-eyes {
+[data-mood="wait"] .g-eyes {
     transform: translateX(-1.6px);
     animation: none;
 }
-.mood-wait .g-think {
+[data-mood="wait"] .g-body {
+    animation: g-sway 1.8s ease-in-out infinite;
+}
+[data-mood="wait"] .g-think,
+[data-mood="wait"] .g-mouth-o {
     opacity: 1;
 }
-.mood-wait .g-mouth-smile {
+[data-mood="wait"] .g-mouth-smile {
     opacity: 0;
 }
-.mood-wait .g-mouth-o {
-    opacity: 1;
-}
-/* Something is missing. */
-.mood-puzzled .g-body {
+[data-mood="puzzled"] .g-body {
     transform: rotate(-9deg);
 }
-.mood-puzzled .g-q {
+[data-mood="puzzled"] .g-q,
+[data-mood="puzzled"] .g-mouth-flat {
     opacity: 1;
 }
-.mood-puzzled .g-mouth-smile {
+[data-mood="puzzled"] .g-mouth-smile {
     opacity: 0;
 }
-.mood-puzzled .g-mouth-flat {
-    opacity: 1;
-}
-/* A step done already, shown: a hop and a twinkle. */
-.mood-cheer .g-body {
+[data-mood="cheer"] .g-body {
     animation: g-hop 0.45s ease 2;
 }
-.mood-cheer .g-star {
+[data-mood="cheer"] .g-star {
     animation: g-twinkle 0.9s ease 1;
 }
-.mood-cheer .g-mouth-smile {
+[data-mood="cheer"] .g-burst path {
+    animation: g-burst 0.8s ease-out 0.1s 1;
+}
+[data-mood="cheer"] .g-mouth-smile,
+[data-mood="wave"] .g-mouth-smile {
     opacity: 0;
 }
-.mood-cheer .g-mouth-grin {
+[data-mood="cheer"] .g-mouth-grin,
+[data-mood="wave"] .g-mouth-grin {
     opacity: 1;
 }
-/* The last step: goodbye. */
-.mood-wave .g-arm {
+[data-mood="wave"] .g-arm {
     transform: rotate(130deg);
     animation: g-wave 0.6s ease-in-out 0.35s 3 alternate;
 }
-.mood-wave .g-mouth-smile {
+
+/* Acts: one at a time, a second or so each (tourGuidePlay). They outrank
+   the moods while they last. */
+#tourGuide[data-act="enter"] svg {
+    animation: g-enter 0.9s cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+#tourGuide[data-act="enter"] .g-burst path {
+    animation: g-burst 0.7s ease-out 0.5s 1;
+}
+#tourGuide[data-act="exit"] svg {
+    animation: g-exit 0.5s ease-in forwards;
+}
+#tourGuide[data-act="exit"] .g-burst path {
+    animation: g-burst 0.5s ease-out 1;
+}
+#tourGuide[data-act="hop"] .g-body {
+    animation: g-hop 0.45s ease 1;
+}
+#tourGuide[data-act="look"] .g-eyes {
+    animation: g-look 1.8s ease-in-out 1;
+}
+#tourGuide[data-act="look"] .g-body {
+    animation: g-lean 1.8s ease-in-out 1;
+}
+#tourGuide[data-act="hattip"] .g-hat {
+    animation: g-hattip 1s ease-in-out 1;
+}
+#tourGuide[data-act="hattip"] .g-mouth-smile {
     opacity: 0;
 }
-.mood-wave .g-mouth-grin {
+#tourGuide[data-act="hattip"] .g-mouth-grin {
     opacity: 1;
 }
-/* A new step: one small hop. */
-#tourGuide.hop .g-body {
-    animation: g-hop 0.4s ease 1;
+#tourGuide[data-act="sparkle"] .g-arm {
+    animation: g-raise 1.4s ease-in-out 1;
+}
+#tourGuide[data-act="sparkle"] .g-zap path {
+    animation: g-zap 0.6s ease-out 0.4s 2;
+}
+#tourGuide[data-act="twirl"] .g-body {
+    animation: g-twirl 0.9s ease-in-out 1;
+}
+#tourGuide[data-act="zap"] .g-zap path {
+    animation: g-zap 0.6s ease-out 2;
 }
 
 @keyframes g-blink {
     0%, 95%, 100% { transform: scaleY(1); }
     97% { transform: scaleY(0.1); }
 }
+/* Up from below the window's edge, over the top, and a squashed landing. */
+@keyframes g-enter {
+    0% { transform: translateY(84px) scale(0.9, 1.1); }
+    45% { transform: translateY(-14px) scale(0.92, 1.08); }
+    62% { transform: translateY(0) scale(1.15, 0.85); }
+    78% { transform: translateY(-3px) scale(0.97, 1.03); }
+    100% { transform: none; }
+}
+/* A crouch, a jump, and down out of sight. */
+@keyframes g-exit {
+    0% { transform: none; }
+    30% { transform: translateY(3px) scale(1.12, 0.86); }
+    55% { transform: translateY(-14px) scale(0.92, 1.08); }
+    100% { transform: translateY(90px) scale(0.9, 1.1); }
+}
 @keyframes g-hop {
-    0%, 100% { transform: translateY(0); }
-    45% { transform: translateY(-7px); }
+    0%, 100% { transform: none; }
+    15% { transform: scale(1.08, 0.9); }
+    45% { transform: translateY(-8px) scale(0.94, 1.06); }
+    75% { transform: scale(1.06, 0.94); }
+}
+@keyframes g-look {
+    0%, 100% { transform: none; }
+    20%, 42% { transform: translateX(-1.8px); }
+    62%, 84% { transform: translateX(1.8px); }
+}
+@keyframes g-lean {
+    0%, 100% { transform: none; }
+    30% { transform: rotate(-4deg); }
+    72% { transform: rotate(4deg); }
+}
+@keyframes g-hattip {
+    0%, 100% { transform: none; }
+    35%, 65% { transform: translateY(-6px) rotate(-14deg); }
+}
+@keyframes g-raise {
+    0%, 100% { transform: rotate(0); }
+    28%, 74% { transform: rotate(150deg); }
+}
+@keyframes g-twirl {
+    0%, 100% { transform: none; }
+    25% { transform: translateY(-8px) scaleX(1); }
+    50% { transform: translateY(-10px) scaleX(-1); }
+    75% { transform: translateY(-8px) scaleX(1); }
+}
+@keyframes g-sway {
+    0%, 100% { transform: rotate(0); }
+    50% { transform: rotate(-3deg); }
 }
 @keyframes g-nudge {
     0%, 100% { transform: rotate(123deg); }
@@ -370,8 +467,20 @@ button:disabled {
     0%, 100% { opacity: 0.25; }
     50% { opacity: 1; }
 }
+/* Sparkles out from behind the guide (--dx, --dy on each): they start
+   inside its outline, which hides them, and show as they pass its edge. */
+@keyframes g-burst {
+    0% { opacity: 1; transform: translate(calc(32px + var(--dx) * 0.45), calc(44px + var(--dy) * 0.45)) scale(0.4); }
+    60% { opacity: 1; }
+    100% { opacity: 0; transform: translate(calc(32px + var(--dx)), calc(44px + var(--dy))) scale(1.2) rotate(90deg); }
+}
+/* Sparkles off the tip of the wand, which moves with the arm. */
+@keyframes g-zap {
+    0% { opacity: 1; transform: translate(6px, 68px) scale(0); }
+    100% { opacity: 0; transform: translate(calc(6px + var(--dx)), calc(68px + var(--dy))) scale(1); }
+}
 @media (prefers-reduced-motion: reduce) {
-    #tourGuide *, #tourGuide.hop .g-body {
+    #tourGuide *, #tourGuide svg {
         animation: none !important;
         transition: none !important;
     }
@@ -388,15 +497,41 @@ button:disabled {
 <main id="tourText"></main>
 <div id="tourStatus" class="callout" role="status"></div>
 <footer>
-    <div id="tourGuide" class="mood-idle">
+    <div id="tourGuide" data-mood="idle">
         <svg viewBox="0 0 64 80" width="64" height="80" aria-hidden="true">
             <path class="g-cable" d="M32 62 C32 70 42 70 47 73 S57 79 63 76" fill="none"
                 stroke="#8a96a3" stroke-width="2.5" stroke-linecap="round"/>
+            <g class="g-burst">
+                <path fill="#f5b301" style="--dx: 30px; --dy: 0px"
+                    d="M0 -3 L0.8 -0.8 L3 0 L0.8 0.8 L0 3 L-0.8 0.8 L-3 0 L-0.8 -0.8 Z"/>
+                <path fill="#2780e3" style="--dx: 15px; --dy: 26px"
+                    d="M0 -3 L0.8 -0.8 L3 0 L0.8 0.8 L0 3 L-0.8 0.8 L-3 0 L-0.8 -0.8 Z"/>
+                <path fill="#f5b301" style="--dx: -15px; --dy: 26px"
+                    d="M0 -3 L0.8 -0.8 L3 0 L0.8 0.8 L0 3 L-0.8 0.8 L-3 0 L-0.8 -0.8 Z"/>
+                <path fill="#2780e3" style="--dx: -30px; --dy: 0px"
+                    d="M0 -3 L0.8 -0.8 L3 0 L0.8 0.8 L0 3 L-0.8 0.8 L-3 0 L-0.8 -0.8 Z"/>
+                <path fill="#f5b301" style="--dx: -15px; --dy: -26px"
+                    d="M0 -3 L0.8 -0.8 L3 0 L0.8 0.8 L0 3 L-0.8 0.8 L-3 0 L-0.8 -0.8 Z"/>
+                <path fill="#2780e3" style="--dx: 15px; --dy: -26px"
+                    d="M0 -3 L0.8 -0.8 L3 0 L0.8 0.8 L0 3 L-0.8 0.8 L-3 0 L-0.8 -0.8 Z"/>
+            </g>
             <g class="g-body">
                 <g class="g-arm">
                     <path d="M14 46 Q9 50 8 56" fill="none" stroke="#8a96a3" stroke-width="2.5"
                         stroke-linecap="round"/>
+                    <path class="g-wand" d="M8.4 58.6 L6.3 66.4" fill="none" stroke="#5b4636"
+                        stroke-width="1.8" stroke-linecap="round"/>
+                    <path class="g-wand-tip" fill="#f5b301"
+                        d="M6 64.6 L6.6 66.1 L8.1 66.3 L6.9 67.3 L7.3 68.8 L6 68 L4.7 68.8 L5.1 67.3 L3.9 66.3 L5.4 66.1 Z"/>
                     <circle cx="8" cy="57" r="2.4" fill="#dfe6ee" stroke="#8a96a3" stroke-width="1.5"/>
+                    <g class="g-zap">
+                        <path fill="#f5b301" style="--dx: -6px; --dy: 5px"
+                            d="M0 -2.2 L0.6 -0.6 L2.2 0 L0.6 0.6 L0 2.2 L-0.6 0.6 L-2.2 0 L-0.6 -0.6 Z"/>
+                        <path fill="#2780e3" style="--dx: 0px; --dy: 8px"
+                            d="M0 -2.2 L0.6 -0.6 L2.2 0 L0.6 0.6 L0 2.2 L-0.6 0.6 L-2.2 0 L-0.6 -0.6 Z"/>
+                        <path fill="#f5b301" style="--dx: 6px; --dy: 6px"
+                            d="M0 -2.2 L0.6 -0.6 L2.2 0 L0.6 0.6 L0 2.2 L-0.6 0.6 L-2.2 0 L-0.6 -0.6 Z"/>
+                    </g>
                 </g>
                 <circle cx="32" cy="44" r="18" fill="#dfe6ee" stroke="#8a96a3" stroke-width="2"/>
                 <circle cx="32" cy="44" r="13" fill="#f7f9fb"/>
@@ -438,6 +573,18 @@ button:disabled {
 <script>
 var tourComponent = null;
 var tourShownIndex = null;
+var tourCount = 1;
+var tourGuideEntered = false;   // the entrance plays once, the first time it is shown
+var tourGuideActTimer = null;   // ends the act playing
+var tourGuideIdleTimer = null;  // the next fidget
+
+// The guide's acts and how long each lasts, in ms (see the header).
+var TOUR_ACTS = { enter: 1200, exit: 600, hop: 450, look: 1800, hattip: 1000,
+                  sparkle: 1600, twirl: 900, zap: 1300 };
+// What it does of its own accord when nothing else is going on.
+var TOUR_FIDGETS = ['look', 'hattip', 'sparkle', 'twirl', 'hop'];
+// How long End tour and Finish wait for it to jump out of sight.
+var TOUR_EXIT_MS = 450;
 
 function tourEscape(text) {
     return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -479,12 +626,67 @@ function tourMood(d) {
     return 'idle';
 }
 
+// Whether the system lets things move (its reduced-motion setting).
+function tourMotion() {
+    return !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+// One act of the guide (TOUR_ACTS), over its mood until it ends. False, and
+// nothing played, when the guide is hidden or the system asks for less
+// motion. The exit is not ended: the guide stays out of sight.
+function tourGuidePlay(name) {
+    var guide = document.getElementById('tourGuide');
+    if (guide.classList.contains('hidden') || !tourMotion()) {
+        return false;
+    }
+    clearTimeout(tourGuideActTimer);
+    guide.removeAttribute('data-act');
+    void guide.offsetWidth;   // the same act again starts again
+    guide.setAttribute('data-act', name);
+    if (name !== 'exit') {
+        tourGuideActTimer = setTimeout(function () {
+            if (guide.getAttribute('data-act') === name) {
+                guide.removeAttribute('data-act');
+            }
+        }, TOUR_ACTS[name]);
+    }
+    return true;
+}
+
+// A fidget of its own, when it is idle or pointing and doing nothing else:
+// one of TOUR_FIDGETS (PICK chooses which, for tests), or a zap of the wand
+// while pointing. The act played, or null.
+function tourGuideFidget(pick) {
+    var guide = document.getElementById('tourGuide');
+    if (guide.hasAttribute('data-act')) {
+        return null;
+    }
+    var mood = guide.getAttribute('data-mood');
+    var name = null;
+    if (mood === 'idle') {
+        var k = pick === undefined ? Math.floor(Math.random() * TOUR_FIDGETS.length) : pick;
+        name = TOUR_FIDGETS[k];
+    } else if (mood === 'point') {
+        name = 'zap';
+    }
+    return name && tourGuidePlay(name) ? name : null;
+}
+
+function tourGuideSchedule() {
+    clearTimeout(tourGuideIdleTimer);
+    tourGuideIdleTimer = setTimeout(function () {
+        tourGuideFidget();
+        tourGuideSchedule();
+    }, 7000 + Math.random() * 7000);
+}
+
 function tourRender(d) {
     d = d || {};
     var index = Number(d.index) || 1;
     var count = Number(d.count) || 1;
     var busy = !!d.busy;
     var stepChanged = tourShownIndex !== index;
+    tourCount = count;
 
     document.getElementById('tourEyebrow').textContent = d.tour || '';
     document.getElementById('tourNum').textContent = String(index);
@@ -514,11 +716,15 @@ function tourRender(d) {
     document.getElementById('tourNext').textContent = index >= count ? 'Finish' : 'Next';
 
     var guide = document.getElementById('tourGuide');
-    guide.className = 'mood-' + tourMood(d);
-    if (d.guide === false) {
-        guide.classList.add('hidden');
-    } else if (stepChanged && tourShownIndex !== null) {
-        guide.classList.add('hop');
+    guide.setAttribute('data-mood', tourMood(d));
+    guide.classList.toggle('hidden', d.guide === false);
+    if (d.guide !== false) {
+        if (!tourGuideEntered) {
+            tourGuideEntered = true;
+            tourGuidePlay('enter');
+        } else if (stepChanged) {
+            tourGuidePlay('hop');
+        }
     }
     tourShownIndex = index;
 }
@@ -529,24 +735,41 @@ function tourSend(name, payload) {
     }
 }
 
+// End tour, or Finish: the guide jumps out of sight first, then MATLAB is
+// told. At once when there is no guide to see go.
+function tourLeave(name) {
+    if (!tourGuidePlay('exit')) {
+        tourSend(name);
+        return;
+    }
+    clearTimeout(tourGuideIdleTimer);
+    ['tourNext', 'tourBack', 'tourEnd'].forEach(function (id) {
+        document.getElementById(id).disabled = true;
+    });
+    setTimeout(function () { tourSend(name); }, TOUR_EXIT_MS);
+}
+
 function setup(htmlComponent) {
     tourComponent = htmlComponent;
     tourRender(htmlComponent.Data);
     htmlComponent.addEventListener('DataChanged', function () {
         tourRender(htmlComponent.Data);
     });
-    document.getElementById('tourNext').addEventListener('click', function () { tourSend('next'); });
-    document.getElementById('tourBack').addEventListener('click', function () { tourSend('back'); });
-    document.getElementById('tourEnd').addEventListener('click', function () { tourSend('end'); });
-    document.getElementById('tourGuideHide').addEventListener('click', function () {
-        document.getElementById('tourGuide').classList.add('hidden');
-        tourSend('guide', { show: false });
-    });
-    document.getElementById('tourGuide').addEventListener('animationend', function (event) {
-        if (event.animationName === 'g-hop') {
-            document.getElementById('tourGuide').classList.remove('hop');
+    document.getElementById('tourNext').addEventListener('click', function () {
+        if (tourShownIndex >= tourCount) {
+            tourLeave('next');
+        } else {
+            tourSend('next');
         }
     });
+    document.getElementById('tourBack').addEventListener('click', function () { tourSend('back'); });
+    document.getElementById('tourEnd').addEventListener('click', function () { tourLeave('end'); });
+    document.getElementById('tourGuideHide').addEventListener('click', function () {
+        document.getElementById('tourGuide').classList.add('hidden');
+        clearTimeout(tourGuideIdleTimer);
+        tourSend('guide', { show: false });
+    });
+    tourGuideSchedule();
 }
 </script>
 </body>

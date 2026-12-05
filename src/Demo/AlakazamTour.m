@@ -45,9 +45,10 @@ classdef AlakazamTour < handle
 %   second step inside the first.
 %
 %   The page has a guide, a small electrode in a wizard's hat that reacts to
-%   what the tour is doing (see AlakazamTour.html). Its hide button, or
-%   Settings (Graphics, Guided tour, Show the guide), turns it off, and the
-%   choice is kept.
+%   what the tour is doing, jumps in and out, and fidgets now and then (see
+%   AlakazamTour.html). End tour and Finish reach this class half a second
+%   late, after it has jumped out. Its hide button, or Settings (Graphics,
+%   Guided tour, Show the guide), turns it off, and the choice is kept.
 %
 %   It stays above the main window (WindowStyle 'alwaysontop', where this
 %   MATLAB has it), at its right edge, and closes with it. The main window

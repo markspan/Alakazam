@@ -42,7 +42,13 @@ const show = (changes) => {
     listeners.DataChanged()
 }
 const texts = (selector) => [...doc.querySelectorAll(selector)].map((e) => e.textContent)
-const mood = () => [...$('tourGuide').classList].find((c) => c.startsWith('mood-'))
+const mood = () => $('tourGuide').getAttribute('data-mood')
+const act = () => $('tourGuide').getAttribute('data-act')
+const settle = () => $('tourGuide').removeAttribute('data-act')   // as if the act had ended
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+// The guide jumps up into the window as the tour opens.
+assert.strictEqual(act(), 'enter')
 
 // The step is headed as a section of the manual: its number, then its title.
 assert.strictEqual($('tourEyebrow').textContent, 'Luck ch. 2: one participant')
@@ -76,8 +82,7 @@ show({ index: 6 })
 assert.strictEqual($('tourNext').textContent, 'Next')
 $('tourNext').click()
 $('tourBack').click()
-$('tourEnd').click()
-assert.deepStrictEqual(sent.map((e) => e.name), ['next', 'back', 'end'])
+assert.deepStrictEqual(sent.map((e) => e.name), ['next', 'back'])
 sent.length = 0
 show({ busy: true })
 assert.ok(['tourNext', 'tourBack', 'tourEnd'].every((id) => $(id).disabled))
@@ -99,27 +104,45 @@ assert.ok(!$('tourStatus').classList.contains('shown'), 'The next step starts wi
 
 // The guide follows what the tour is doing; the first that applies.
 show({ busy: true, status: 'x', statusKind: 'problem' })
-assert.strictEqual(mood(), 'mood-wait', 'A dialog is open: it waits.')
+assert.strictEqual(mood(), 'wait', 'A dialog is open: it waits.')
 show({ status: 'x', statusKind: 'problem' })
-assert.strictEqual(mood(), 'mood-puzzled')
+assert.strictEqual(mood(), 'puzzled')
 show({ status: 'x', statusKind: 'done' })
-assert.strictEqual(mood(), 'mood-cheer')
+assert.strictEqual(mood(), 'cheer')
 show({ index: 13, pointing: false })
-assert.strictEqual(mood(), 'mood-wave', 'The last step: goodbye.')
+assert.strictEqual(mood(), 'wave', 'The last step: goodbye.')
 show({ pointing: true })
-assert.strictEqual(mood(), 'mood-point', 'A step that outlines a button: it points at the ribbon.')
+assert.strictEqual(mood(), 'point', 'A step that outlines a button: it points at the ribbon.')
 show({ pointing: false })
-assert.strictEqual(mood(), 'mood-idle')
+assert.strictEqual(mood(), 'idle')
 
-// A new step: one hop. The same step drawn again: none.
+// A new step: one hop, for a moment. The same step drawn again: none.
 show({ index: 7, pointing: false })
-assert.ok($('tourGuide').classList.contains('hop'))
+assert.strictEqual(act(), 'hop')
+await wait(600)
+assert.strictEqual(act(), null, 'An act ends by itself.')
 show({ index: 7, pointing: false, status: '' })
-assert.ok(!$('tourGuide').classList.contains('hop'))
+assert.strictEqual(act(), null)
 
-// Hidden by the setting, or by its own button, which tells MATLAB.
+// Fidgets, when nothing else is going on: one of its own when idle, a zap
+// of the wand when pointing, none while a dialog is open or an act plays.
+assert.strictEqual(window.tourGuideFidget(0), 'look')
+assert.strictEqual(act(), 'look')
+assert.strictEqual(window.tourGuideFidget(1), null, 'One act at a time.')
+settle()
+assert.strictEqual(window.tourGuideFidget(3), 'twirl')
+settle()
+show({ index: 7, pointing: true })
+assert.strictEqual(window.tourGuideFidget(), 'zap')
+settle()
+show({ index: 7, busy: true })
+assert.strictEqual(window.tourGuideFidget(), null)
+
+// Hidden by the setting, or by its own button, which tells MATLAB; hidden,
+// it plays nothing.
 show({ guide: false })
 assert.ok($('tourGuide').classList.contains('hidden'))
+assert.strictEqual(window.tourGuideFidget(0), null)
 show({ guide: true })
 assert.ok(!$('tourGuide').classList.contains('hidden'))
 sent.length = 0
@@ -128,4 +151,34 @@ assert.ok($('tourGuide').classList.contains('hidden'))
 // (Through JSON: the payload is the page's object, from jsdom's realm.)
 assert.deepStrictEqual(JSON.parse(JSON.stringify(sent)), [{ name: 'guide', payload: { show: false } }])
 
+// End tour, and Finish on the last step: the guide jumps out of sight
+// first, and MATLAB is told when it has gone.
+show({ index: 6, guide: true, pointing: false })
+sent.length = 0
+$('tourEnd').click()
+assert.strictEqual(act(), 'exit')
+assert.deepStrictEqual(sent, [], 'Not yet: it is jumping out.')
+assert.ok(['tourNext', 'tourBack', 'tourEnd'].every((id) => $(id).disabled))
+await wait(600)
+assert.deepStrictEqual(sent.map((e) => e.name), ['end'])
+show({ index: 13, pointing: false })
+sent.length = 0
+$('tourNext').click()
+assert.deepStrictEqual(sent, [])
+await wait(600)
+assert.deepStrictEqual(sent.map((e) => e.name), ['next'], 'Finish is the last Next.')
+
+// With no guide to see go, or the system asking for less motion, at once.
+show({ index: 6, guide: false })
+sent.length = 0
+$('tourEnd').click()
+assert.deepStrictEqual(sent.map((e) => e.name), ['end'])
+window.matchMedia = () => ({ matches: true })
+show({ index: 6, guide: true })
+sent.length = 0
+$('tourEnd').click()
+assert.deepStrictEqual(sent.map((e) => e.name), ['end'])
+assert.strictEqual(window.tourGuideFidget(0), null, 'Reduced motion: no fidgets either.')
+
+window.close()   // its fidget timer would keep Node running
 console.log('test_tour: all tour page checks passed')

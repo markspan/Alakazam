@@ -4,6 +4,17 @@ What changed in each release, newest first. Releases are tagged on the
 Development branch; the version running is shown in the main window's title
 bar. Dates are those of the tag.
 
+## Unreleased
+
+### Changed
+
+- **The tour's guide is livelier.** It jumps up into the tour window when a
+  tour opens and back down out of it at **End tour** or **Finish**, hops at
+  each new step, and now holds a wand: it points with it at the ribbon and
+  makes a few sparkles with it. When nothing else is going on it fidgets
+  now and then (looks around, tips its hat, twirls). With Windows' reduced
+  motion setting it keeps still, and **Show the guide** still puts it away.
+
 ## V0.4.8 (2026-12-05)
 
 ### Added
