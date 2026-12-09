@@ -71,6 +71,34 @@ assert.deepStrictEqual(texts('#tourText strong'), ['press'])
 assert.strictEqual(doc.querySelectorAll('#tourText b').length, 0)
 assert.ok($('tourText').textContent.includes('a <b>tag</b> & all.'))
 
+// A link: https only, its address with ( and ) written %28 and %29; a click
+// asks MATLAB to open it in the browser, and the page itself goes nowhere.
+const chapter = 'https://socialsci.libretexts.org/Bookshelves/Applied_%28Luck%29/02%3A_One_Participant'
+show({ text: 'Keep [the chapter](' + chapter + ') open, *not* [this](http://example.com) or [that](javascript:alert(1)).' })
+const links = [...doc.querySelectorAll('#tourText a.tourLink')]
+assert.deepStrictEqual(links.map((a) => a.textContent), ['the chapter'])
+assert.strictEqual(links[0].getAttribute('data-url'), chapter)
+assert.deepStrictEqual(texts('#tourText em'), ['not'], 'Emphasis still works beside a link.')
+assert.ok($('tourText').textContent.includes('[this](http://example.com)'), 'Not https: left as text.')
+sent.length = 0
+links[0].click()
+assert.deepStrictEqual(JSON.parse(JSON.stringify(sent)), [{ name: 'link', payload: { url: chapter } }])
+
+// Next pulses when a step has been read for a while with nothing running;
+// new data starts the wait again, and a running step has no pulse.
+window.TOUR_NUDGE_MS = 40
+show({ index: 4 })
+assert.ok(!$('tourNext').classList.contains('nudge'))
+await wait(80)
+assert.ok($('tourNext').classList.contains('nudge'), 'Where to click, after a while.')
+show({ index: 4, busy: true })
+assert.ok(!$('tourNext').classList.contains('nudge'))
+await wait(80)
+assert.ok(!$('tourNext').classList.contains('nudge'), 'Not while a step runs.')
+window.TOUR_NUDGE_MS = 12000
+show({ index: 5 })
+sent.length = 0
+
 // The buttons: Back is off on the first step, Next is Finish on the last,
 // and nothing can be pressed while a step runs.
 show({ index: 1 })

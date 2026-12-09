@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+<!--
+  TourPointer.svg upside down, for a control too near the bottom of its
+  window for the arrow to fit below it: the arrow comes from above, its tip
+  at (8, 40).
+-->
+<style>
+.arrow { animation: tap 1.6s ease-in-out infinite; transform-origin: 8px 40px; }
+.ring { animation: ring 1.6s ease-out infinite; transform-origin: 8px 40px; opacity: 0; }
+.ring2 { animation-delay: 0.15s; }
+@keyframes tap {
+    0% { transform: translate(9px, -9px); }
+    38% { transform: translate(0, 0) scale(1); }
+    46% { transform: translate(0, 0) scale(0.86); }
+    56% { transform: translate(0, 0) scale(1); }
+    100% { transform: translate(0, 0); }
+}
+@keyframes ring {
+    0%, 44% { opacity: 0; transform: scale(0.2); }
+    50% { opacity: 0.9; transform: scale(0.4); }
+    100% { opacity: 0; transform: scale(1.6); }
+}
+</style>
+<circle class="ring" cx="8" cy="40" r="7" fill="none" stroke="#f0a020" stroke-width="2.4"/>
+<circle class="ring ring2" cx="8" cy="40" r="7" fill="none" stroke="#f0a020" stroke-width="1.4"/>
+<path class="arrow" d="M8 40 L8 14 L14.2 19.8 L19 9 L23 10.8 L18.3 21.2 L26.6 21.2 Z"
+    fill="#ffffff" stroke="#373a3c" stroke-width="1.8" stroke-linejoin="round"/>
+</svg>

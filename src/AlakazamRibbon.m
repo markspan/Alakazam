@@ -175,6 +175,20 @@ classdef AlakazamRibbon < handle
                 % the tour still names the button in its text.
             end
         end
+
+        function demoClick(this)
+        %DEMOCLICK  Show a click on the outlined button (highlight): an arrow
+        %   glides to it, taps it and sends out a ring, once, in a little
+        %   under a second (AlakazamRibbon.html, alzDemoClick). The guided
+        %   tour shows it before it presses the button itself, so that the
+        %   user sees where the step's button is. Nothing when no button is
+        %   outlined.
+            try
+                sendEventToHTMLSource(this.Component, 'demoClick', struct());
+            catch
+                % Before R2023a: no click shown, the outline still is.
+            end
+        end
     end
 
     methods (Access = private)

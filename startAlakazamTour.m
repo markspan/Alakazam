@@ -37,5 +37,8 @@ function app = startAlakazamTour(tourId)
         return;   % the download was declined
     end
     app = startAlakazam(wksp);
+    if isempty(app)
+        return;   % this MATLAB has no Java, and the user went to install it
+    end
     app.startTour(tour);
 end

@@ -62,9 +62,22 @@ assert.ok(outlined().some((e) => e.classList.contains('alz-group-title')))
 listeners.DataChanged()
 assert.ok(outlined().some((e) => e.textContent === 'transform:T8.m'))
 
-// An empty id takes it away and leaves the tab as it is.
+// The tour's click: an arrow on the outlined button, for a moment, then
+// gone. On the item when it can be seen, else on the group title.
+highlight('tools', 'transform:T2.m')
+assert.strictEqual(window.alzDemoClick(), true)
+const pointers = () => window.document.querySelectorAll('.alz-demo-pointer')
+assert.strictEqual(pointers().length, 1)
+assert.ok(pointers()[0].querySelector('svg .alz-pt-arrow'), 'It draws the arrow.')
+await new Promise((resolve) => setTimeout(resolve, window.ALZ_DEMO_CLICK_MS + 300))
+assert.strictEqual(pointers().length, 0, 'It goes by itself.')
+
+// An empty id takes it away and leaves the tab as it is; with nothing
+// outlined there is no click to show.
 highlight('tools', '')
 assert.strictEqual(outlined().length, 0)
 assert.strictEqual(activeTab(), 'Tools')
+assert.strictEqual(window.alzDemoClick(), false)
+assert.strictEqual(pointers().length, 0)
 
 console.log('test_ribbon: all highlight checks passed')

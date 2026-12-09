@@ -5,7 +5,10 @@
 Alakazam runs in MATLAB on Windows, macOS and Linux. It needs:
 
 - **MATLAB** with `uifigure` support (the interface is built entirely on that
-  component family), a recent release;
+  component family), a recent release, **with Java**. A clean installation
+  of R2026a can come without it; MathWorks provides it as a free add-on,
+  **MATLAB Support for OpenJDK**, and `startAlakazam` guides you through
+  installing it (see below);
 - the **Signal Processing Toolbox**, used by the filters and the taper windows
   of the spectral transformations;
 - the **Statistics and Machine Learning Toolbox**, used by EEGLAB and some of
@@ -70,6 +73,17 @@ startAlakazam
 application, which then adds the toolkits it needs. At startup it checks for
 the Signal Processing and Statistics toolboxes and warns, without stopping,
 if either is missing.
+
+If this MATLAB has no Java, `startAlakazam` opens a short guide first, in
+three steps. **Install MATLAB Support for OpenJDK** fetches MathWorks'
+installer for the add-on and opens it in MATLAB; there you sign in with
+your MathWorks account if it asks, accept the licence and press
+**Install**. It installs for you alone, with no administrator rights. Java
+starts with MATLAB, so then quit MATLAB, start it again and run
+`startAlakazam`. When the installer cannot be fetched (no network, a
+proxy), the guide opens the add-on's page in your browser instead, to
+download it from there. **Start without Java** opens Alakazam anyway; the
+parts of it, and of EEGLAB, that need Java will then stop with an error.
 
 To start with a particular workspace rather than the default one, name it:
 

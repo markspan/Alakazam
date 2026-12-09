@@ -4,6 +4,27 @@ What changed in each release, newest first. Releases are tagged on the
 Development branch; the version running is shown in the main window's title
 bar. Dates are those of the tag.
 
+## Unreleased
+
+### Added
+
+- **A guide to installing Java, where MATLAB has none.** A clean
+  installation of R2026a can come without Java, which parts of Alakazam and
+  of EEGLAB need; MATLAB then stopped at the first of them with a message
+  naming an add-on. `startAlakazam` now checks first and opens a short
+  guide: **Install MATLAB Support for OpenJDK** fetches MathWorks' installer
+  and opens it in MATLAB, the guide says what to press there, and that
+  MATLAB needs a restart after. Without a network it opens the add-on's
+  page in the browser instead. **Start without Java** opens Alakazam anyway.
+- **The tour shows where to click.** An arrow glides to the step's button on
+  the ribbon and clicks it before the tour presses it; in the step's dialog
+  it taps **OK** (or **Compute**) while the dialog waits; on the scalp map
+  it points at the **Bin** menu the step asks you to use. **Next** pulses
+  when a step has been read for a while.
+- **The tours link to the book.** Each tour's first step links to its
+  chapter of *Applied ERP Data Analysis* on LibreTexts, opened in your
+  browser.
+
 ## V0.4.8.1 (2026-12-05)
 
 ### Changed

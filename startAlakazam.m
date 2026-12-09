@@ -19,6 +19,11 @@ function app = startAlakazam(workspaceFile)
 %   'Alakazam', add the src/ folder to your MATLAB path once (pathtool or a
 %   startup.m) and call the class directly...
 %
+%   IF THIS MATLAB HAS NO JAVA (a clean installation of R2026a can have
+%   none), a guide to installing MathWorks' "MATLAB Support for OpenJDK"
+%   opens first (JavaSupport), and app is [] unless the user chooses to
+%   start without it.
+%
 %   IF AN UPDATE WAS DOWNLOADED (the Update button in Alakazam's About
 %   group) but not yet applied, this swaps it in first -- see
 %   applyPendingAlakazamUpdate for why that has to happen here, before src/
@@ -32,6 +37,13 @@ function app = startAlakazam(workspaceFile)
     here = fileparts(mfilename('fullpath'));
     applyPendingAlakazamUpdate(here);
     addpath(fullfile(here, 'src'));
+    % A MATLAB installed without Java gets a guide to installing it first,
+    % before anything that needs it can stop with MATLAB's own message
+    % (JavaSupport). APP is [] when the user closes the guide to do so.
+    if ~JavaSupport.ensure()
+        app = [];
+        return;
+    end
     if nargin >= 1
         app = Alakazam(workspaceFile);
     else

@@ -28,6 +28,7 @@
   Events sent to MATLAB (htmlComponent.sendEventToMATLAB):
     next, back, end     the three buttons
     guide {show}        the guide's own hide button
+    link {url}          a [link](https://...) in a step's text, clicked
 
   THE GUIDE is a small EEG electrode in a wizard's hat, with a wand, the
   tour's own, drawn here in SVG. Two things move it:
@@ -231,6 +232,35 @@ button:disabled {
     background: none;
     text-decoration: underline;
 }
+/* A link in a step's text: opened in the system's browser (tourSend link). */
+a.tourLink {
+    color: var(--link);
+    text-decoration: none;
+    cursor: pointer;
+}
+a.tourLink:hover {
+    text-decoration: underline;
+}
+a.tourLink::after {
+    content: " \2197";
+    font-size: 0.8em;
+}
+/* Next, when a step has been read for a while and nothing is running: a
+   ring that pulses out from it, to show where to click. */
+#tourNext.nudge:not(:disabled) {
+    animation: tour-nudge 1.6s ease-out infinite;
+}
+@keyframes tour-nudge {
+    0% { box-shadow: 0 0 0 0 rgba(240, 160, 32, 0.75); }
+    70% { box-shadow: 0 0 0 10px rgba(240, 160, 32, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(240, 160, 32, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+    #tourNext.nudge:not(:disabled) {
+        animation: none;
+        box-shadow: 0 0 0 3px rgba(240, 160, 32, 0.75);
+    }
+}
 
 /* ---- The guide ------------------------------------------------------- */
 #tourGuide {
@@ -257,8 +287,8 @@ button:disabled {
     transition: opacity 0.15s;
 }
 #tourGuide:hover #tourGuideHide,
-#tourGuideHide:focus {
-    opacity: 1;
+#tourGuideHide:focus-visible {
+    opacity: 1;   /* not :focus: the page gives its first button focus, and it showed */
 }
 #tourGuide svg {
     display: block;
@@ -585,6 +615,9 @@ var TOUR_ACTS = { enter: 1200, exit: 600, hop: 450, look: 1800, hattip: 1000,
 var TOUR_FIDGETS = ['look', 'hattip', 'sparkle', 'twirl', 'hop'];
 // How long End tour and Finish wait for it to jump out of sight.
 var TOUR_EXIT_MS = 450;
+// How long a step is shown, with nothing running, before Next pulses.
+var TOUR_NUDGE_MS = 12000;
+var tourNudgeTimer = null;
 
 function tourEscape(text) {
     return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -592,17 +625,34 @@ function tourEscape(text) {
 }
 
 // One paragraph's inline markup, as the manual writes it: `code` first, so
-// that nothing inside a code span is read as emphasis, then **bold** and
-// *italic*. Everything is escaped: a step's text is text, never HTML.
+// that nothing inside a code span is read as emphasis, then
+// [links](https://...), **bold** and *italic*. Everything is escaped: a
+// step's text is text, never HTML. A link is only ever https, and opens in
+// the system's browser, through MATLAB (tourSend link): a uihtml page has
+// no tab of its own to open it in.
 function tourInline(text) {
     return String(text).split('`').map(function (part, i) {
         part = tourEscape(part);
         if (i % 2 === 1) {
             return '<code>' + part + '</code>';
         }
-        return part.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-            .replace(/\*(.+?)\*/g, '<em>$1</em>');
+        return part.replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g,
+                '<a class="tourLink" href="#" data-url="$2" title="$2">$1</a>')
+            .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+            .replace(/\*([^*]+?)\*/g, '<em>$1</em>');
     }).join('');
+}
+
+// Next pulses when a step has been shown for TOUR_NUDGE_MS with nothing
+// running: where to click, for someone who has read it and waits. Any new
+// data starts the wait again.
+function tourNudgeLater(busy) {
+    var next = document.getElementById('tourNext');
+    clearTimeout(tourNudgeTimer);
+    next.classList.remove('nudge');
+    if (!busy) {
+        tourNudgeTimer = setTimeout(function () { next.classList.add('nudge'); }, TOUR_NUDGE_MS);
+    }
 }
 
 // A step's text as paragraphs: they are separated by a blank line.
@@ -714,6 +764,7 @@ function tourRender(d) {
     document.getElementById('tourNext').disabled = busy;
     document.getElementById('tourEnd').disabled = busy;
     document.getElementById('tourNext').textContent = index >= count ? 'Finish' : 'Next';
+    tourNudgeLater(busy);
 
     var guide = document.getElementById('tourGuide');
     guide.setAttribute('data-mood', tourMood(d));
@@ -768,6 +819,15 @@ function setup(htmlComponent) {
         document.getElementById('tourGuide').classList.add('hidden');
         clearTimeout(tourGuideIdleTimer);
         tourSend('guide', { show: false });
+    });
+    ['tourText', 'tourStatus'].forEach(function (id) {
+        document.getElementById(id).addEventListener('click', function (event) {
+            var link = event.target.closest ? event.target.closest('a.tourLink') : null;
+            if (link) {
+                event.preventDefault();
+                tourSend('link', { url: link.getAttribute('data-url') });
+            }
+        });
     });
     tourGuideSchedule();
 }

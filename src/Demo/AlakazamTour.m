@@ -50,6 +50,15 @@ classdef AlakazamTour < handle
 %   late, after it has jumped out. Its hide button, or Settings (Graphics,
 %   Guided tour, Show the guide), turns it off, and the choice is kept.
 %
+%   IT SHOWS WHERE TO CLICK. Before Next presses a ribbon button, an arrow
+%   glides to it on the ribbon and taps it (showClick), and the press
+%   follows. A step that leaves the user something to click names it
+%   (demoTours' point): the dialog's OK, which an animated arrow points at
+%   while the dialog waits (TourPointer.watch), or a control in the main
+%   window, as the scalp map's Bin menu, pointed at until the step changes.
+%   A link in a step's text (the chapter, on the welcome step) opens in the
+%   system's browser (openLink).
+%
 %   It stays above the main window (WindowStyle 'alwaysontop', where this
 %   MATLAB has it), at its right edge, and closes with it. The main window
 %   can still widen after the tour has opened: startAlakazamTour opens the
@@ -80,11 +89,13 @@ classdef AlakazamTour < handle
         Busy = false    % a step is running in the main window: Next, Back and End tour wait
         GuideShown = true   % whether the page shows its guide
         AppListener     % deletes this window with the main one
+        Pointer         % the TourPointer in the main window, until the step changes
         Placed          % where the tour last put its window, to tell whether the user has moved it
     end
 
     properties (Constant, Access = private)
         Size = [420 580]    % the window, in pixels
+        ClickSeconds = 0.9  % how long the ribbon's click is shown before the press
     end
 
     methods
@@ -107,6 +118,7 @@ classdef AlakazamTour < handle
             if ~isempty(this.Figure) && isvalid(this.Figure)
                 delete(this.Figure);
             end
+            delete(this.Pointer);
             delete(this.AppListener);
         end
 
@@ -219,6 +231,21 @@ classdef AlakazamTour < handle
             tf = ~isempty(d) && (ismember(d.kind, {'transform', 'template', 'applyToAll'}) ...
                 || (strcmp(d.kind, 'ribbon') && strcmp(d.button, 'defineGrandAverage')));
         end
+
+        function opened = openLink(url, browse)
+        %OPENLINK  Open URL, a link in a step's text, in the system's browser
+        %   (BROWSE does the opening, for tests). Only an https address with
+        %   no space in it is opened: the page makes links of nothing else,
+        %   and nothing else a page sends is to be opened here either.
+            if nargin < 2
+                browse = @(u) web(u, '-browser');
+            end
+            url = char(url);
+            opened = startsWith(url, 'https://') && ~any(isspace(url));
+            if opened
+                browse(url);
+            end
+        end
     end
 
     methods (Static, Access = private)
@@ -227,6 +254,14 @@ classdef AlakazamTour < handle
         %   was closed while its step ran (its window's close box).
             if isvalid(tour)
                 tour.setBusy(false);
+            end
+        end
+
+        function stopWatching(watcher)
+        %STOPWATCHING  The end of a step: no more looking for its dialog.
+            if ~isempty(watcher) && isvalid(watcher)
+                stop(watcher);
+                delete(watcher);
             end
         end
 
@@ -324,6 +359,8 @@ classdef AlakazamTour < handle
                     end
                 case 'guide'
                     this.showGuide(evt.HTMLEventData.show);
+                case 'link'
+                    AlakazamTour.openLink(evt.HTMLEventData.url);
             end
         end
 
@@ -338,6 +375,41 @@ classdef AlakazamTour < handle
             catch
             end
             this.render();
+        end
+
+        function showClick(this)
+        %SHOWCLICK  Before the tour presses a ribbon button, show the click:
+        %   an arrow glides to the outlined button and taps it
+        %   (AlakazamRibbon.demoClick), and the press follows once it has.
+            this.App.Ribbon.demoClick();
+            pause(this.ClickSeconds);
+        end
+
+        function point = pointOf(this, index)
+        %POINTOF  The control step INDEX asks the user to click ('' for none).
+            point = '';
+            s = this.Tour.steps(index);
+            if isfield(s, 'point')
+                point = char(s.point);
+            end
+        end
+
+        function pointInMainWindow(this, label)
+        %POINTINMAINWINDOW  Point at control LABEL in the plot on show, as a
+        %   view's Bin menu, until the step changes. Only the tab on show is
+        %   looked in: the others hold controls of the same names, at
+        %   places nobody can see.
+            tab = [];
+            if isprop(this.App, 'PlotsTabGroup') && ~isempty(this.App.PlotsTabGroup)
+                tab = this.App.PlotsTabGroup.SelectedTab;
+            end
+            if isempty(tab)
+                return;
+            end
+            target = TourPointer.find(tab, label);
+            if ~isempty(target)
+                this.Pointer = TourPointer(target);
+            end
         end
 
         function pos = anchoredPosition(this)
@@ -356,6 +428,8 @@ classdef AlakazamTour < handle
             this.Index = min(max(round(index), 1), numel(steps));
             this.StatusText = '';
             this.StatusKind = '';
+            delete(this.Pointer);   % the last step's "click here" is not this one's
+            this.Pointer = [];
             this.render();
             this.App.Ribbon.highlight(steps(this.Index).highlight);
         end
@@ -379,7 +453,21 @@ classdef AlakazamTour < handle
                     this.setStatus(['You have done this step already, so the tour shows it ' ...
                         'rather than doing it again.'], 'done');
                 else
+                    % Where to click: in the dialog the step opens, while
+                    % it waits (TourPointer.watch), or else in the main
+                    % window once the step is done.
+                    point = this.pointOf(this.Index);
+                    watcher = [];
+                    if ~isempty(point)
+                        watcher = TourPointer.watch(point, [this.App.MainFigure, this.Figure]);
+                    end
+                    stopWatching = onCleanup(@() AlakazamTour.stopWatching(watcher));
                     this.perform(d);
+                    pointedInDialog = ~isempty(watcher) && isvalid(watcher) && watcher.UserData;
+                    clear stopWatching
+                    if ~isempty(point) && ~pointedInDialog
+                        this.pointInMainWindow(point);
+                    end
                     % Next does the step after the one shown, so a step is
                     % done again from the one before it: Back, then Next.
                     if isempty(this.Status) && AlakazamTour.makes(d) && ~this.isDone(d)
@@ -488,8 +576,10 @@ classdef AlakazamTour < handle
                     % Selecting it has drawn it.
                 case 'transform'
                     this.seedSettings(d);
+                    this.showClick();
                     app.onRibbonAction(['transform:' d.entry]);
                 case 'ribbon'
+                    this.showClick();
                     app.onRibbonAction(d.button);
                 case 'template'
                     app.onApplyTemplate(fullfile(app.RepoRoot, d.template));

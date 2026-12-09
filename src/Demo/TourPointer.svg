@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+<!--
+  The tour's "click here": an arrow that glides in, taps, and sends out a
+  ring, over and over. Its tip is at (8, 8), which TourPointer places on
+  the control. The animation is in the file itself, so a uiimage plays it.
+-->
+<style>
+.arrow { animation: tap 1.6s ease-in-out infinite; transform-origin: 8px 8px; }
+.ring { animation: ring 1.6s ease-out infinite; transform-origin: 8px 8px; opacity: 0; }
+.ring2 { animation-delay: 0.15s; }
+@keyframes tap {
+    0% { transform: translate(9px, 9px); }
+    38% { transform: translate(0, 0) scale(1); }
+    46% { transform: translate(0, 0) scale(0.86); }
+    56% { transform: translate(0, 0) scale(1); }
+    100% { transform: translate(0, 0); }
+}
+@keyframes ring {
+    0%, 44% { opacity: 0; transform: scale(0.2); }
+    50% { opacity: 0.9; transform: scale(0.4); }
+    100% { opacity: 0; transform: scale(1.6); }
+}
+</style>
+<circle class="ring" cx="8" cy="8" r="7" fill="none" stroke="#f0a020" stroke-width="2.4"/>
+<circle class="ring ring2" cx="8" cy="8" r="7" fill="none" stroke="#f0a020" stroke-width="1.4"/>
+<path class="arrow" d="M8 8 L8 34 L14.2 28.2 L19 39 L23 37.2 L18.3 26.8 L26.6 26.8 Z"
+    fill="#ffffff" stroke="#373a3c" stroke-width="1.8" stroke-linejoin="round"/>
+</svg>

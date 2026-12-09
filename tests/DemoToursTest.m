@@ -51,10 +51,48 @@ classdef DemoToursTest < matlab.unittest.TestCase
                     testCase.verifyNotEmpty(s.title, where);
                     testCase.verifyLessThanOrEqual(numel(s.title), testCase.MaxTitleChars, where);
                     testCase.verifyNotEmpty(s.text, where);
-                    shown = erase(s.text, {'**', '*', '`'});   % what the reader sees
+                    shown = regexprep(s.text, '\[([^\]]+)\]\([^)]*\)', '$1');   % a link shows its text
+                    shown = erase(shown, {'**', '*', '`'});                     % what the reader sees
                     testCase.verifyLessThanOrEqual(numel(shown), testCase.MaxTextChars, where);
                 end
             end
+        end
+
+        function eachWelcomeLinksToItsChapter(testCase)
+        %EACHWELCOMELINKSTOITSCHAPTER  The welcome step links to the chapter
+        %   the tour reads alongside, on LibreTexts, as a link the tour's
+        %   page makes (https, and no ( ) or space in the address, which
+        %   would end it early: see demoTours, TEXT STYLE).
+            for tour = testCase.Tours
+                url = tour.chapterUrl;
+                testCase.verifyTrue(startsWith(url, ...
+                    'https://socialsci.libretexts.org/Bookshelves/Psychology/Biological_Psychology/'), tour.id);
+                testCase.verifyFalse(contains(url, {'(', ')', ' '}), tour.id);
+                testCase.verifySubstring(url, sprintf('%02d%%3A', sscanf(tour.id, 'chapter%d')), ...
+                    'The chapter''s own page.');
+                testCase.verifySubstring(tour.steps(1).text, ['](' url ')'], ...
+                    [tour.id ': the welcome step should link to its chapter.']);
+            end
+        end
+
+        function everyPointedControlIsNamedInBold(testCase)
+        %EVERYPOINTEDCONTROLISNAMEDINBOLD  The tour points at what its text
+        %   tells the user to click (demoTours' point), named as the manual
+        %   names a control: in bold. A point the text does not name would
+        %   show the user a click nobody asked for.
+            pointed = 0;
+            for tour = testCase.Tours
+                for k = 1:numel(tour.steps)
+                    s = tour.steps(k);
+                    if isempty(s.point)
+                        continue;
+                    end
+                    pointed = pointed + 1;
+                    testCase.verifySubstring(s.text, ['**' s.point '**'], ...
+                        sprintf('%s step %d points at %s', tour.id, k, s.point));
+                end
+            end
+            testCase.verifyGreaterThan(pointed, 0, 'The tours point at something.');
         end
 
         function theMarksPairUp(testCase)

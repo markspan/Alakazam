@@ -490,6 +490,7 @@ keep the two in step. The code is in `src/Demo/`:
 | `demoTours.m` | The tours, as data: each step's title, text, the ribbon button it outlines, and what **Next** does on arriving at it (`does`). Edit a tour here. |
 | `AlakazamTour.m` | The window beside the main one: End tour, Back, Next. Next does the step it arrives at through the app's own calls (`onSelectionChanged`, `onRibbonAction`, `onApplyTemplate`, `onApplyToAllRawFiles`), so it does what a click does. It keeps the state and sends it to the page as its `Data`. |
 | `AlakazamTour.html` | The window's page, drawn as the HTML manual is (Quarto's cosmo theme: its type, colours, section numbers and callouts). It renders a step's marks (`**bold**`, `*italic*`, `` `code` ``) and escapes everything else, and draws the guide, an SVG electrode in a wizard's hat. Its pose follows the tour's state (`tourMood`); short acts play over it (`tourGuidePlay`: jumping in and out, a hop at each step) and, when nothing else is going on, a fidget every 7 to 14 s (`tourGuideFidget`). End tour and Finish wait 450 ms for it to jump out. Reduced motion keeps it still. Hidden by its own button or the **Show the guide** setting (`graphics.tour.showGuide`). |
+| `TourPointer.m`, `TourPointer.svg`, `TourPointerUp.svg` | The tour's "click here": an arrow whose animation is in the SVG itself, laid as a `uiimage` over a control in any window. It follows its control (a control in a grid is placed only after its window appears, and reports `[100 100 100 22]` until then), passes a click on to the button under it, and `TourPointer.watch` points at a dialog's OK while the step that opened it waits. |
 | `prepareDemoWorkspace.m` | The tour's own workspace: copies of the recordings in a scratch folder, made afresh each start, after downloading Luck's data when it is missing and the user agrees. |
 
 `Alakazam.onTour` asks which tour, prepares its workspace, opens it with
@@ -512,6 +513,22 @@ open at the left. `startAlakazamTour` opens it before the ribbon has widened
 the main window to fit (`onRibbonWidthMeasured`), which then calls
 `followMainWindow` to move the tour along, unless the user has moved it.
 
+The tour shows where to click. Before it presses a ribbon button, the ribbon
+page shows a click on the outlined button (`AlakazamRibbon.demoClick`), and
+the press follows. A step's `point` names what the user is to click next:
+the OK of the dialog the step opens (pointed at by `TourPointer.watch`), or a
+control in the plot on show. `DemoToursTest` holds every point to a control
+the step's text names in bold. A `[link](https://...)` in a step's text
+opens in the system's browser (`openLink`, https only); the welcome steps
+link to their chapters on LibreTexts.
+
+Where MATLAB has no Java (a clean R2026a can have none), `startAlakazam`
+shows `JavaSupport`'s guide (`src/JavaSupport.m`, `JavaSupport.html`) before
+anything else: it fetches MathWorks' installer for "MATLAB Support for
+OpenJDK" and opens it, or the add-on's page when it cannot, and says to
+restart MATLAB after. `JavaSupportTest` and `src/webtree/test_java.mjs`
+cover it with stand-ins: nothing in the tests downloads or installs.
+
 A tour is text about other code, so `DemoToursTest` checks it against that
 code without running the app: every outlined or pressed button is on the
 ribbon and routed, every step run is a transformation and gets its own
@@ -522,11 +539,14 @@ stand-in for the app (`FakeApp`, `LabelTree`), where the window sits, that
 following its advice after a cancelled dialog does the step, that a step
 done by hand is not done again, and that Next or Back pressed while a step's
 dialog is open does nothing (a dialog's wait runs callbacks).
-`src/webtree/test_tour.mjs` (jsdom) covers the page: the heading, the marks
-and their escaping, the buttons and busy state, the events, the callouts and
-the guide's moods. `PrepareDemoWorkspaceTest` covers the workspace, `RibbonHighlightTest` the
-ribbon's half of the outline, and `src/webtree/test_ribbon.mjs` (jsdom,
-`npm test`) the page's half.
+`src/webtree/test_tour.mjs` (jsdom) covers the page: the heading, the marks,
+links and their escaping, the buttons and busy state, the Next pulse, the
+events, the callouts and the guide's moods. `TourPointerTest` covers the
+arrow: where its tip lands, that it follows its control, passes a click on,
+goes with its control, and waits for a dialog. `PrepareDemoWorkspaceTest`
+covers the workspace, `RibbonHighlightTest` the ribbon's half of the outline,
+and `src/webtree/test_ribbon.mjs` (jsdom, `npm test`) the page's half and
+its click.
 
 ## Reports
 

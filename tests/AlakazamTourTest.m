@@ -238,10 +238,59 @@ classdef AlakazamTourTest < matlab.unittest.TestCase
             testCase.verifyEqual(selected(end), {byHand}, 'The Filter node made by hand is shown.');
             testCase.verifySubstring(tour.Status, 'done this step already');
         end
+
+        function onlyAnHttpsLinkIsOpened(testCase)
+        %ONLYANHTTPSLINKISOPENED  The page makes links of https addresses
+        %   only, and the window opens nothing else a page might send.
+            opened = {};
+            function note(url)
+                opened{end + 1} = url;
+            end
+            browse = @note;
+            chapter = 'https://socialsci.libretexts.org/Bookshelves/X_%28Luck%29/02%3A_One';
+            testCase.verifyTrue(AlakazamTour.openLink(chapter, browse));
+            for refused = {'http://example.com', 'javascript:alert(1)', 'file:///C:/x', ...
+                    'https://example.com/a b', ''}
+                testCase.verifyFalse(AlakazamTour.openLink(refused{1}, browse), refused{1});
+            end
+            testCase.verifyEqual(opened, {chapter});
+        end
+
+        function aStepPointsAtItsControlUntilTheStepChanges(testCase)
+        %ASTEPPOINTSATITSCONTROLUNTILTHESTEPCHANGES  A step that leaves the
+        %   user a control to click in the main window (demoTours' point, as
+        %   the scalp map's Bin menu) gets the animated arrow on it, in the
+        %   plot on show; going on, or back, takes it away.
+            tree = LabelTree();
+            recording = tree.add('6_N400_preprocessed');
+            steps = [tourStep('Welcome', []), ...
+                     tourStep('The scalp', runStep({}, 'ScalpDistribution.m'), 'N400')];
+            [tour, main, app] = testCase.openTour(steps, struct('Workspace', FakeApp(struct('Tree', tree)), ...
+                'onSelectionChanged', @(~, ~) fprintf(''), 'PlotsTabGroup', [], ...
+                'onRibbonAction', @(~) tree.add('ScalpDistribution', recording)));
+            group = uitabgroup(main, 'Position', [10 10 700 500]);
+            uitab(group, 'Title', 'An average');   % another tab, not on show
+            shown = uitab(group, 'Title', 'ScalpDistribution');
+            group.SelectedTab = shown;
+            menu = uidropdown(shown, 'Items', {'Prime, related', 'N400 (n=42-37)'}, ...
+                'Position', [40 300 220 22]);
+            app.PlotsTabGroup = group;
+
+            tour.next();
+
+            arrows = findall(main, 'Type', 'uiimage');
+            testCase.assertNumElements(arrows, 1, 'The Bin menu should be pointed at.');
+            p = getpixelposition(menu, true);
+            tip = arrows.Position(1:2) + [8 40];
+            testCase.verifyEqual(tip, [p(1) + p(3) / 2, p(2) + p(4) / 2], 'AbsTol', 1, ...
+                'The arrow''s tip should be on the menu.');
+            tour.back();
+            testCase.verifyEmpty(findall(main, 'Type', 'uiimage'), 'Another step: the arrow goes.');
+        end
     end
 
     methods (Access = private)
-        function [tour, main] = openTour(testCase, steps, members)
+        function [tour, main, app] = openTour(testCase, steps, members)
         %OPENTOUR  A tour of STEPS (a single step that does nothing when not
         %   given), on a stand-in for the application with MEMBERS: a main
         %   window of the size the real one opens at, and a ribbon that takes
@@ -259,8 +308,10 @@ classdef AlakazamTourTest < matlab.unittest.TestCase
             end
             testCase.addTeardown(@() delete(main));
             members.MainFigure = main;
-            members.Ribbon = FakeApp(struct('highlight', @(~) fprintf('')));
-            tour = AlakazamTour(FakeApp(members), struct('title', 'Test', 'steps', steps));
+            members.Ribbon = FakeApp(struct('highlight', @(~) fprintf(''), ...
+                'demoClick', @() fprintf('')));
+            app = FakeApp(members);
+            tour = AlakazamTour(app, struct('title', 'Test', 'steps', steps));
             testCase.addTeardown(@() delete(tour));
         end
     end
@@ -275,8 +326,13 @@ function steps = threeSteps()
              tourStep('Epochs', runStep({'Filter'}, 'DefineBins.m'))];
 end
 
-function s = tourStep(title, does)
-    s = struct('title', title, 'text', 'What the step is about.', 'highlight', '', 'does', {does});
+function s = tourStep(title, does, point)
+%TOURSTEP  A step as demoTours' step makes it; POINT the control to point at.
+    if nargin < 3
+        point = '';
+    end
+    s = struct('title', title, 'text', 'What the step is about.', 'highlight', '', ...
+        'does', {does}, 'point', point);
 end
 
 function d = runStep(path, entry)
