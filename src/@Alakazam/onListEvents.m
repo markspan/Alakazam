@@ -1,7 +1,7 @@
 function onListEvents(this)
 %ONLISTEVENTS  Context-menu callback: list unique event types and
 %   their occurrence counts for the selected dataset in a message
-%   box. The menu item is disabled for epoched/averaged data (its
+%   window (infoDialog). The menu item is disabled for epoched/averaged data (its
 %   eligibility is baked into the node at creation time -- see
 %   WorkSpaceTree.optsFor), so this only ever runs for continuous
 %   data; root nodes are allowed here (unlike Rename/Delete), since a root
@@ -18,11 +18,13 @@ function onListEvents(this)
     end
     titleText = sprintf('Events in "%s"', node.Name);
 
+    % The message is an infoDialog, a uifigure. The LEGACY-JAVA-GUI note
+    % other sites refer to: msgbox is a classic Java/AWT dialog, not a
+    % uifigure (migration.md's "old-style Java-based graphics" checklist);
+    % here it gave way to infoDialog so the guided tour, whose first steps
+    % list these events, can point at the OK that closes the list.
     if ~isfield(EEG, "event") || isempty(EEG.event)
-        % LEGACY-JAVA-GUI: msgbox is a classic Java/AWT dialog, not
-        % a uifigure -- see migration.md's "old-style Java-based
-        % graphics" checklist.
-        msgbox("This dataset has no events.", titleText);
+        infoDialog("This dataset has no events.", titleText);
         return;
     end
 
@@ -41,6 +43,5 @@ function onListEvents(this)
     for i = 1:numel(uTypes)
         lines(i) = sprintf("%s: %d", uTypes(i), counts(i));
     end
-    % LEGACY-JAVA-GUI: msgbox, see the note above.
-    msgbox(char(strjoin(lines, newline)), titleText);
+    infoDialog(strjoin(lines, newline), titleText);
 end

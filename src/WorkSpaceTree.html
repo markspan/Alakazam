@@ -32,6 +32,38 @@ html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; font-family:
 .alz-menu-item-disabled:hover { background: none; }
 .alz-menu-sep { border-top: 1px solid #ddd; margin: 3px 0; }
 
+/* The guided tour's click (AlakazamTree.demoClick): an arrow, drawn as
+   src/Demo/TourPointer.svg is (tip at 8, 8), that glides to a node and taps
+   it, and then to an item of the node's menu. The menu it opens takes no
+   clicks: the tour does the action itself once the click is shown. */
+.alz-demo-pointer {
+    position: fixed; width: 48px; height: 48px;
+    pointer-events: none; z-index: 10000;
+}
+.alz-demo-pointer.alz-demo-moving { transition: left 0.45s ease-in-out, top 0.45s ease-in-out; }
+.alz-demo-pointer .alz-pt-arrow, .alz-demo-pointer .alz-pt-ring { transform-origin: 8px 8px; }
+.alz-demo-pointer .alz-pt-ring { opacity: 0; }
+.alz-demo-pointer.alz-demo-tap .alz-pt-arrow { animation: alz-pt-tap 0.7s ease-in-out 1 both; }
+.alz-demo-pointer.alz-demo-tap .alz-pt-ring { animation: alz-pt-ring 0.7s ease-out 1 both; }
+@keyframes alz-pt-tap {
+    0%   { transform: translate(12px, 12px); }
+    50%  { transform: translate(0, 0) scale(1); }
+    64%  { transform: translate(0, 0) scale(0.84); }
+    78%, 100% { transform: translate(0, 0) scale(1); }
+}
+@keyframes alz-pt-ring {
+    0%, 60% { opacity: 0; transform: scale(0.2); }
+    66%     { opacity: 0.9; transform: scale(0.4); }
+    100%    { opacity: 0; transform: scale(1.7); }
+}
+.alz-menu.alz-menu-demo { pointer-events: none; }
+.alz-menu-item.alz-menu-item-demo { background: #fff4e0; box-shadow: inset 3px 0 0 #e8a33d; }
+@media (prefers-reduced-motion: reduce) {
+    .alz-demo-pointer.alz-demo-moving { transition: none; }
+    .alz-demo-pointer.alz-demo-tap .alz-pt-arrow,
+    .alz-demo-pointer.alz-demo-tap .alz-pt-ring { animation: none; }
+}
+
 /* While a branch is being dragged, show a "copy"/apply cursor everywhere,
    not the native browser "move" cursor -- a plain drop never moves the node,
    it applies its transformations to the dropped-on dataset (see
@@ -1247,6 +1279,9 @@ var AlakazamTree = (() => {
     { separator: true },
     { action: "delete", label: "Delete" }
   ];
+  var DEMO_POINTER_SVG = '<svg viewBox="0 0 48 48" width="48" height="48"><circle class="alz-pt-ring" cx="8" cy="8" r="7" fill="none" stroke="#f0a020" stroke-width="2.4"/><path class="alz-pt-arrow" d="M8 8 L8 34 L14.2 28.2 L19 39 L23 37.2 L18.3 26.8 L26.6 26.8 Z" fill="#ffffff" stroke="#373a3c" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+  var DEMO_TAP_MS = 700;
+  var DEMO_MOVE_MS = 450;
   function create(container, options2) {
     return new AlakazamTree(container, options2);
   }
@@ -1629,6 +1664,79 @@ var AlakazamTree = (() => {
         this._closeMenu();
       }
     }
+    // The guided tour's click (AlakazamTour, through bridge.js's 'demoClick'
+    // and WorkSpaceTree.demoClick): shows a click on node ID as a person
+    // would make it. An arrow glides to the node and taps it; with ITEM, the
+    // node's own menu then opens there, the arrow glides to ITEM in it and
+    // taps that, and the menu closes. Nothing is done: the tour does the
+    // action itself once the click has been shown, which is why the menu
+    // opened here takes no clicks. Returns how long it lasts, in ms; 0 when
+    // the node is not in the tree.
+    demoClick(id, item) {
+      this._endDemo();
+      const data = this._byId.get(id);
+      const leaf = data ? this._findLeafByData(data) : null;
+      if (!leaf) {
+        return 0;
+      }
+      if (leaf.content.scrollIntoView) {
+        leaf.content.scrollIntoView({ block: "nearest" });
+      }
+      const box = leaf.name.getBoundingClientRect();
+      const pointer = document.createElement("div");
+      pointer.className = "alz-demo-pointer";
+      pointer.innerHTML = DEMO_POINTER_SVG;
+      const at = (x2, y2) => {
+        pointer.style.left = x2 - 8 + "px";
+        pointer.style.top = y2 - 8 + "px";
+      };
+      const tap = () => {
+        pointer.classList.remove("alz-demo-tap");
+        void pointer.offsetWidth;
+        pointer.classList.add("alz-demo-tap");
+      };
+      const x = box.left + Math.min(box.width / 2, 30);
+      const y = box.top + box.height / 2;
+      at(x, y);
+      document.body.appendChild(pointer);
+      this._demo = { pointer, timers: [] };
+      const later = (ms, fn) => this._demo.timers.push(setTimeout(fn, ms));
+      tap();
+      if (!item) {
+        later(DEMO_TAP_MS + 150, () => this._endDemo());
+        return DEMO_TAP_MS;
+      }
+      later(DEMO_TAP_MS, () => {
+        this._openMenu(x, y, data);
+        const menu = this._menuEl;
+        menu.classList.add("alz-menu-demo");
+        const row = [...menu.querySelectorAll(".alz-menu-item")].find((r2) => r2.textContent === item);
+        if (!row) {
+          return;
+        }
+        const r = row.getBoundingClientRect();
+        pointer.classList.add("alz-demo-moving");
+        at(r.left + 28, r.top + r.height / 2);
+        later(DEMO_MOVE_MS, () => {
+          row.classList.add("alz-menu-item-demo");
+          tap();
+        });
+      });
+      const total = DEMO_TAP_MS + DEMO_MOVE_MS + DEMO_TAP_MS;
+      later(total + 150, () => this._endDemo());
+      return total;
+    }
+    _endDemo() {
+      if (!this._demo) {
+        return;
+      }
+      this._demo.timers.forEach(clearTimeout);
+      this._demo.pointer.remove();
+      if (this._menuEl && this._menuEl.classList.contains("alz-menu-demo")) {
+        this._closeMenu();
+      }
+      this._demo = null;
+    }
   };
   return __toCommonJS(alakazam_tree_exports);
 })();
@@ -1648,6 +1756,9 @@ var AlakazamTree = (() => {
 //   renderError        {message, stack} -- see applyData's catch below
 // Events from MATLAB (sendEventToHTMLSource):
 //   busy               true | false: the app-wide busy cursor (busyCursor.m)
+//   demoClick          {id, item}: show a click on node id, and on the item
+//                      of its menu labelled item ('' for none), for the
+//                      guided tour; nothing is done (AlakazamTree.demoClick)
 function setup(htmlComponent) {
     var container = document.getElementById('tree')
     var tree = AlakazamTree.create(container, {
@@ -1704,6 +1815,12 @@ function setup(htmlComponent) {
     // through the work must not take this one away.
     htmlComponent.addEventListener('busy', function (event) {
         document.documentElement.classList.toggle('alz-app-busy', !!event.Data)
+    })
+    // The guided tour's click on a node, and on an item of its menu
+    // (AlakazamTree.demoClick, WorkSpaceTree.demoClick): shown, not done.
+    htmlComponent.addEventListener('demoClick', function (event) {
+        var d = event.Data || {}
+        tree.demoClick(d.id, d.item || '')
     })
 }
 

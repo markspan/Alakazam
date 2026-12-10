@@ -52,7 +52,11 @@ classdef AlakazamTour < handle
 %
 %   IT SHOWS WHERE TO CLICK. Before Next presses a ribbon button, an arrow
 %   glides to it on the ribbon and taps it (showClick), and the press
-%   follows. A step that leaves the user something to click names it
+%   follows. Before it selects a node, or uses an item of the node's menu
+%   (List events, Apply Template..., Apply to All Raw Files...), the arrow
+%   taps the node in the tree, and the item in its menu (showTreeClick).
+%   A message a step leaves open, as List events' list, gets the arrow on
+%   its OK (pointAtMessages). A step that leaves the user something to click names it
 %   (demoTours' point): the dialog's OK, which an animated arrow points at
 %   while the dialog waits (TourPointer.watch), or a control in the main
 %   window, as the scalp map's Bin menu, pointed at until the step changes.
@@ -232,6 +236,22 @@ classdef AlakazamTour < handle
                 || (strcmp(d.kind, 'ribbon') && strcmp(d.button, 'defineGrandAverage')));
         end
 
+        function item = menuItemOf(kind)
+        %MENUITEMOF  The item of a node's menu in the tree that step action
+        %   KIND uses, as the menu labels it (alakazam-tree.js, CONTEXT_ITEMS),
+        %   or '' for a step that only selects the node.
+            switch kind
+                case 'listEvents'
+                    item = 'List events';
+                case 'template'
+                    item = 'Apply Template...';
+                case 'applyToAll'
+                    item = 'Apply to All Raw Files...';
+                otherwise
+                    item = '';
+            end
+        end
+
         function opened = openLink(url, browse)
         %OPENLINK  Open URL, a link in a step's text, in the system's browser
         %   (BROWSE does the opening, for tests). Only an https address with
@@ -385,6 +405,34 @@ classdef AlakazamTour < handle
             pause(this.ClickSeconds);
         end
 
+        function pointAtMessages(this)
+        %POINTATMESSAGES  A step can end on a message left open, as List
+        %   events' list, DefineBins' bins or Apply to All's "complete"
+        %   (infoDialog): its OK gets the arrow, to close it. Any window
+        %   with an OK but the main one and this one counts; one already
+        %   pointed at is left as it is. The arrow goes with its message.
+            for f = reshape(findall(groot, 'Type', 'figure'), 1, [])
+                if f == this.App.MainFigure || f == this.Figure || isappdata(f, 'TourPointer')
+                    continue;
+                end
+                ok = TourPointer.find(f, 'OK');
+                if ~isempty(ok) && isa(ok, 'matlab.ui.control.Button')
+                    setappdata(f, 'TourPointer', TourPointer(ok));
+                end
+            end
+        end
+
+        function showTreeClick(~, tree, node, item)
+        %SHOWTREECLICK  Before the tour selects NODE, or uses an item of its
+        %   menu (ITEM, '' for none), show the click in the tree: the arrow
+        %   taps the node, and then ITEM in the node's menu
+        %   (WorkSpaceTree.demoClick); the step follows once it has. A tree
+        %   that cannot show it (a test's stand-in) is passed by.
+            if ismethod(tree, 'demoClick')
+                pause(tree.demoClick(node.Id, item));
+            end
+        end
+
         function point = pointOf(this, index)
         %POINTOF  The control step INDEX asks the user to click ('' for none).
             point = '';
@@ -468,6 +516,7 @@ classdef AlakazamTour < handle
                     if ~isempty(point) && ~pointedInDialog
                         this.pointInMainWindow(point);
                     end
+                    this.pointAtMessages();
                     % Next does the step after the one shown, so a step is
                     % done again from the one before it: Back, then Next.
                     if isempty(this.Status) && AlakazamTour.makes(d) && ~this.isDone(d)
@@ -568,6 +617,7 @@ classdef AlakazamTour < handle
                         AlakazamTour.describePath(d.node), this.howToRedo()), 'problem');
                     return;
                 end
+                this.showTreeClick(app.Workspace.Tree, node, AlakazamTour.menuItemOf(d.kind));
                 this.select(app.Workspace.Tree, node);
             end
 

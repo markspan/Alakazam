@@ -21,9 +21,11 @@ outlines on the ribbon. The first step links to the chapter, free to read
 online, to open beside it. **Next** does each step in the main window, with
 the chapter's settings: an arrow glides to the step's button on the ribbon
 and clicks it, and the step's dialog opens with the settings filled in, for
-you to check and confirm, with the arrow tapping its **OK**. Where a step
-leaves you something to click in a plot, as the scalp map's **Bin** menu,
-the arrow shows it there. To do a step by hand instead, do it before pressing
+you to check and confirm, with the arrow tapping its **OK**. In the
+**Data & Analyses** tree the arrow taps the node a step works on, and for
+**List events** or **Apply to All Raw Files...** opens the node's menu and
+taps the item. Where a step leaves you something to click, as the scalp
+map's **Bin** menu or the **OK** of a message, the arrow shows it there. To do a step by hand instead, do it before pressing
 **Next**; the tour then shows what you made rather than doing it again.
 **Back** only goes back. The window reads as a page of this manual, and in
 its corner a small guide, an electrode in a wizard's hat, jumps in as the

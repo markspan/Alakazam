@@ -25,6 +25,38 @@
 .alz-menu-item-disabled:hover { background: none; }
 .alz-menu-sep { border-top: 1px solid #ddd; margin: 3px 0; }
 
+/* The guided tour's click (AlakazamTree.demoClick): an arrow, drawn as
+   src/Demo/TourPointer.svg is (tip at 8, 8), that glides to a node and taps
+   it, and then to an item of the node's menu. The menu it opens takes no
+   clicks: the tour does the action itself once the click is shown. */
+.alz-demo-pointer {
+    position: fixed; width: 48px; height: 48px;
+    pointer-events: none; z-index: 10000;
+}
+.alz-demo-pointer.alz-demo-moving { transition: left 0.45s ease-in-out, top 0.45s ease-in-out; }
+.alz-demo-pointer .alz-pt-arrow, .alz-demo-pointer .alz-pt-ring { transform-origin: 8px 8px; }
+.alz-demo-pointer .alz-pt-ring { opacity: 0; }
+.alz-demo-pointer.alz-demo-tap .alz-pt-arrow { animation: alz-pt-tap 0.7s ease-in-out 1 both; }
+.alz-demo-pointer.alz-demo-tap .alz-pt-ring { animation: alz-pt-ring 0.7s ease-out 1 both; }
+@keyframes alz-pt-tap {
+    0%   { transform: translate(12px, 12px); }
+    50%  { transform: translate(0, 0) scale(1); }
+    64%  { transform: translate(0, 0) scale(0.84); }
+    78%, 100% { transform: translate(0, 0) scale(1); }
+}
+@keyframes alz-pt-ring {
+    0%, 60% { opacity: 0; transform: scale(0.2); }
+    66%     { opacity: 0.9; transform: scale(0.4); }
+    100%    { opacity: 0; transform: scale(1.7); }
+}
+.alz-menu.alz-menu-demo { pointer-events: none; }
+.alz-menu-item.alz-menu-item-demo { background: #fff4e0; box-shadow: inset 3px 0 0 #e8a33d; }
+@media (prefers-reduced-motion: reduce) {
+    .alz-demo-pointer.alz-demo-moving { transition: none; }
+    .alz-demo-pointer.alz-demo-tap .alz-pt-arrow,
+    .alz-demo-pointer.alz-demo-tap .alz-pt-ring { animation: none; }
+}
+
 /* While a branch is being dragged, show a "copy"/apply cursor everywhere,
    not the native browser "move" cursor -- a plain drop never moves the node,
    it applies its transformations to the dropped-on dataset (see

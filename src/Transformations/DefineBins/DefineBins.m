@@ -357,7 +357,9 @@ function reportBins(bindesc, EEG, epochNote)
         lines(end+1) = sprintf('--> segmented: %d epochs x %d samples', ...
             EEG.trials, EEG.pnts); %#ok<AGROW>
     end
-    helpdlg(char(strjoin(lines, newline)), 'DefineBins: bins created');
+    % A uifigure (infoDialog), not helpdlg's older kind of figure, so the
+    % guided tour can point at its OK.
+    infoDialog(strjoin(lines, newline), 'DefineBins: bins created');
 end
 
 function line = rtTrimLine(trim)

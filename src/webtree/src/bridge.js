@@ -11,6 +11,9 @@
 //   renderError        {message, stack} -- see applyData's catch below
 // Events from MATLAB (sendEventToHTMLSource):
 //   busy               true | false: the app-wide busy cursor (busyCursor.m)
+//   demoClick          {id, item}: show a click on node id, and on the item
+//                      of its menu labelled item ('' for none), for the
+//                      guided tour; nothing is done (AlakazamTree.demoClick)
 function setup(htmlComponent) {
     var container = document.getElementById('tree')
     var tree = AlakazamTree.create(container, {
@@ -67,5 +70,11 @@ function setup(htmlComponent) {
     // through the work must not take this one away.
     htmlComponent.addEventListener('busy', function (event) {
         document.documentElement.classList.toggle('alz-app-busy', !!event.Data)
+    })
+    // The guided tour's click on a node, and on an item of its menu
+    // (AlakazamTree.demoClick, WorkSpaceTree.demoClick): shown, not done.
+    htmlComponent.addEventListener('demoClick', function (event) {
+        var d = event.Data || {}
+        tree.demoClick(d.id, d.item || '')
     })
 }

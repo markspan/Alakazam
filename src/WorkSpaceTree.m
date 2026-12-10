@@ -381,6 +381,31 @@ classdef WorkSpaceTree < handle
         %   it always runs when that callback returns, by any path.
             this.push();
         end
+
+        function seconds = demoClick(this, id, item)
+        %DEMOCLICK  Show the guided tour's click on node ID: an arrow glides
+        %   to it and taps it, and with ITEM (a label of the node's menu, as
+        %   'List events'), the node's menu opens there and the arrow taps
+        %   ITEM in it (src/webtree/src/alakazam-tree.js, demoClick). Nothing
+        %   is done: the tour does the action itself, once SECONDS, how long
+        %   the click is on show, have passed. 0 where the page cannot show
+        %   it (before R2023a).
+            if nargin < 3
+                item = '';
+            end
+            % As alakazam-tree.js's DEMO_TAP_MS and DEMO_MOVE_MS: a tap, or a
+            % tap, a glide to the item and a tap.
+            seconds = 0.7;
+            if ~isempty(item)
+                seconds = 0.7 + 0.45 + 0.7;
+            end
+            try
+                sendEventToHTMLSource(this.Component, 'demoClick', ...
+                    struct('id', char(id), 'item', char(item)));
+            catch
+                seconds = 0;
+            end
+        end
     end
 
     methods (Static)

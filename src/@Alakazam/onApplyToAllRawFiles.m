@@ -39,8 +39,7 @@ function onApplyToAllRawFiles(this)
     end
 
     if isempty(targets)
-        % LEGACY-JAVA-GUI: msgbox, see the note near onListEvents.
-        msgbox(['There are no other raw files in this workspace to apply ' ...
+        infoDialog(['There are no other raw files in this workspace to apply ' ...
             'this branch to.'], 'Nothing to apply to');
         return;
     end
@@ -147,8 +146,8 @@ function onApplyToAllRawFiles(this)
         how = '';
     end
     if isempty(failed)
-        % LEGACY-JAVA-GUI: msgbox, see the note near onListEvents.
-        msgbox(sprintf('Applied "%s" to %d raw file(s) in %s%s.', node.Name, succeeded, ...
+        % A uifigure (infoDialog), so the guided tour can point at its OK.
+        infoDialog(sprintf('Applied "%s" to %d raw file(s) in %s%s.', node.Name, succeeded, ...
             durationText(elapsed), how), 'Apply to All Raw Files complete');
     else
         message = [{sprintf('I''m sorry to report that "%s" was applied to only %d of %d raw file(s). It failed on:', ...

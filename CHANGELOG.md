@@ -20,7 +20,19 @@ bar. Dates are those of the tag.
   the ribbon and clicks it before the tour presses it; in the step's dialog
   it taps **OK** (or **Compute**) while the dialog waits; on the scalp map
   it points at the **Bin** menu the step asks you to use. **Next** pulses
-  when a step has been read for a while.
+  when a step has been read for a while. In the **Data & Analyses** tree it
+  taps the node a step works on and, for **List events**, **Apply
+  Template...** and **Apply to All Raw Files...**, opens the node's menu and
+  taps the item, before the tour does it. A message a step leaves open (the
+  list of events, DefineBins' bins, Apply to All's "complete") gets the
+  arrow on its **OK**.
+
+### Changed
+
+- **List events, DefineBins' summary and Apply to All's messages open in a
+  window of the application's own kind** (`infoDialog`), no longer the
+  older message boxes: a long list of events scrolls, and **OK**, Return or
+  Escape closes it.
 - **The tours link to the book.** Each tour's first step links to its
   chapter of *Applied ERP Data Analysis* on LibreTexts, opened in your
   browser.

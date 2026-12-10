@@ -147,6 +147,17 @@ const CONTEXT_ITEMS = [
     { action: 'delete', label: 'Delete' }
 ]
 
+// The guided tour's click (demoClick): the arrow of src/Demo/TourPointer.svg,
+// and how long each part of the click lasts, in ms. WorkSpaceTree.demoClick
+// waits as long on the MATLAB side, so the two must change together.
+const DEMO_POINTER_SVG =
+    '<svg viewBox="0 0 48 48" width="48" height="48">' +
+    '<circle class="alz-pt-ring" cx="8" cy="8" r="7" fill="none" stroke="#f0a020" stroke-width="2.4"/>' +
+    '<path class="alz-pt-arrow" d="M8 8 L8 34 L14.2 28.2 L19 39 L23 37.2 L18.3 26.8 L26.6 26.8 Z" ' +
+    'fill="#ffffff" stroke="#373a3c" stroke-width="1.8" stroke-linejoin="round"/></svg>'
+const DEMO_TAP_MS = 700
+const DEMO_MOVE_MS = 450
+
 export function create(container, options) {
     return new AlakazamTree(container, options)
 }
@@ -677,5 +688,80 @@ class AlakazamTree {
         if (this._menuEl && !this._menuEl.contains(e.target)) {
             this._closeMenu()
         }
+    }
+
+    // The guided tour's click (AlakazamTour, through bridge.js's 'demoClick'
+    // and WorkSpaceTree.demoClick): shows a click on node ID as a person
+    // would make it. An arrow glides to the node and taps it; with ITEM, the
+    // node's own menu then opens there, the arrow glides to ITEM in it and
+    // taps that, and the menu closes. Nothing is done: the tour does the
+    // action itself once the click has been shown, which is why the menu
+    // opened here takes no clicks. Returns how long it lasts, in ms; 0 when
+    // the node is not in the tree.
+    demoClick(id, item) {
+        this._endDemo()
+        const data = this._byId.get(id)
+        const leaf = data ? this._findLeafByData(data) : null
+        if (!leaf) {
+            return 0
+        }
+        if (leaf.content.scrollIntoView) {
+            leaf.content.scrollIntoView({ block: 'nearest' })
+        }
+        const box = leaf.name.getBoundingClientRect()
+        const pointer = document.createElement('div')
+        pointer.className = 'alz-demo-pointer'
+        pointer.innerHTML = DEMO_POINTER_SVG
+        const at = (x, y) => {
+            pointer.style.left = (x - 8) + 'px'
+            pointer.style.top = (y - 8) + 'px'
+        }
+        const tap = () => {
+            pointer.classList.remove('alz-demo-tap')
+            void pointer.offsetWidth   // the same animation again starts again
+            pointer.classList.add('alz-demo-tap')
+        }
+        const x = box.left + Math.min(box.width / 2, 30)
+        const y = box.top + box.height / 2
+        at(x, y)
+        document.body.appendChild(pointer)
+        this._demo = { pointer, timers: [] }
+        const later = (ms, fn) => this._demo.timers.push(setTimeout(fn, ms))
+        tap()
+        if (!item) {
+            later(DEMO_TAP_MS + 150, () => this._endDemo())
+            return DEMO_TAP_MS
+        }
+        later(DEMO_TAP_MS, () => {
+            this._openMenu(x, y, data)
+            const menu = this._menuEl
+            menu.classList.add('alz-menu-demo')
+            const row = [...menu.querySelectorAll('.alz-menu-item')].find((r) => r.textContent === item)
+            if (!row) {
+                return
+            }
+            const r = row.getBoundingClientRect()
+            pointer.classList.add('alz-demo-moving')
+            at(r.left + 28, r.top + r.height / 2)
+            later(DEMO_MOVE_MS, () => {
+                row.classList.add('alz-menu-item-demo')
+                tap()
+            })
+        })
+        const total = DEMO_TAP_MS + DEMO_MOVE_MS + DEMO_TAP_MS
+        later(total + 150, () => this._endDemo())
+        return total
+    }
+
+    _endDemo() {
+        if (!this._demo) {
+            return
+        }
+        this._demo.timers.forEach(clearTimeout)
+        this._demo.pointer.remove()
+        if (this._menuEl && this._menuEl.classList.contains('alz-menu-demo')) {
+            this._closeMenu()
+        }
+        this._demo = null
     }
 }

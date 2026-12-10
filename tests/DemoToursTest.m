@@ -75,6 +75,32 @@ classdef DemoToursTest < matlab.unittest.TestCase
             end
         end
 
+        function everyTreeMenuItemShownIsInTheTreesMenu(testCase)
+        %EVERYTREEMENUITEMSHOWNISINTHETREESMENU  Before List events, Apply
+        %   Template and Apply to All, the tour shows the click in the tree:
+        %   on the node, then on the item of its menu, found there by its
+        %   label (AlakazamTour.menuItemOf). The tree's page lists the items
+        %   (alakazam-tree.js, CONTEXT_ITEMS); a relabelled item would leave
+        %   the arrow on the node with nowhere to go.
+            page = fileread(fullfile(testCase.Root, 'src', 'webtree', 'src', 'alakazam-tree.js'));
+            kinds = {};
+            for tour = testCase.Tours
+                for k = 1:numel(tour.steps)
+                    d = tour.steps(k).does;
+                    if ~isempty(d)
+                        kinds{end + 1} = d.kind; %#ok<AGROW>
+                    end
+                end
+            end
+            used = unique(kinds);
+            items = cellfun(@AlakazamTour.menuItemOf, used, 'UniformOutput', false);
+            items = items(~cellfun(@isempty, items));
+            testCase.verifyNotEmpty(items, 'The tours use the tree''s menu.');
+            for item = items
+                testCase.verifySubstring(page, sprintf('label: ''%s''', item{1}), item{1});
+            end
+        end
+
         function everyPointedControlIsNamedInBold(testCase)
         %EVERYPOINTEDCONTROLISNAMEDINBOLD  The tour points at what its text
         %   tells the user to click (demoTours' point), named as the manual

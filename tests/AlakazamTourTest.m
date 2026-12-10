@@ -24,7 +24,8 @@ classdef AlakazamTourTest < matlab.unittest.TestCase
     methods (TestClassSetup)
         function addSourceToPath(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
-            for p = {fullfile(root, 'src'), fullfile(root, 'src', 'Demo'), fullfile(root, 'tests', 'fixtures')}
+            for p = {fullfile(root, 'src'), fullfile(root, 'src', 'Demo'), fullfile(root, 'src', 'Support'), ...
+                    fullfile(root, 'tests', 'fixtures')}
                 testCase.applyFixture(matlab.unittest.fixtures.PathFixture(p{1}));
             end
         end
@@ -237,6 +238,35 @@ classdef AlakazamTourTest < matlab.unittest.TestCase
             testCase.verifyEmpty(pressed, 'The step was done by hand: Filter is not pressed again.');
             testCase.verifyEqual(selected(end), {byHand}, 'The Filter node made by hand is shown.');
             testCase.verifySubstring(tour.Status, 'done this step already');
+        end
+
+        function aMessageLeftOpenGetsTheArrowOnItsOK(testCase)
+        %AMESSAGELEFTOPENGETSTHEARROWONITSOK  List events, DefineBins and
+        %   Apply to All end on a message (infoDialog), which stays open
+        %   when the step is over; the arrow shows how to close it.
+            tree = LabelTree();
+            recording = tree.add('6_N400_preprocessed');
+            message = [];
+            function press(~)
+                tree.add('Filter', recording);
+                message = infoDialog('Filtered.', 'A message');
+            end
+            function closeMessage()
+                if ~isempty(message) && isvalid(message)
+                    delete(message);
+                end
+            end
+            tour = testCase.openTour(threeSteps(), struct('Workspace', FakeApp(struct('Tree', tree)), ...
+                'onSelectionChanged', @(~, ~) fprintf(''), 'onRibbonAction', @press));
+            testCase.addTeardown(@closeMessage);
+
+            tour.next();
+
+            testCase.assertNotEmpty(message);
+            testCase.verifyNumElements(findall(message, 'Type', 'uiimage'), 1, ...
+                'The message''s OK should have the arrow.');
+            delete(message);   % closed: the arrow goes with it, quietly
+            testCase.verifyEmpty(tour.Status);
         end
 
         function onlyAnHttpsLinkIsOpened(testCase)

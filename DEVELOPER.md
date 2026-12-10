@@ -515,7 +515,13 @@ the main window to fit (`onRibbonWidthMeasured`), which then calls
 
 The tour shows where to click. Before it presses a ribbon button, the ribbon
 page shows a click on the outlined button (`AlakazamRibbon.demoClick`), and
-the press follows. A step's `point` names what the user is to click next:
+the press follows. Before it selects a node, or uses an item of the node's
+menu, the tree page shows the click on the node and on the item in the
+node's own menu (`WorkSpaceTree.demoClick`, `alakazam-tree.js` `demoClick`;
+the menu shown takes no clicks, and the item labels are checked against the
+page by `DemoToursTest`). A message a step leaves open gets the arrow on its
+OK (`pointAtMessages`); those messages are `infoDialog` uifigures, since an
+arrow cannot be put into msgbox's older kind of figure. A step's `point` names what the user is to click next:
 the OK of the dialog the step opens (pointed at by `TourPointer.watch`), or a
 control in the plot on show. `DemoToursTest` holds every point to a control
 the step's text names in bold. A `[link](https://...)` in a step's text
