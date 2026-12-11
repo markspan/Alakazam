@@ -209,6 +209,108 @@ classdef ExportAnalysisScriptTest < matlab.unittest.TestCase
                 'Alakazam:matlabLiteral');
         end
 
+        % ---- rows written as what they share, then the exceptions ------
+        function aRowTableRoundTrips(testCase)
+        %AROWTABLEROUNDTRIPS  The claim rowTableCode rests on: the shorter
+        %   form evaluates to exactly the rows it was given.
+            rows = testCase.channelRows(32);
+            lines = rowTableCode('restored', rows);
+            testCase.assertNotEmpty(lines, 'Rows that mostly agree should be written compactly.');
+            restored = testCase.evalStatements(lines);
+            testCase.verifyTrue(isequaln(restored, rows), strjoin(lines, newline));
+            testCase.verifySize(restored, size(rows));
+        end
+
+        function aSharedSettingIsWrittenOnce(testCase)
+            lines = rowTableCode('restored', testCase.channelRows(32));
+            code = strjoin(lines, newline);
+            testCase.verifyNumElements(strfind(code, '''hpFreq'''), 1, code);
+            testCase.verifySubstring(code, '''hpFreq'', 0.1');
+        end
+
+        function theExceptionFollowsUnderItsChannelName(testCase)
+            lines = rowTableCode('restored', testCase.channelRows(32));
+            veog = find(strcmp(lines, '% VEOG'));
+            testCase.assertNumElements(veog, 1, strjoin(lines, newline));
+            testCase.verifyEqual(lines(veog + 1:end), { ...
+                'restored(32).lpEnabled = true;', 'restored(32).lpFreq = 15;'});
+            testCase.verifyGreaterThan(veog, find(strcmp(lines, ');'), 1), ...
+                'The exceptions belong after the shared settings.');
+        end
+
+        function aColumnOfRowsKeepsItsShape(testCase)
+            rows = testCase.channelRows(10)';
+            restored = testCase.evalStatements(rowTableCode('restored', rows));
+            testCase.verifyTrue(isequaln(restored, rows));
+            testCase.verifySize(restored, [10 1]);
+        end
+
+        function rowsThatAllAgreeAreRepeated(testCase)
+            rows = repmat(struct('enabled', true, 'freq', 30), 1, 12);
+            rows(5).freq = 15;
+            lines = rowTableCode('restored', rows);
+            testCase.verifySubstring(strjoin(lines, newline), 'repmat(');
+            testCase.verifySubstring(strjoin(lines, newline), '% row 5');
+            restored = testCase.evalStatements(lines);
+            testCase.verifyTrue(isequaln(restored, rows));
+        end
+
+        function cellsAndNaNSurviveBeingShared(testCase)
+        %CELLSANDNANSURVIVEBEINGSHARED  struct() spreads a cell over the
+        %   elements and NaN is not equal to itself: the two ways a shared
+        %   value could silently change.
+            rows = struct('name', arrayfun(@(k) sprintf('r%d', k), 1:6, 'UniformOutput', false), ...
+                'tags', {{'a', 'b'}}, 'limit', NaN, 'none', {{}});
+            rows(2).tags = {'c'};
+            restored = testCase.evalStatements(rowTableCode('restored', rows));
+            testCase.verifyTrue(isequaln(restored, rows));
+        end
+
+        function rowsWithLittleToShareAreLeftToTheLiteral(testCase)
+            testCase.verifyEmpty(rowTableCode('x', testCase.channelRows(2)), ...
+                'Two rows gain nothing from the shorter form.');
+            varied = struct('a', num2cell(1:8), 'b', num2cell(11:18), ...
+                'c', true, 'd', num2cell(21:28));
+            testCase.verifyEmpty(rowTableCode('x', varied), ...
+                'Rows that share one field in four are not worth it.');
+            testCase.verifyEmpty(rowTableCode('x', repmat(struct('a', 1), 3, 3)), ...
+                'A matrix of rows has no single row order to number.');
+            testCase.verifyEmpty(rowTableCode('x', struct('a', 1)));
+        end
+
+        function perChannelFiltersExportAsSettingsAndExceptions(testCase)
+        %PERCHANNELFILTERSEXPORTASSETTINGSANDEXCEPTIONS  The case the
+        %   shorter form exists for, through the whole generator: the
+        %   options block still evaluates to the stored options, each shared
+        %   setting appears once, the one channel set differently is named,
+        %   and the script still parses.
+            params = testCase.perChannelFilterParams(true);
+            code = exportAnalysisScript(testCase.filterSubject(params), [], struct());
+
+            restored = testCase.evalOptions(code, 'opt_Filter');
+            testCase.verifyTrue(isequaln(restored, params), code);
+            testCase.verifyNumElements(strfind(code, '''hpFreq'''), 1);
+            testCase.verifySubstring(code, sprintf('%% VEOG\nopt_Filter.perChannelRows(32).lpEnabled = true;'));
+            testCase.verifyEmpty(testCase.parseErrors(testCase.writeScript(code)));
+        end
+
+        function theGlobalFiltersAreMarkedUnusedOnlyWhenPerChannel(testCase)
+        %THEGLOBALFILTERSAREMARKEDUNUSEDONLYWHENPERCHANNEL  With per-channel
+        %   filters on, Filter applies each channel's own settings and not
+        %   the global high-pass, low-pass and notch. They stay in the
+        %   options, as the comment cannot change their value, but say so.
+            on = exportAnalysisScript(testCase.filterSubject( ...
+                testCase.perChannelFilterParams(true)), [], struct());
+            testCase.verifySubstring(on, ...
+                '''highpass'', struct(''enabled'', true, ''freq'', 0.1), ...   % not used with these settings');
+            testCase.verifySubstring(on, ...
+                '''notch'', struct(''enabled'', false, ''freq'', 50), ...   % not used with these settings');
+
+            off = exportAnalysisScript(testCase.filterSubject( ...
+                testCase.perChannelFilterParams(false)), [], struct());
+            testCase.verifyEmpty(strfind(off, 'not used')); %#ok<STRIFCND>
+        end
+
         % ---- the generated script --------------------------------------
         function refusesAnEmptyWorkspace(testCase)
             testCase.verifyError(@() exportAnalysisScript( ...
@@ -1081,6 +1183,58 @@ classdef ExportAnalysisScriptTest < matlab.unittest.TestCase
 
         function steps = oneStep(~)
             steps = struct('transformId', 'Average', 'params', struct(), 'parent', -1);
+        end
+
+        function rows = channelRows(~, n)
+        %CHANNELROWS  Per-channel filter rows as FilterDialog stores them,
+        %   N channels set alike except the last, VEOG, low-passed at 15 Hz.
+            labels = [arrayfun(@(k) sprintf('E%d', k), 1:n - 1, 'UniformOutput', false), {'VEOG'}];
+            rows = struct('label', labels, ...
+                'hpEnabled', true, 'hpFreq', 0.1, 'hpDb', 0, ...
+                'lpEnabled', false, 'lpFreq', 30, 'lpDb', 0, ...
+                'notchEnabled', false, 'notchFreq', 50, 'notchDb', 0);
+            rows(n).lpEnabled = true;
+            rows(n).lpFreq = 15;
+        end
+
+        function params = perChannelFilterParams(testCase, perChannel)
+            params = struct( ...
+                'highpass', struct('enabled', true, 'freq', 0.1), ...
+                'lowpass', struct('enabled', true, 'freq', 30), ...
+                'notch', struct('enabled', false, 'freq', 50), ...
+                'perChannel', perChannel, ...
+                'perChannelRows', testCase.channelRows(32));
+        end
+
+        function subjects = filterSubject(~, params)
+            steps = struct('transformId', 'Filter', 'params', params, 'parent', -1);
+            subjects = struct('name', 'sub01', 'rawFile', 'sub01.set', ...
+                'cacheFile', 'sub01.mat', 'loader', 'set', 'steps', steps);
+        end
+
+        function restored = evalStatements(testCase, lines)
+        %EVALSTATEMENTS  Run rowTableCode's statements, which assign to the
+        %   variable "restored". Whole-line comments are dropped first: they
+        %   carry no value, and leaving them out keeps the test about what
+        %   the statements evaluate to.
+            testCase.assertNotEmpty(lines, 'rowTableCode wrote nothing.');
+            code = strjoin(lines(~startsWith(strtrim(lines), '%')), newline);
+            restored = []; %#ok<NASGU> assigned by the eval
+            try
+                eval(code);
+            catch err
+                testCase.assertFail(sprintf('The statements did not run: %s\n%s', err.message, code));
+            end
+        end
+
+        function restored = evalOptions(testCase, code, variable)
+        %EVALOPTIONS  What the options block that assigns VARIABLE evaluates
+        %   to: every statement from "VARIABLE = struct(" up to the blank line
+        %   that ends the block, run under the local name "restored".
+            block = regexp(code, [variable ' = struct\(.*?\n\s*\n'], 'match', 'once');
+            testCase.assertNotEmpty(block, sprintf('No options block for %s.', variable));
+            lines = strsplit(strrep(strtrim(block), variable, 'restored'), newline);
+            restored = testCase.evalStatements(lines);
         end
 
         function subjects = twoSubjects(~)

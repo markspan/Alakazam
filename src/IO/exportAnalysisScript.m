@@ -556,7 +556,7 @@ end
 
 function lines = optionAssignment(entry)
 %OPTIONASSIGNMENT  One option set, with the fields that are at their
-%   default marked.
+%   default marked, and its lists of rows written as what the rows share.
 %
 %   Marked, not omitted. Omitting would make the script's meaning depend on
 %   the app's defaults when it runs, so changing a default later would
@@ -565,37 +565,55 @@ function lines = optionAssignment(entry)
 %   MATLAB, which is what makes a per-field comment possible inside a
 %   struct() call at all.
 %
-%   Falls back to the plain one-line form when no defaults are known for
-%   this transformation, so a script gains nothing but noise from the
-%   transformations whose defaults cannot be read (see transformDefaults).
-    defaults = transformDefaults(entry.transformId);
+%   A LIST OF ROWS, such as Filter's per-channel settings (one row per
+%   channel), is set after the struct, by rowTableCode: what every row
+%   shares once, then only the rows that differ. In the struct itself the
+%   field is [] with a comment saying so, which keeps the fields in their
+%   order. A list too short or too varied to gain by that is written in
+%   full, as before.
+%
+%   A field the transformation ignores, with the other settings as they
+%   are, is marked as not used (unusedOptions), so that it is not taken for
+%   what was applied: with per-channel filters, Filter's global high-pass,
+%   low-pass and notch.
+%
+%   Falls back to the plain one-line form when there is nothing to mark,
+%   so a script gains nothing but noise from the transformations whose
+%   defaults cannot be read (see transformDefaults).
     params = entry.params;
-    if isempty(fieldnames(defaults)) || ~isstruct(params) || ~isscalar(params) ...
-            || isempty(fieldnames(params))
-        lines = {sprintf('    %s = %s;', entry.variable, matlabLiteral(params, 4))};
+    plain = {sprintf('    %s = %s;', entry.variable, matlabLiteral(params, 4))};
+    if ~isstruct(params) || ~isscalar(params) || isempty(fieldnames(params))
+        lines = plain;
         return;
     end
 
     names = fieldnames(params);
+    [setBelow, tableLines] = rowTables(entry.variable, params, names);
+    unused = ismember(names, unusedOptions(entry.transformId, params))';
+    defaults = transformDefaults(entry.transformId);
     atDefault = false(1, numel(names));
     for i = 1:numel(names)
-        atDefault(i) = isfield(defaults, names{i}) ...
+        atDefault(i) = ~setBelow(i) && ~unused(i) && isfield(defaults, names{i}) ...
             && isequaln(defaults.(names{i}), params.(names{i}));
     end
-    if ~any(atDefault)
-        lines = {sprintf('    %s = %s;', entry.variable, matlabLiteral(params, 4))};
+    if ~any(atDefault) && ~any(setBelow) && ~any(unused)
+        lines = plain;
         return;
     end
 
     lines = {sprintf('    %s = struct( ...', entry.variable)};
     for i = 1:numel(names)
         value = params.(names{i});
-        literal = matlabLiteral(value, 8);
-        if iscell(value)
-            % struct() reads a bare cell as "one element per cell", so a
-            % genuinely cell-valued field needs the extra braces. Same rule
-            % matlabLiteral's own struct writer applies.
-            literal = ['{' literal '}'];
+        if setBelow(i)
+            literal = '[]';
+        else
+            literal = matlabLiteral(value, 8);
+            if iscell(value)
+                % struct() reads a bare cell as "one element per cell", so
+                % a genuinely cell-valued field needs the extra braces. Same
+                % rule matlabLiteral's own struct writer applies.
+                literal = ['{' literal '}'];
+            end
         end
         if i < numel(names)
             tail = ', ...';
@@ -603,13 +621,50 @@ function lines = optionAssignment(entry)
             tail = ' ...';
         end
         comment = '';
-        if atDefault(i)
+        if setBelow(i)
+            comment = '   % set below';
+        elseif unused(i)
+            comment = '   % not used with these settings';
+        elseif atDefault(i)
             comment = '   % default';
         end
         lines{end + 1} = sprintf('        ''%s'', %s%s%s', ...
             names{i}, literal, tail, comment); %#ok<AGROW>
     end
     lines{end + 1} = '    );';
+    lines = [lines, tableLines];
+end
+
+function names = unusedOptions(transformId, params)
+%UNUSEDOPTIONS  The fields of PARAMS that the transformation ignores with
+%   its other settings as they are. Filter with per-channel filters applies
+%   each channel's own high-pass, low-pass and notch (Filter.applyPerChannel)
+%   and not the global three, which stay stored for when per-channel is
+%   switched off again.
+    names = {};
+    if strcmp(transformId, 'Filter') && isfield(params, 'perChannel') ...
+            && ~isempty(params.perChannel) && logical(params.perChannel(1))
+        names = intersect({'highpass', 'lowpass', 'notch'}, fieldnames(params), 'stable');
+    end
+end
+
+function [setBelow, lines] = rowTables(variable, params, names)
+%ROWTABLES  Which fields of PARAMS are lists of rows that rowTableCode
+%   writes more briefly than a literal would, and the statements that set
+%   them after the struct, at the options block's indent.
+    setBelow = false(1, numel(names));
+    lines = {};
+    for i = 1:numel(names)
+        value = params.(names{i});
+        if ~isstruct(value) || isscalar(value)
+            continue;
+        end
+        code = rowTableCode(sprintf('%s.%s', variable, names{i}), value, 4);
+        if ~isempty(code)
+            setBelow(i) = true;
+            lines = [lines, code]; %#ok<AGROW>
+        end
+    end
 end
 
 function text = describeUsers(names)

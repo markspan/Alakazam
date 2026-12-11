@@ -70,7 +70,13 @@ it worth keeping rather than merely correct:
   is by exact equality of the chain, so a subject who genuinely differs keeps
   their own block.
 - Every step's options are **named variables** in one block at the top: the
-  head of the script is the settings, the body the pipeline.
+  head of the script is the settings, the body the pipeline. A setting per
+  channel, such as a per-channel Filter's, is written as what the channels
+  share, once, followed by the channels set otherwise, each under its label,
+  so that the one channel filtered differently stands out rather than
+  hiding among sixty that were not. Settings the step does not use as it
+  was set (Filter's own high-pass, low-pass and notch, when it filters per
+  channel) are kept but marked `% not used with these settings`.
 - Each recording runs inside `try`/`catch`, and failures are collected and
   reported at the end, so one bad subject does not end a batch of forty.
 - `%%` sections structure it, so MATLAB's editor can fold and run them.

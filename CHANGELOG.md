@@ -29,6 +29,15 @@ bar. Dates are those of the tag.
 
 ### Changed
 
+- **Export as Code writes per-channel settings as what the channels share,
+  then the exceptions.** A per-channel Filter on 64 channels was 64 rows of
+  ten settings each, in which the one channel filtered differently was hard
+  to find. The script now sets what the channels share once, lists the
+  channel labels, and then sets each channel that differs, under a comment
+  with its label. Any list of rows in a step's options is written this way
+  when that is clearly shorter, and evaluates to exactly the same options.
+  The global high-pass, low-pass and notch, which Filter does not use when it
+  filters per channel, are marked `% not used with these settings`.
 - **List events, DefineBins' summary and Apply to All's messages open in a
   window of the application's own kind** (`infoDialog`), no longer the
   older message boxes: a long list of events scrolls, and **OK**, Return or

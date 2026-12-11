@@ -431,7 +431,13 @@ for you.
 5. If Export as Code should spell it natively, an entry in
    `src/IO/nativeTransformCall.m` **and** a case in
    `NativeExportEquivalenceTest`, which compares every field of both routes
-   and fails when a native emission has no case.
+   and fails when a native emission has no case. If some of its options are
+   ignored while others are set a certain way (as Filter ignores its global
+   filters when it filters per channel), a case in `unusedOptions` in
+   `src/IO/exportAnalysisScript.m`, so the script marks them as not used.
+   A list of rows (a struct array) in its options needs nothing:
+   `src/IO/rowTableCode.m` writes it as what the rows share, then the rows
+   that differ.
 6. If it needs a toolbox that is not bundled, a description of it for
    `TransTools.EnsureToolbox` (name, pinned archive, version, licence; see
    `PREP/prepToolbox.m`), a row in `alakazamDependencies` and in the
