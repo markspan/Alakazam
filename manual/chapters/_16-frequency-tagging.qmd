@@ -95,7 +95,9 @@ there was little response to separate.
 result and a statistical report with the same design-aware tests as the ERP
 report (@sec-statistics). Power, amplitude, SNR, ITC and coherence get the
 full within-subject, between-subject or mixed treatment; phase and phase lag,
-being angles, get circular descriptive statistics only.
+being angles, get circular descriptive statistics only. A band row
+(`8 .. 12`, or a band around each subject's own alpha peak) is reported the
+same way on its induced power (@sec-tr-spectralmeasure-alpha).
 
 Companion files let the report show the signal behind the numbers:
 

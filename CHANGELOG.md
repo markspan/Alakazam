@@ -21,7 +21,9 @@ bar. Dates are those of the tag.
   range is used, with a warning, so a bump in the noise is not taken for alpha.
   **Apply to All** and templates find every subject's own frequency; it is
   printed, kept with the result, and is the band's centre in the CSV's
-  `frequency_hz`.
+  `frequency_hz`. The report opens with a table of every recording's
+  frequency, its peak's height above the background, and whether the middle
+  of the range was used, and names the recordings that fell back.
 - **A guide to installing Java, where MATLAB has none.** A clean
   installation of R2026a can come without Java, which parts of Alakazam and
   of EEGLAB need; MATLAB then stopped at the first of them with a message

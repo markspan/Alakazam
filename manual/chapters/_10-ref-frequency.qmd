@@ -256,7 +256,8 @@ templates find each subject's own value. What was found, its height above the
 background, and whether the middle was used instead are printed when it runs
 and kept with the result (`EEG.etc.alz.spectralMeasure.peaks`). The CSV's
 `frequency_hz` is the band's centre, which for `iaf-2 .. iaf+2` is the
-subject's peak.
+subject's peak. @sec-tr-spectralmeasure-alpha below goes through it step by
+step.
 
 **Toolbox or own code.** The transform is the Signal Processing Toolbox's
 `goertzel`, the Fourier transform at a single frequency, with its `hann` and
@@ -311,6 +312,78 @@ The report states which estimator was used. **Spectral & Report** on the
 a report (@sec-frequency-tagging).
 
 ![A RIFT recording's evoked amplitude spectrum at Oz in the 60 Hz condition, 0 to 100 Hz, with the measured frequencies marked and labelled with their SNR: the tagged 60 Hz response (SNR about 100), and a larger 50 Hz line-noise peak beside it.](images/spectralmeasure-result.jpg){#fig-spectralmeasure-result}
+
+### Example: alpha power at each person's own alpha frequency {#sec-tr-spectralmeasure-alpha}
+
+The mean alpha power per subject and condition, in a band placed around each
+subject's individual alpha frequency (IAF) rather than a fixed 8 to 12 Hz.
+
+1. **Epoch the data.** Spectral Measure needs epochs (**DefineBins** with an
+   `epoch` line), and the bins are the conditions you will compare. Alakazam
+   cuts epochs around events, so a resting recording needs a marker at each
+   eyes-closed and eyes-open stretch, with the epochs cut after it. Two
+   seconds or more per epoch is best: the resolution of each epoch's
+   spectrum is 1/T, so a 1 s epoch resolves 1 Hz, which is coarse for a
+   band 4 Hz wide. Band power is taken over the **whole epoch** (the dialog's
+   **Window start**/**stop** belong to the coherence only), so to measure only
+   the prestimulus alpha, cut the epochs to end at the event:
+   `epoch [-1000,0] ms`. Reject or clean artefacts first. A blink in one
+   trial adds broadband power to every band.
+2. **Open Spectral Measure** on the epoched node and fill it in as in
+   @fig-spectralmeasure-alpha-dialog:
+   - **Fundamentals:** `let iaf = peak(7, 13, O1 Oz O2)`. This finds the
+     peak over the occipital channels in every trial of the dataset, all
+     conditions together, so each subject has one IAF that holds for all
+     their conditions.
+   - **Rows**, one per band, each a `lo .. hi` range around `iaf`: `alpha`
+     at `iaf-2 .. iaf+2`, and, if you want the classic split,
+     `lower_alpha` at `iaf-2 .. iaf` and `upper_alpha` at `iaf .. iaf+2`.
+     **Channels** `{O1 Oz O2}` gives one pooled value; a list such as
+     `PO7, POz, PO8, O1, Oz, O2` gives one value per channel.
+   - Leave **Reference channel** empty. A band row has no coherence.
+     **Taper method** Hann is fine; Multitaper lowers the variance of short
+     epochs. The SNR settings do not apply to bands.
+3. **Press OK.** The Command Window shows the IAF found, and how far it
+   stands above the 1/f background, e.g.
+   `iaf = peak() = 10.35 Hz, 366.20 times the 1/f background`.
+4. **Apply to All Raw Files** (or save the pipeline as a template). Each
+   subject gets their own `iaf`, since the definition is saved, not the
+   number. Read the warnings it prints: a subject without a clear peak
+   is named, with the height of their best peak, and gets the middle of the
+   range (10 Hz, so 8 to 12 Hz) instead.
+5. **Export/Report > Spectral & Report** writes the CSV and the report.
+
+![**Spectral Measure** set up for individual alpha: `iaf` is read from each dataset's own spectrum, and every row is a band around it, pooled over the occipital channels or per channel.](images/spectralmeasure-alpha-dialog.png){#fig-spectralmeasure-alpha-dialog}
+
+**What the CSV holds.** One row per subject, condition, channel and band,
+with `measure_type` `induced_power` and the value in µV²/Hz, the band's mean
+power density. `frequency_hz` is the band's centre, so for `iaf-2 .. iaf+2`
+it is that subject's IAF, and for `lower_alpha` it is `iaf-1`. Every subject's
+IAF is also kept with their result, in `EEG.etc.alz.spectralMeasure.peaks`:
+its frequency, its height above the background, and whether the middle of
+the range was used (`fallback`).
+
+**What the report shows.** Before the results, a section **Individual
+frequencies** says how each fundamental was read (`iaf` as the peak from 7
+to 13 Hz over O1, Oz and O2, at least 1.5 times the background) and where the
+bands were placed with it, then gives the mean, SD and range of the
+frequencies found, names every recording that fell back to the middle of the
+range, and lists each recording in a table: the frequency used, the peak's
+height above the 1/f background, and whether it was a peak or the middle of
+the range. A recording that fell back was measured over the canonical band,
+not its own, so the report suggests checking that the results hold without
+it.
+
+Each band is then a section of its own, titled with
+the band and its measure (*alpha – induced_power*), and is analysed like any
+other measure (@sec-statistics): a descriptive table of the mean and SD per
+condition and channel, then the test the design calls for, which for two
+conditions is a paired *t*-test with Cohen's *d*~z~, a Bayes factor and a
+Wilcoxon test beside it, and for more conditions, groups or sessions a mixed
+model. Every band's main test enters the closing summary, corrected
+for multiple comparisons with the other bands and channels. The spectrum
+figure that tagged frequencies get is left out for bands, since it shows the
+evoked spectrum, in which alpha has averaged away.
 
 ## RESS {#sec-tr-ress}
 

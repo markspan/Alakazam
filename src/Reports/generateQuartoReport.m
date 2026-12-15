@@ -292,6 +292,13 @@
         if ~isempty(ress)
             methodNote{end + 1} = ress;
         end
+        % Frequencies read from each recording (peak(), cog()): where every
+        % band was placed, and who fell back to the middle of the range,
+        % before any result measured there (see individualFrequencySection).
+        individual = ReportSections.individualFrequencySection(entries);
+        if ~isempty(individual)
+            methodNote{end + 1} = individual;
+        end
     end
 
     parts = [{preambleText(csvFileName, reportTitle, groupColumn, hasGroups, plan, ...
