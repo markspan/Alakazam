@@ -218,6 +218,46 @@ epoch's own spectrum is still measured exactly. Phase is measured from the
 event, so the same response reads the same phase however long before the
 event the epoch starts.
 
+**Bands and individual frequencies.** A rhythm such as alpha is not locked
+to the event: its phase differs from trial to trial, so averaging the trials
+first, as the evoked power does, mostly cancels it. A row whose frequency is
+written as a range, `8 .. 12`, is a band instead, and reports one quantity,
+**induced power**: the power spectral density of each trial (in units²/Hz,
+calibrated as Fourier's and Welch's PSD), averaged over the trials and over
+the band. A pool's induced power is the mean of its members' powers. The
+evoked quantities in @tbl-spectralmeasure-quantities are left empty on a band
+row.
+
+A fundamental can also be read from each dataset's own spectrum, so that a
+band follows each person's individual alpha frequency [@klimesch1999]:
+
+```
+let iaf = peak(7, 13, O1 O2 Oz)
+```
+
+with a row `alpha` at `iaf-2 .. iaf+2`, or `theta` at `iaf-6 .. iaf-4`.
+`peak(from, to, channels)` reads the induced spectrum in that range,
+averaged over the channels and over every trial of the dataset, all bins
+together. It fits the 1/f background as a straight line in log power against
+log frequency, refitted to the points below the first fit so that the peak
+does not lift it (the aperiodic fit of FOOOF [@donoghue2020], in its simplest
+form), and takes the peak that stands highest above that line. To count, a
+peak must be at least **1.5 times the background**; `peak(7, 13, O1 O2 Oz,
+above 2)` sets another threshold, and `above 1` accepts any peak. With tens of
+trials, the noise in a mean spectrum makes bumps of about 1.1 to 1.3 times the
+background, while a real alpha peak is usually several times it. **Without a
+peak that high, the middle of the range is used**, 10 Hz for `peak(7, 13, …)`,
+so that subject gets the canonical band, and a warning names them.
+`cog(from, to, channels)` is the range's centre of gravity instead, with no
+threshold.
+
+Because the definition is saved rather than the number, **Apply to All** and
+templates find each subject's own value. What was found, its height above the
+background, and whether the middle was used instead are printed when it runs
+and kept with the result (`EEG.etc.alz.spectralMeasure.peaks`). The CSV's
+`frequency_hz` is the band's centre, which for `iaf-2 .. iaf+2` is the
+subject's peak.
+
 **Toolbox or own code.** The transform is the Signal Processing Toolbox's
 `goertzel`, the Fourier transform at a single frequency, with its `hann` and
 `dpss` tapers. FieldTrip's `ft_freqanalysis` was the alternative, but it
@@ -236,8 +276,8 @@ in the test suite and agrees with it to rounding.
 
 | Option | Default | Meaning |
 |----------------------------------|--------------|-------------------------------------------------------|
-| **Fundamentals** | | `let` lines naming the base frequencies. |
-| rows: **Label**, **Frequency**, **Channels** | | A frequency expression and the channels to measure; `{Pz POz}` pools. |
+| **Fundamentals** | | `let` lines naming the base frequencies, or reading one per dataset with `peak()` or `cog()`. |
+| rows: **Label**, **Frequency**, **Channels** | | A frequency expression, or a band `lo .. hi`, and the channels to measure; `{Pz POz}` pools. |
 | **Reference channel** | none | The channel coherence and phase lag are computed against. |
 | **Taper method**, **Multitaper tapers** | Hann, 3 | A single Hann taper, or DPSS multitapers, which average over *K* tapers to reduce variance. |
 | **SNR neighbour bins**, **SNR guard bins** | 10, 1 | How many frequency bins on each side form the noise estimate, and how many next to the frequency are skipped. |

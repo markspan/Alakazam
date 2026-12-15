@@ -81,14 +81,29 @@ classdef SpectralMeasureView < AlakazamView
             curLabel = this.EEG.chanlocs(this.Channel).labels;
             for w = 1:numel(this.EEG.spectralMeasures)
                 m = this.EEG.spectralMeasures{w};
-                fmark = abs(m.freq);
-                xline(ax, fmark, "--", "Color", [0.25 0.42 0.63], ...
-                    "LineWidth", 1, "Alpha", 0.9);
+                if ~isfinite(m.freq)
+                    continue;   % rests on a peak this dataset does not have
+                end
                 c = find(strcmpi(m.channels, curLabel), 1);
-                if isempty(c)
-                    txt = char(string(m.label));
+                if isfield(m, 'band') && ~isempty(m.band)
+                    % A band: shaded, and labelled with its induced power, which
+                    % the evoked spectrum drawn here does not show.
+                    xregion(ax, m.band(1), m.band(2), "FaceColor", [0.25 0.42 0.63], ...
+                        "FaceAlpha", 0.12, "EdgeColor", "none");
+                    fmark = m.band(1);
+                    txt = sprintf('%s %.3g-%.3g Hz', char(string(m.label)), m.band(1), m.band(2));
+                    if ~isempty(c)
+                        txt = sprintf('%s\\newlineinduced %.3g', txt, m.inducedPower(c, this.CurrentBin));
+                    end
                 else
-                    txt = sprintf('%s\\newlineSNR %.2g', char(string(m.label)), m.snr(c, this.CurrentBin));
+                    fmark = abs(m.freq);
+                    xline(ax, fmark, "--", "Color", [0.25 0.42 0.63], ...
+                        "LineWidth", 1, "Alpha", 0.9);
+                    if isempty(c)
+                        txt = char(string(m.label));
+                    else
+                        txt = sprintf('%s\\newlineSNR %.2g', char(string(m.label)), m.snr(c, this.CurrentBin));
+                    end
                 end
                 text(ax, fmark, top, ['  ' txt], "Color", [0.25 0.42 0.63], ...
                     "FontSize", 8, "FontWeight", "bold", "VerticalAlignment", "top", ...

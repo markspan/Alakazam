@@ -205,7 +205,10 @@
         % two can apply to any given export: a measurements CSV carries time
         % windows and a spectral one carries frequencies, and neither
         % accompanying file is written for the other kind.
-        if ~isempty(spectraCsv) && ~isempty(ordinaryLabels)
+        % Not for a band row: its measure is induced power, which the evoked
+        % spectrum drawn there averages away, so it would show the wrong thing.
+        isBandBlock = isequal(types, {'induced_power'});
+        if ~isempty(spectraCsv) && ~isempty(ordinaryLabels) && ~isBandBlock
             sections{end + 1} = ReportSections.spectrumSection(blockLabel, ordinaryLabels); %#ok<AGROW>
         end
         for ti = 1:numel(types)
@@ -352,7 +355,8 @@ function blocks = spectralBlocks(EEG)
 %   .label/.measureTypes -- the Spectral counterpart of erpBlocks. Every
 %   named frequency always carries power/amplitude/snr/itc/phase (see
 %   SpectralMeasure.m); coherence/phaselag are additional, only present
-%   when that frequency was measured against a reference channel --
+%   when that frequency was measured against a reference channel. A band
+%   ("lo .. hi") carries induced_power alone --
 %   exactly mirroring exportSpectralCSV.m's own writeEntry, so this can
 %   never claim a measure_type the CSV does not actually have a column
 %   value for.
@@ -360,7 +364,9 @@ function blocks = spectralBlocks(EEG)
     for w = 1:numel(EEG.spectralMeasures)
         m = EEG.spectralMeasures{w};
         types = {'power', 'amplitude', 'snr', 'itc', 'phase'};
-        if ~isempty(strtrim(char(string(m.refChannel))))
+        if isfield(m, 'band') && ~isempty(m.band)
+            types = {'induced_power'};   % a band row's one measure, as the CSV writes it
+        elseif ~isempty(strtrim(char(string(m.refChannel))))
             types = [types, {'coherence', 'phaselag'}]; %#ok<AGROW>
         end
         blocks(end + 1) = struct('label', char(string(m.label)), 'measureTypes', {types}); %#ok<AGROW>

@@ -8,6 +8,20 @@ bar. Dates are those of the tag.
 
 ### Added
 
+- **Spectral Measure measures bands, and finds each person's own alpha.** A
+  row whose frequency is written `8 .. 12` is a band and reports its
+  **induced power**: each trial's power spectral density, averaged over the
+  trials and the band, so alpha and other rhythms not locked to the event are
+  counted in full instead of averaged away. A fundamental can be read from
+  the data: `let iaf = peak(7, 13, O1 O2 Oz)` is the dataset's highest peak
+  in 7 to 13 Hz over those channels, measured above a fitted 1/f background
+  (`cog()` gives the centre of gravity instead), and a row `iaf-2 .. iaf+2`
+  then follows it. A peak must stand at least 1.5 times above the background
+  (`peak(7, 13, Oz, above 2)` to change that); without one, the middle of the
+  range is used, with a warning, so a bump in the noise is not taken for alpha.
+  **Apply to All** and templates find every subject's own frequency; it is
+  printed, kept with the result, and is the band's centre in the CSV's
+  `frequency_hz`.
 - **A guide to installing Java, where MATLAB has none.** A clean
   installation of R2026a can come without Java, which parts of Alakazam and
   of EEGLAB need; MATLAB then stopped at the first of them with a message

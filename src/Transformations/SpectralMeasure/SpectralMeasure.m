@@ -31,6 +31,33 @@ function [EEG, options] = SpectralMeasure(input, varargin)
 %   fs/N grid are still exact. A single Hann taper by default; optional DPSS
 %   multitaper averages over K tapers to cut variance.
 %
+%   BANDS AND INDIVIDUAL FREQUENCIES, for rhythms such as alpha that are not
+%   locked to the event. A row whose frequency is "lo .. hi" is a band, and
+%   reports one measure, inducedPower: the power spectral density (units^2/Hz)
+%   of each trial, averaged over the trials and over the band, so a rhythm
+%   whose phase varies from trial to trial is counted in full where the evoked
+%   power above would average it away. A channel pool's power is the mean of
+%   its members' powers, not the power of their mean waveform, for the same
+%   reason. The evoked measures (power, amplitude, SNR, ITC, phase, coherence)
+%   are NaN on a band row.
+%     A fundamental can be read from the data, per dataset:
+%       let iaf = peak(7, 13, O1 O2 Oz)
+%       row  alpha = iaf-2 .. iaf+2
+%     peak() is the frequency of the peak that stands highest above the 1/f
+%     background of the induced spectrum in the range, averaged over the named
+%     channels and every trial of the dataset (all bins together, since a
+%     person's alpha frequency is theirs, not a condition's). A peak below 1.5
+%     times the background (peak(7, 13, Oz, above 2) sets another threshold)
+%     does not count, and the middle of the range is used instead, with a
+%     warning. cog() is the range's centre of gravity, sum(f*P)/sum(P). The
+%     spectrum is read on a grid ten times finer than the epoch's 1/T
+%     resolution (exact-frequency DFTs, so this interpolates the tapered
+%     spectrum; it does not add resolution the epoch does not have). See
+%     findPeak. A custom finder may still return NaN: every row computed
+%     from it is then NaN. What was found is printed, and kept in
+%     EEG.etc.alz.spectralMeasure.fundamentalsHz and .peaks, so that a
+%     subject's band can be checked; the CSV's frequency_hz is a band's centre.
+%
 %   TOOLBOX OR OWN CODE.
 %     The transform and the tapers are the Signal Processing Toolbox's:
 %       goertzel (the DFT at one frequency, fractional indices included),
@@ -93,7 +120,8 @@ function [EEG, options] = SpectralMeasure(input, varargin)
 %   EEG.spectralMeasures (1xN cell of scalar structs, mirroring
 %   EEG.measurements: .label, .freq, .channels, .refChannel, and
 %   .power/.amplitude/.snr/.itc/.phase/.coherence/.phaselag as nChan x nBins
-%   matrices), plus EEG.spectrum / EEG.specFreqs (a per-channel evoked
+%   matrices, and .band ([lo hi] Hz, [] for a single frequency) and
+%   .inducedPower (a band row's measure, NaN otherwise)), plus EEG.spectrum / EEG.specFreqs (a per-channel evoked
 %   amplitude spectrum, for SpectralMeasureView). Persisted, replayable,
 %   Apply-to-All-able and grand-average-able like any transform.
 %
@@ -181,9 +209,24 @@ if isempty(rows)
         'No frequencies have been defined, so there is nothing for SpectralMeasure to do.'));
 end
 
+%% Tapers and time axis, which the frequencies below may already need
+[~, nsamp, ~] = size(EEG.data);
+srate = EEG.srate;
+nyq   = srate / 2;
+tapers = buildTapers(method, nsamp, nTapers);
+[t, phaseReference] = phaseTimeAxis(EEG, nsamp);
+df = srate / nsamp;
+allLabels = string({EEG.chanlocs.labels});
+
 %% Resolve frequencies (Hz) from the expression rows + fundamentals
+% A peak() or cog() fundamental is read from this dataset's own spectrum
+% (findPeak); PEAKLOG, a handle, keeps what each one found, for the record.
 freqExprs = cellfun(@(r) r.freq, rows, 'UniformOutput', false);
-freqHz = spectralFreqSpecs(freqExprs, fundamentals);
+peakLog = containers.Map('KeyType', 'double', 'ValueType', 'any');
+finder = @(kind, lo, hi, chans, name, above) findPeak(EEG, kind, lo, hi, chans, name, above, allLabels, t, tapers, df, nyq, peakLog);
+[freqHz, fundHz, bands] = spectralFreqSpecs(freqExprs, fundamentals, finder);
+isBand = cellfun(@(e) contains(char(string(e)), '..'), freqExprs);
+toneHz = freqHz(~isBand & isfinite(freqHz));   % the single frequencies: SNR neighbours, newcrossf band
 
 %% Fill in the coherence method's own defaults.
 %  The frame and newcrossf estimators share a window (in samples) and the time
@@ -223,25 +266,18 @@ if strcmp(cohMethod, 'newcrossf')
             '(eeglab), or choose the frame-averaged coherence, which needs no EEGLAB?'])));
     end
     crossf.TimesOut  = TransTools.FieldOr(crossf, 'TimesOut', 500);
-    crossf.MinFreq   = numOr(TransTools.FieldOr(crossf, 'MinFreq', NaN), min(freqHz) - 8);
-    crossf.MaxFreq   = numOr(TransTools.FieldOr(crossf, 'MaxFreq', NaN), max(freqHz) + 8);
+    crossf.MinFreq   = numOr(TransTools.FieldOr(crossf, 'MinFreq', NaN), min(toneHz) - 8);
+    crossf.MaxFreq   = numOr(TransTools.FieldOr(crossf, 'MaxFreq', NaN), max(toneHz) + 8);
 end
 for name = {'WinSize', 'PadRatio', 'TimesOut'}   % no "auto" meaning, so the default is the choice
     if isfield(crossf, name{1})
         choice.(name{1}) = crossf.(name{1});
     end
 end
-[~, nsamp, ~] = size(EEG.data);
 options.coherenceMethod = cohMethod;
 options.crossf = choice;
 options.crossfUsed = coherenceUsed(crossf, nsamp);
 
-%% Build tapers (nsamp x K)
-srate = EEG.srate;
-nyq   = srate / 2;
-tapers = buildTapers(method, nsamp, nTapers);
-
-allLabels = string({EEG.chanlocs.labels});
 refIdx = [];
 if ~isempty(strtrim(char(string(refChannel))))
     refIdx = find(strcmpi(allLabels, strtrim(char(string(refChannel)))), 1);
@@ -252,8 +288,6 @@ if ~isempty(strtrim(char(string(refChannel))))
 end
 
 nBins = numel(EEG.bindesc);
-[t, phaseReference] = phaseTimeAxis(EEG, nsamp);
-df = srate / nsamp;
 
 %% Per-row computation
 % crossfCache: keyed by "<channel members>_<bin>", shared across every row
@@ -286,12 +320,31 @@ end
 
 measurements = cell(1, numel(rows));
 for w = 1:numel(rows)
-    measurements{w} = computeRow(EEG, rows{w}, freqHz(w), allLabels, refIdx, ...
-        nBins, t, df, nyq, tapers, snrN, snrGuard, crossf, crossfCache, abs(freqHz), trialDraws);
+    if isnan(freqHz(w))
+        % Rests on a peak() this dataset does not have (findPeak has said so).
+        measurements{w} = missingRow(rows{w}, isBand(w), allLabels, refIdx, nBins);
+    elseif isBand(w)
+        measurements{w} = computeBandRow(EEG, rows{w}, bands(w, :), allLabels, ...
+            nBins, t, tapers, df, nyq);
+    else
+        measurements{w} = computeRow(EEG, rows{w}, freqHz(w), allLabels, refIdx, ...
+            nBins, t, df, nyq, tapers, snrN, snrGuard, crossf, crossfCache, abs(toneHz), trialDraws);
+    end
 end
 EEG.spectralMeasures = measurements;
+peaks = struct('name', {}, 'kind', {}, 'range', {}, 'channels', {}, 'hz', {}, ...
+    'height', {}, 'above', {}, 'fallback', {});
+for k = 1:peakLog.Count
+    peaks(end + 1) = peakLog(k); %#ok<AGROW>
+end
+fundNames = keys(fundHz);
+fundStruct = struct();
+for k = 1:numel(fundNames)
+    fundStruct.(matlab.lang.makeValidName(fundNames{k})) = fundHz(fundNames{k});
+end
 EEG.etc.alz.spectralMeasure = struct('options', options, 'phaseReference', phaseReference, ...
-    'trialCounts', trialCounts, 'equalisedTo', nEqual * ~isempty(trialDraws));
+    'trialCounts', trialCounts, 'equalisedTo', nEqual * ~isempty(trialDraws), ...
+    'fundamentalsHz', fundStruct, 'peaks', peaks);
 
 %% Evoked amplitude spectrum per channel x bin, for the view
 [EEG.spectrum, EEG.specFreqs] = evokedSpectrum(EEG, tapers(:, 1), df);
@@ -403,7 +456,186 @@ function m = computeRow(EEG, row, fHz, allLabels, refIdx, nBins, t, df, nyq, tap
     if ~isempty(refIdx); ref = char(allLabels(refIdx)); end
     m = struct('label', row.label, 'freq', fHz, 'channels', {{specs.label}}, ...
         'refChannel', ref, 'power', power, 'amplitude', amplitude, 'snr', snr, ...
-        'itc', itc, 'phase', phase, 'coherence', coherence, 'phaselag', phaselag);
+        'itc', itc, 'phase', phase, 'coherence', coherence, 'phaselag', phaselag, ...
+        'band', [], 'inducedPower', nan(nCh, nBins));
+end
+
+function m = computeBandRow(EEG, row, band, allLabels, nBins, t, tapers, df, nyq)
+%COMPUTEBANDROW  A band row (frequency "lo .. hi"): the induced power spectral
+%   density averaged over the band, per channel x bin. Every trial's own power
+%   is taken before averaging, so activity whose phase differs from trial to
+%   trial counts in full; a pool's value is the mean of its members' powers.
+%   The band is read on a grid a quarter of the 1/T resolution apart, edges
+%   included, so a band moves smoothly with an individual frequency instead of
+%   jumping a whole bin at a time.
+    specs = measureChannelSpecs(row.channels, allLabels, row.label);
+    nCh = numel(specs);
+    lo = band(1); hi = band(2);
+    if lo <= 0 || hi >= nyq
+        throw(MException('Alakazam:SpectralMeasure', sprintf([ ...
+            'Band "%s" runs from %.4g to %.4g Hz, which reaches outside the analysable range ' ...
+            '(0, %.4g) Hz for this dataset''s sample rate.'], row.label, lo, hi, nyq)));
+    end
+    grid = linspace(lo, hi, max(2, ceil((hi - lo) / (df / 4)) + 1));
+    inducedPower = nan(nCh, nBins);
+    for b = 1:nBins
+        trials = TransTools.BinTrials(EEG, b);
+        if isempty(trials)
+            continue;   % combination bins have no trials of their own
+        end
+        for c = 1:nCh
+            P = inducedSpectrum(EEG, specs(c).members, trials, grid, t, tapers);
+            inducedPower(c, b) = mean(P);
+        end
+    end
+    % No reference: a band measures no coherence, and a reference named here
+    % would tell the report there is a coherence to describe.
+    m = bandResult(row, band, specs, '', nBins);
+    m.inducedPower = inducedPower;
+end
+
+function m = missingRow(row, isBand, allLabels, refIdx, nBins)
+%MISSINGROW  A row whose frequency rests on a peak this dataset does not have:
+%   every value NaN, so the subject drops out of that row instead of being read
+%   at a frequency that is not theirs.
+    specs = measureChannelSpecs(row.channels, allLabels, row.label);
+    ref = '';
+    if ~isBand && ~isempty(refIdx); ref = char(allLabels(refIdx)); end
+    m = bandResult(row, [NaN NaN], specs, ref, nBins);
+    if ~isBand
+        m.band = [];
+    end
+end
+
+function m = bandResult(row, band, specs, ref, nBins)
+%BANDRESULT  A row's result with every measure NaN, its frequency the band's
+%   centre: what a band row fills in only .inducedPower of.
+    nCh = numel(specs);
+    blank = nan(nCh, nBins);
+    m = struct('label', row.label, 'freq', mean(band), 'channels', {{specs.label}}, ...
+        'refChannel', ref, 'power', blank, 'amplitude', blank, 'snr', blank, ...
+        'itc', blank, 'phase', blank, 'coherence', blank, 'phaselag', blank, ...
+        'band', band, 'inducedPower', blank);
+end
+
+function P = inducedSpectrum(EEG, members, trials, freqs, t, tapers)
+%INDUCEDSPECTRUM  One-sided power spectral density (units^2/Hz) at FREQS,
+%   averaged over TRIALS, over the tapers and over the channels MEMBERS. Each
+%   taper's periodogram is divided by srate * sum(taper.^2), Fourier's and
+%   Welch's PSD calibration, so a DPSS taper with no coherent gain counts the
+%   same as the first. A rejected (NaN) trial is left out.
+    K = size(tapers, 2);
+    norms = EEG.srate * sum(tapers .^ 2, 1).';          % K x 1
+    P = zeros(numel(members), numel(freqs));
+    for i = 1:numel(members)
+        V = squeeze(EEG.data(members(i), :, trials));
+        if isvector(V); V = V(:); end
+        for q = 1:numel(freqs)
+            X = TransTools.Tdft(V, freqs(q), t, tapers);  % K x nT
+            P(i, q) = mean(mean(2 * abs(X) .^ 2 ./ norms(1:K), 1), 'omitnan');
+        end
+    end
+    P = mean(P, 1, 'omitnan');
+end
+
+function hz = findPeak(EEG, kind, lo, hi, chans, name, above, allLabels, t, tapers, df, nyq, peakLog)
+%FINDPEAK  The value of a peak() or cog() fundamental on this dataset, read
+%   from the induced spectrum in LO..HI over the channels CHANS (all their
+%   electrodes together, pools included) and every trial.
+%
+%   'cog' is the range's centre of gravity, sum(f*P)/sum(P).
+%
+%   'peak' is the highest peak ABOVE THE 1/f BACKGROUND. The background is a
+%   straight line in log power against log frequency, fitted across the range
+%   and then refitted to the half of the points that lie below the first fit,
+%   so that the peak itself does not lift it (the robust aperiodic fit of
+%   FOOOF, Donoghue et al., 2020, in its simplest form). The peak is the local
+%   maximum of the spectrum minus that line that stands highest, and its height
+%   is how many times the background its power is. A peak must be at least
+%   ABOVE times the background (default 1.5) to count: with tens of trials the
+%   noise in a mean spectrum makes bumps of 1.1 to 1.3, which the raw highest
+%   maximum would otherwise report as a frequency. A real alpha peak is
+%   usually several times the background.
+%     WITHOUT A PEAK THAT HIGH, the value is the middle of the range, with a
+%   warning: the canonical band, instead of a frequency found in the noise.
+%   Whether a subject fell back is kept in the log (.fallback, .height).
+    if hi >= nyq
+        throw(MException('Alakazam:SpectralMeasure', sprintf([ ...
+            'A %s() search runs up to %.4g Hz, which is at or above this dataset''s Nyquist ' ...
+            'frequency (%.4g Hz).'], kind, hi, nyq)));
+    end
+    if isempty(above)
+        above = 1.5;
+    end
+    specs = measureChannelSpecs(chans, allLabels, sprintf('%s(%g, %g)', kind, lo, hi));
+    members = unique([specs.members]);
+    trials = 1:size(EEG.data, 3);
+    freqs = lo:(df / 10):hi;
+    if freqs(end) < hi; freqs(end + 1) = hi; end
+    P = inducedSpectrum(EEG, members, trials, freqs, t, tapers);
+    where = sprintf('%s over %s', sprintf('%g-%g Hz', lo, hi), describeChannels(chans));
+    height = NaN;
+    fallback = false;
+    switch kind
+        case 'cog'
+            hz = sum(freqs .* P) / sum(P);
+            fprintf('SpectralMeasure: %s = cog() = %.2f Hz, in %s.\n', name, hz, where);
+        otherwise
+            [hz, height] = peakAboveBackground(freqs, P);
+            if isfinite(hz) && height >= above
+                fprintf('SpectralMeasure: %s = peak() = %.2f Hz, %.2f times the 1/f background, in %s.\n', ...
+                    name, hz, height, where);
+            else
+                fallback = true;
+                if isfinite(height)
+                    why = sprintf('the highest peak (%.2f Hz) is only %.2f times the 1/f background, below %.3g', ...
+                        hz, height, above);
+                else
+                    why = 'the spectrum has no peak there';
+                end
+                hz = (lo + hi) / 2;
+                warning('Alakazam:SpectralMeasure:noPeak', ['SpectralMeasure: in %s, %s, so %s is ' ...
+                    'the middle of the range, %.4g Hz, for this dataset.'], where, why, name, hz);
+            end
+    end
+    peakLog(peakLog.Count + 1) = struct('name', name, 'kind', kind, 'range', [lo hi], ...
+        'channels', char(string(chans)), 'hz', hz, 'height', height, 'above', above, ...
+        'fallback', fallback);
+end
+
+function [hz, height] = peakAboveBackground(freqs, P)
+%PEAKABOVEBACKGROUND  The frequency of the local maximum standing highest
+%   above a log-log line fitted to the spectrum's lower half (see findPeak),
+%   and its height as a ratio to that line. NaN for both when there is no
+%   local maximum inside the range, or no power to fit.
+    hz = NaN;
+    height = NaN;
+    if numel(P) < 3 || any(~isfinite(P)) || any(P <= 0)
+        return;
+    end
+    x = log10(freqs(:));
+    y = log10(P(:));
+    fit = polyfit(x, y, 1);
+    r = y - polyval(fit, x);
+    below = r <= median(r);
+    if nnz(below) >= 2
+        fit = polyfit(x(below), y(below), 1);
+        r = y - polyval(fit, x);
+    end
+    inner = 2:numel(r) - 1;
+    isMax = r(inner) > r(inner - 1) & r(inner) >= r(inner + 1);
+    if ~any(isMax)
+        return;
+    end
+    cand = inner(isMax);
+    [top, best] = max(r(cand));
+    hz = freqs(cand(best));
+    height = 10 ^ top;
+end
+
+function s = describeChannels(chans)
+    s = strtrim(char(string(chans)));
+    if isempty(s); s = 'every channel'; end
 end
 
 function [coh, lag] = windowCoherence(X, Xref)

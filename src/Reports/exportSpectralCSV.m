@@ -15,7 +15,10 @@ function exportSpectralCSV(entries, targetFile)
 %   dataset,dataset_type,group,person_id,session,bin,channel,frequency_label,
 %   frequency_hz,reference,measure_type,value. measure_type is power /
 %   amplitude / snr / itc / phase (always) and coherence / phaselag (only
-%   when the frequency was measured against a reference channel), so every
+%   when the frequency was measured against a reference channel). A band row
+%   ("lo .. hi") has one measure_type instead, induced_power, and its
+%   frequency_hz is the band's centre (a subject's own when the band follows
+%   a peak() fundamental). So every
 %   row's value column stays uniformly numeric with no per-type NA columns.
 %   person_id/session are both consumed by the report -- see
 %   exportMeasurementsCSV's own header comment. Same tidy/long shape
@@ -51,6 +54,7 @@ function writeEntry(fid, entry)
         refField   = csvField(m.refChannel);
         hasRef     = ~isempty(strtrim(char(string(m.refChannel))));
         nBins      = size(m.power, 2);
+        isBand     = isfield(m, 'band') && ~isempty(m.band);
 
         for b = 1:nBins
             binField = csvField(csvBinLabel(EEG, b));
@@ -58,6 +62,10 @@ function writeEntry(fid, entry)
                 chField = csvField(m.channels{c});
                 prefix = sprintf('%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,', datasetField, typeField, groupField, ...
                     personField, sessionField, binField, chField, labelField, freqField, refField);
+                if isBand
+                    writeRow(fid, prefix, 'induced_power', m.inducedPower(c, b));
+                    continue;
+                end
                 writeRow(fid, prefix, 'power',     m.power(c, b));
                 writeRow(fid, prefix, 'amplitude', m.amplitude(c, b));
                 writeRow(fid, prefix, 'snr',       m.snr(c, b));
