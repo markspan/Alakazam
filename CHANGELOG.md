@@ -8,17 +8,38 @@ bar. Dates are those of the tag.
 
 ### Added
 
+- **DefineBins cuts a stretch into epochs: `every`.**
+  `bin 1 "Rest" 150 every 2000 ms within [1000, 59000] ms` covers the minute
+  after each `150` with epochs of the script's epoch length, a new one every
+  2 s, so a resting block marked only at its start becomes many epochs, in
+  the same dataset as the task's. Each piece is an ordinary trial of the bin
+  and carries `segment` and `segmentOf`. See the bin language's §15.
+- **MATLAB Code: a step that runs a function of your own.** It holds one
+  MATLAB function, `function EEG = name(EEG)`, which gets the dataset and
+  returns it changed, for what no other step does, such as copying a
+  behavioural log onto the events for DefineBins to select on.
+  `EEG.etc.alz.rawFile` is the recording each dataset came from, so a log
+  named after its recording is found for every subject the step is applied
+  to. It replays like any other step, Export as Code writes the function
+  into the script, and an error is reported at its line. A function that
+  arrives in a template, a workspace or a dragged node runs only after you
+  have seen and approved it.
 - **Spectral Measure measures bands, and finds each person's own alpha.** A
   row whose frequency is written `8 .. 12` is a band and reports its
   **induced power**: each trial's power spectral density, averaged over the
   trials and the band, so alpha and other rhythms not locked to the event are
   counted in full instead of averaged away. A fundamental can be read from
-  the data: `let iaf = peak(7, 13, O1 O2 Oz)` is the dataset's highest peak
-  in 7 to 13 Hz over those channels, measured above a fitted 1/f background
-  (`cog()` gives the centre of gravity instead), and a row `iaf-2 .. iaf+2`
-  then follows it. A peak must stand at least 1.5 times above the background
-  (`peak(7, 13, Oz, above 2)` to change that); without one, the middle of the
-  range is used, with a warning, so a bump in the noise is not taken for alpha.
+  the data: `let iaf = peak(7, 13, O1 O2 Oz)` is the dataset's alpha peak,
+  the spectrum modelled as specparam (FOOOF) models it: Welch spectra within
+  the epochs, a 1/f background fitted over 2 to 40 Hz, and the peaks above it
+  as Gaussians (`cog()` gives the centre of gravity instead). A row
+  `iaf-2 .. iaf+2` then follows it. A peak must stand at least 1.5 times above
+  the background (`peak(7, 13, Oz, above 2)` to change that) and clear of the
+  residual noise; without one, the middle of the range is used, with a
+  warning, so a bump in the noise is not taken for alpha.
+  `peak(7, 13, O1 O2 Oz, bins Rest)` reads it from the Rest bin's epochs only
+  and places the band in every bin, so the frequency found at rest is used in
+  the task, where alpha is weaker and its peak harder to find.
   **Apply to All** and templates find every subject's own frequency; it is
   printed, kept with the result, and is the band's centre in the CSV's
   `frequency_hz`. The report opens with a table of every recording's

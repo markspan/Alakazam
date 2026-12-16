@@ -377,6 +377,41 @@ Psychology, 49*(4), 764-766. https://doi.org/10.1016/j.jesp.2013.03.013
 
 ---
 
+## 15. Cutting a stretch into epochs with `every`
+
+A recording often marks only where a stretch starts, a resting block or a
+condition of several minutes, not every few seconds of it. `every` cuts such
+a stretch into consecutive epochs:
+
+```
+bin 1 "Rest" 150 every 2000 ms within [1000, 59000] ms
+bin 2 "Probe" 55
+epoch [-5800, -800] ms
+```
+
+For every event the bin matches (here each `150`), the window after
+`within`, measured from that event, is covered by epochs of the script's
+epoch length, a new one starting every 2000 ms: the first at the window's
+start, the last the last one that still ends inside it. Each piece is a
+trial of this bin, so `Rest` above holds many 5-s epochs (the epoch line's
+length) where it would otherwise hold one per rest block. A step shorter than
+the epoch overlaps the pieces, as Welch's method overlaps its segments; a
+longer one leaves gaps.
+
+The pieces tile the stretch whatever the epoch window is: with
+`epoch [-5800, -800] ms` they are still 5 s long and start at 1000, 3000,
+5000 ms after the `150`. That is what lets epochs of a resting block and of
+a task share one dataset, where every trial has the same length, so that a
+measure can use one for the other: Spectral Measure's
+`peak(7, 13, O1 Oz O2, bins Rest)` finds the individual alpha frequency in the
+Rest trials and places the alpha band with it in every bin.
+
+The matched event itself leaves the bin; it is a trial only if another bin
+has it. Each piece carries `segment` (1, 2, ... within its stretch) and
+`segmentOf` (the latency of the event it was cut from) as event fields. The
+window is in `ms` or `samples`; `every` needs an epoch line, since the pieces
+take its length.
+
 ## Reference
 
 ### Codes and matching
@@ -551,6 +586,7 @@ script      : ( <let> | <bin> | <epoch> )+              % comments only before t
 epoch       : epoch <window>                            % ms or samples; at most once
 let         : let <name> = <expr>                       % may use earlier let names
 bin         : bin <int> "<label>" [:] <expr> [timelock <relation>] [ <value-test> ... ]
+                  [every <num> [ms|samples] within <window>]  % cut a stretch into epochs (§15)
             | bin <int> "<label>" = <combo>              % combination bin (may nest)
 combo       : [ coeff ] bin <int> ( ('+'|'-') [ coeff ] bin <int> )*
 expr        : expr or expr | expr [and] expr | not expr | ( expr )

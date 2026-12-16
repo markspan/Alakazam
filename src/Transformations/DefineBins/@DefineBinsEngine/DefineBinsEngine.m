@@ -28,6 +28,7 @@ classdef DefineBinsEngine
         spec = parseSpec(script)
         [EEG, bindesc, centerLat, zeroLat] = evaluateBins(EEG, bins)
         [EEG, bindesc] = cutEpochs(EEG, bindesc, win, centerLat, zeroLat)
+        [EEG, bindesc, centerLat, zeroLat] = segmentEvents(EEG, bins, bindesc, win, centerLat, zeroLat)
     end
 
     methods (Static, Access = private)

@@ -16,16 +16,18 @@ function [hz, funds, bands] = spectralFreqSpecs(exprList, fundamentalsText, peak
 %       let iaf = peak(7, 13, O1 O2 Oz)    the highest peak in 7-13 Hz above
 %                                          the 1/f background
 %       let iaf = peak(7, 13, Oz, above 2) the same, if 2x the background
+%       let iaf = peak(7, 13, Oz, bins Rest) from the Rest bin's trials only
 %       let iaf = cog(7, 13, O1 O2 Oz)     the centre of gravity of 7-13 Hz
 %   over the named channels (blank: every channel; the same Channels syntax as
 %   a row's). The two limits are expressions too, so peak(f1-1, f1+1, Oz)
 %   works. Its value is found by PEAKFINDER, a handle
-%       hz = PEAKFINDER(kind, lo, hi, channelsText, name, above)   kind 'peak' or 'cog'
+%       hz = PEAKFINDER(kind, lo, hi, channelsText, name, opts)   kind 'peak' or 'cog'
 %   which SpectralMeasure builds over the dataset it is running on: so the
 %   value is the subject's own, and replaying the node on another subject (Apply
 %   to All, a template) finds that subject's (SpectralMeasure's own finder
 %   falls back to the middle of the range when no peak is high enough; see its
-%   findPeak). ABOVE is peak()'s threshold, [] when not given. A finder may
+%   findPeak). OPTS carries .above, peak()'s threshold ([] when not given), and
+%   .bins, the bin labels whose trials to use ({} for all). A finder may
 %   return NaN; the fundamental is then missing, and so is every frequency
 %   computed from it (NaN, not an error). Without PEAKFINDER, as at
 %   the dialog's OK where there is no data, each stands at the middle of its
@@ -140,24 +142,34 @@ function v = dataFundamental(kind, args, name, funds, missing, peakFinder, ctx)
 %DATAFUNDAMENTAL  The value of "peak(lo, hi, channels)" or "cog(...)": its
 %   limits evaluated, its range checked, and the data asked through PEAKFINDER.
 %   The channels are everything after the second comma, so they may be
-%   separated by commas as a row's are. peak() may end in ", above X", the
-%   height above the 1/f background a peak needs to count ([] for the default).
+%   separated by commas as a row's are. Options may follow, each after a comma
+%   of its own and in any order:
+%     above X       the height above the 1/f background a peak needs (peak only)
+%     bins A B ...  the bins whose trials the spectrum is taken from; a label
+%                   with a space in it goes in double quotes
     parts = strsplit(args, ',');
-    above = [];
-    if numel(parts) >= 3
-        last = regexp(strtrim(parts{end}), '^above\s*=?\s*(.+)$', 'tokens', 'once', 'ignorecase');
-        if ~isempty(last)
+    popts = struct('above', [], 'bins', {{}});
+    while numel(parts) >= 3
+        part = strtrim(parts{end});
+        aboveTok = regexp(part, '^above\s*=?\s*(.+)$', 'tokens', 'once', 'ignorecase');
+        binsTok = regexp(part, '^bins\s+(.+)$', 'tokens', 'once', 'ignorecase');
+        if ~isempty(aboveTok)
             if ~strcmp(kind, 'peak')
                 error('Alakazam:SpectralMeasure', ['The %s has an "above" threshold, but only ' ...
                     'peak() has one, I''m afraid: cog() takes no peak, so it has nothing to hold to it.'], ctx);
             end
-            above = evalChecked(strtrim(char(last{1})), funds, missing, sprintf('threshold of the %s', ctx));
-            if ~(above > 0)
+            popts.above = evalChecked(strtrim(char(aboveTok{1})), funds, missing, sprintf('threshold of the %s', ctx));
+            if ~(popts.above > 0)
                 error('Alakazam:SpectralMeasure', ['The %s asks for a peak above %.4g times the ' ...
-                    'background, I''m afraid: that has to be a positive number (1 accepts any peak).'], ctx, above);
+                    'background, I''m afraid: that has to be a positive number (1 accepts any peak).'], ctx, popts.above);
             end
-            parts = parts(1:end - 1);
+        elseif ~isempty(binsTok)
+            labels = regexp(char(binsTok{1}), '"[^"]+"|[^\s"]+', 'match');
+            popts.bins = cellfun(@(l) strip(l, '"'), labels, 'UniformOutput', false);
+        else
+            break;
         end
+        parts = parts(1:end - 1);
     end
     usage = sprintf(['Would you write it as %s(<from Hz>, <to Hz>, <channels>), ' ...
         'e.g. %s(7, 13, O1 O2 Oz)?'], kind, kind);
@@ -175,7 +187,7 @@ function v = dataFundamental(kind, args, name, funds, missing, peakFinder, ctx)
         error('Alakazam:SpectralMeasure', ['The %s searches %.4g to %.4g Hz, I''m afraid: ' ...
             'the range has to start above 0 and run upwards. %s'], ctx, lo, hi, usage);
     end
-    v = double(peakFinder(kind, lo, hi, channels, name, above));
+    v = double(peakFinder(kind, lo, hi, channels, name, popts));
     if ~isscalar(v)
         error('Alakazam:SpectralMeasure', 'The %s did not come out as one number.', ctx);
     end

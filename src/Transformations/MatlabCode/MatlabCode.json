@@ -1,0 +1,1 @@
+{"Name":"MATLAB Code","Description":"Run a MATLAB function of your own on the dataset: it gets the EEG struct and returns it changed.","Entry":"MatlabCode.m","Icon":"MatlabCode.png","Section":"1. Preprocessing","Category":"EEG"}

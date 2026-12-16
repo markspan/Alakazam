@@ -29,6 +29,7 @@ classdef IndividualFrequencySectionTest < matlab.unittest.TestCase
             testCase.verifySubstring(text, 'Recording = c("S01", "S02", "S03")');
             testCase.verifySubstring(text, '`Frequency (Hz)` = c("9.20", "11.40", "10.00")');
             testCase.verifySubstring(text, '`Height (x background)` = c("276.6", "30.2", "1.1")');
+            testCase.verifySubstring(text, '`Width (Hz)` = c("2.4", "2.4", "")');
             testCase.verifySubstring(text, '"middle of range: peak below 1.5"');
             testCase.verifySubstring(text, '2 peaks were found, at 10.30 Hz on average');
             testCase.verifySubstring(text, 'was used for S03 (iaf): this recording was measured');
@@ -41,6 +42,13 @@ classdef IndividualFrequencySectionTest < matlab.unittest.TestCase
             text = ReportSections.individualFrequencySection(entries);
             testCase.verifySubstring(text, 'Recording = c("S01")');
             testCase.verifySubstring(text, 'One peak was found, at 9.20 Hz.');
+        end
+
+        function theBinsAPeakWasReadFromAreNamed(testCase)
+            p = peak('iaf', 10.2, 40, false);
+            p.bins = {'Rest'};
+            text = ReportSections.individualFrequencySection(entry('S01', p, 'subject'));
+            testCase.verifySubstring(text, 'read from the trials of bin "Rest"');
         end
 
         function aCentreOfGravityHasNoHeight(testCase)
@@ -71,7 +79,8 @@ end
 % ======================================================================= %
 function p = peak(name, hz, height, fallback)
     p = struct('name', name, 'kind', 'peak', 'range', [7 13], 'channels', 'O1 Oz O2', ...
-        'hz', hz, 'height', height, 'above', 1.5, 'fallback', fallback);
+        'hz', hz, 'height', height, 'above', 1.5, 'fallback', fallback, 'fwhm', 2.4, ...
+        'exponent', 1.1, 'r2', 0.98, 'bins', {{}}, 'trials', 60);
 end
 
 function e = entry(subject, peaks, datasetType)

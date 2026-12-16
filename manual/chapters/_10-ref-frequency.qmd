@@ -236,24 +236,38 @@ let iaf = peak(7, 13, O1 O2 Oz)
 ```
 
 with a row `alpha` at `iaf-2 .. iaf+2`, or `theta` at `iaf-6 .. iaf-4`.
-`peak(from, to, channels)` reads the induced spectrum in that range,
-averaged over the channels and over every trial of the dataset, all bins
-together. It fits the 1/f background as a straight line in log power against
-log frequency, refitted to the points below the first fit so that the peak
-does not lift it (the aperiodic fit of FOOOF [@donoghue2020], in its simplest
-form), and takes the peak that stands highest above that line. To count, a
-peak must be at least **1.5 times the background**; `peak(7, 13, O1 O2 Oz,
-above 2)` sets another threshold, and `above 1` accepts any peak. With tens of
-trials, the noise in a mean spectrum makes bumps of about 1.1 to 1.3 times the
-background, while a real alpha peak is usually several times it. **Without a
-peak that high, the middle of the range is used**, 10 Hz for `peak(7, 13, …)`,
-so that subject gets the canonical band, and a warning names them.
-`cog(from, to, channels)` is the range's centre of gravity instead, with no
-threshold.
+`peak(from, to, channels)` models the spectrum of those channels as specparam
+models it [@donoghue2020]: Welch spectra within every epoch (2-s Hann
+segments, or the whole epoch when it is shorter), averaged over the epochs
+and the channels; a 1/f background, a straight line in log power against log
+frequency, fitted over 2 to 40 Hz and refitted below the peaks; and the peaks
+above it as Gaussians. The value is the centre of the highest peak centred in
+the range. To count, a peak must stand at least **1.5 times above the
+background** (`peak(7, 13, O1 O2 Oz, above 2)` sets another threshold) and
+two standard deviations above the residual noise of the flattened spectrum,
+so a bump in the noise is not taken for a peak. **Without such a peak, the
+middle of the range is used**, 10 Hz for `peak(7, 13, …)`, so that subject
+gets the canonical band, and a warning names them. `cog(from, to, channels)`
+is the centre of gravity of the flattened spectrum in the range instead,
+with no threshold [@corcoran2018].
+
+**From which trials.** By default the spectrum is that of every trial of the
+dataset, all bins together, since a person's alpha frequency is theirs, not a
+condition's. `peak(7, 13, O1 O2 Oz, bins Rest)` takes only the Rest bin's
+trials (several labels may follow `bins`, in double quotes when they hold a
+space), and the band it places applies in every bin. That matters because
+the alpha frequency is best measured at rest: during a task alpha is weaker,
+and its frequency shifts with the task [@haegens2014]. On the recordings of
+eight participants of a sustained-attention study, the resting peak was found
+for all eight, while for five of them the 5-s windows of the task gave a
+frequency 0.85 to 3.8 Hz away from it, or none at all. To have rest and task in one dataset, cut the
+resting block into epochs of the task epochs' length with DefineBins'
+`every` (see its §15).
 
 Because the definition is saved rather than the number, **Apply to All** and
 templates find each subject's own value. What was found, its height above the
-background, and whether the middle was used instead are printed when it runs
+background, its width, and whether the middle was used instead are printed
+when it runs
 and kept with the result (`EEG.etc.alz.spectralMeasure.peaks`). The CSV's
 `frequency_hz` is the band's centre, which for `iaf-2 .. iaf+2` is the
 subject's peak. @sec-tr-spectralmeasure-alpha below goes through it step by
@@ -318,42 +332,56 @@ a report (@sec-frequency-tagging).
 The mean alpha power per subject and condition, in a band placed around each
 subject's individual alpha frequency (IAF) rather than a fixed 8 to 12 Hz.
 
-1. **Epoch the data.** Spectral Measure needs epochs (**DefineBins** with an
-   `epoch` line), and the bins are the conditions you will compare. Alakazam
-   cuts epochs around events, so a resting recording needs a marker at each
-   eyes-closed and eyes-open stretch, with the epochs cut after it. Two
-   seconds or more per epoch is best: the resolution of each epoch's
-   spectrum is 1/T, so a 1 s epoch resolves 1 Hz, which is coarse for a
-   band 4 Hz wide. Band power is taken over the **whole epoch** (the dialog's
+1. **Epoch the data, rest included.** Spectral Measure needs epochs
+   (**DefineBins** with an `epoch` line), and the bins are the conditions you
+   will compare. Add the resting block as a bin of its own, cut into epochs of
+   the same length with `every` (see the bin language's §15), so that the IAF
+   can be read at rest and used in every condition:
+
+   ```
+   bin 1 "Rest" 150 every 2000 ms within [1000, 59000] ms
+   bin 2 "Easy" 21
+   bin 3 "Hard" 22
+   epoch [-1000, 1000] ms
+   ```
+
+   Here each resting block, marked `150`, gives 2-s epochs every 2 s from 1 to
+   59 s after its marker, beside the 2-s epochs around each `21` and `22`.
+   Two seconds or more per epoch is best: the resolution of each epoch's
+   spectrum is 1/T, so a 1 s epoch resolves 1 Hz, which is coarse for a band
+   4 Hz wide. Band power is taken over the **whole epoch** (the dialog's
    **Window start**/**stop** belong to the coherence only), so to measure only
    the prestimulus alpha, cut the epochs to end at the event:
-   `epoch [-1000,0] ms`. Reject or clean artefacts first. A blink in one
-   trial adds broadband power to every band.
+   `epoch [-2000, 0] ms`. Reject or clean artefacts first. A blink in one trial
+   adds broadband power to every band.
 2. **Open Spectral Measure** on the epoched node and fill it in as in
    @fig-spectralmeasure-alpha-dialog:
-   - **Fundamentals:** `let iaf = peak(7, 13, O1 Oz O2)`. This finds the
-     peak over the occipital channels in every trial of the dataset, all
-     conditions together, so each subject has one IAF that holds for all
-     their conditions.
+   - **Fundamentals:** `let iaf = peak(7, 13, O1 Oz O2, bins Rest)`. This
+     finds the alpha peak over the occipital channels in the Rest epochs, so
+     each subject has one IAF, from rest, which places the band in every
+     condition. Without `bins Rest` it is read from all the epochs together,
+     which works where alpha is strong in every condition but drifts where a
+     task suppresses it.
    - **Rows**, one per band, each a `lo .. hi` range around `iaf`: `alpha`
      at `iaf-2 .. iaf+2`, and, if you want the classic split,
      `lower_alpha` at `iaf-2 .. iaf` and `upper_alpha` at `iaf .. iaf+2`.
      **Channels** `{O1 Oz O2}` gives one pooled value; a list such as
-     `PO7, POz, PO8, O1, Oz, O2` gives one value per channel.
+     `PO7, POz, PO8, O1, Oz, O2` gives one value per channel. Every bin gets
+     a value, Rest included, so alpha at rest comes with the conditions.
    - Leave **Reference channel** empty. A band row has no coherence.
      **Taper method** Hann is fine; Multitaper lowers the variance of short
      epochs. The SNR settings do not apply to bands.
-3. **Press OK.** The Command Window shows the IAF found, and how far it
-   stands above the 1/f background, e.g.
-   `iaf = peak() = 10.35 Hz, 366.20 times the 1/f background`.
+3. **Press OK.** The Command Window shows, for this dataset, the IAF found,
+   how many times the 1/f background its peak stands, how wide it is, and the
+   channels and bin it was read from.
 4. **Apply to All Raw Files** (or save the pipeline as a template). Each
    subject gets their own `iaf`, since the definition is saved, not the
-   number. Read the warnings it prints: a subject without a clear peak
-   is named, with the height of their best peak, and gets the middle of the
-   range (10 Hz, so 8 to 12 Hz) instead.
+   number. Read the warnings it prints: a subject without a clear peak at
+   rest is named and gets the middle of the range (10 Hz, so 8 to 12 Hz)
+   instead.
 5. **Export/Report > Spectral & Report** writes the CSV and the report.
 
-![**Spectral Measure** set up for individual alpha: `iaf` is read from each dataset's own spectrum, and every row is a band around it, pooled over the occipital channels or per channel.](images/spectralmeasure-alpha-dialog.png){#fig-spectralmeasure-alpha-dialog}
+![**Spectral Measure** set up for individual alpha: `iaf` is read from each dataset's own Rest epochs, and every row is a band around it, pooled over the occipital channels or per channel.](images/spectralmeasure-alpha-dialog.png){#fig-spectralmeasure-alpha-dialog}
 
 **What the CSV holds.** One row per subject, condition, channel and band,
 with `measure_type` `induced_power` and the value in µV²/Hz, the band's mean

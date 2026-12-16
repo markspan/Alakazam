@@ -34,6 +34,7 @@ classdef NativeExportEquivalenceTest < matlab.unittest.TestCase
                      fullfile(root, 'src', 'Transformations', 'ReRef'), ...
                      fullfile(root, 'src', 'Transformations', 'Interpolate'), ...
                      fullfile(root, 'src', 'Transformations', 'SelectData'), ...
+                     fullfile(root, 'src', 'Transformations', 'MatlabCode'), ...
                      fullfile(root, 'src', 'Transformations'), ...
                      fullfile(root, 'src', 'IO'), ...
                      fullfile(root, 'src', 'Support'), ...
@@ -207,6 +208,40 @@ classdef NativeExportEquivalenceTest < matlab.unittest.TestCase
                 'Filter was emitted natively, which would copy its design logic.');
         end
 
+        function matlabCodeMatchesItsOwnFunction(testCase)
+        %MATLABCODEMATCHESITSOWNFUNCTION  The export calls the step's function,
+        %   written at the end of the script, where Alakazam runs it through
+        %   MatlabCode. Everything the next step reads must agree; only
+        %   EEG.etc, where MatlabCode notes that it ran, may differ.
+            folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+            matlabCodeApproval('useFile', fullfile(folder, 'approved.json'));
+            testCase.addTeardown(@() matlabCodeApproval('useFile', ''));
+            code = sprintf(['function EEG = equivalenceStep(EEG)\n' ...
+                'EEG.data = EEG.data(end:-1:1, :, :) * 3;\n' ...
+                'EEG.chanlocs = EEG.chanlocs(end:-1:1);\n' ...
+                'EEG.event(1).fromLog = 7;\nend']);
+            matlabCodeApproval('approve', code);
+            params = struct('code', code, 'name', 'equivalenceStep');
+            EEG = testCase.epochedFixture();
+            EEG.event = struct('type', {'S 11', 'S 12'}, 'latency', {10, 60});
+
+            lines = nativeTransformCall('MatlabCode', params, 'EEG', 'out');
+            testCase.assertEqual(lines, {'out = equivalenceStep(EEG);'});
+            viaTransform = MatlabCode(EEG, params);
+            fid = fopen(fullfile(folder, 'equivalenceStep.m'), 'w');
+            fwrite(fid, code, 'char');
+            fclose(fid);
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(folder));
+            viaNative = testCase.runEmitted(lines, EEG);
+
+            fields = setdiff(fieldnames(viaTransform), {'etc'});
+            testCase.verifyEmpty(setdiff(fields, fieldnames(viaNative)));
+            for k = 1:numel(fields)
+                testCase.verifyTrue(isequaln(viaTransform.(fields{k}), viaNative.(fields{k})), ...
+                    sprintf('MatlabCode: field "%s" differs between the two routes.', fields{k}));
+            end
+        end
+
         function everyNativeEmissionHasAnEquivalenceCase(testCase)
         %EVERYNATIVEEMISSIONHASANEQUIVALENCECASE  The guard on this file's
         %   own completeness. Reads the emitter's switch and asserts that
@@ -222,7 +257,7 @@ classdef NativeExportEquivalenceTest < matlab.unittest.TestCase
             emitted = regexp(body{1}, '^\s*case\s+''(\w+)''', 'tokens', 'lineanchors');
             emitted = cellfun(@(c) c{1}, emitted, 'UniformOutput', false);
 
-            covered = {'Resample', 'ReRef', 'Interpolate', 'SelectData'};
+            covered = {'Resample', 'ReRef', 'Interpolate', 'SelectData', 'MatlabCode'};
             missing = setdiff(emitted, covered);
             testCase.verifyEmpty(missing, sprintf( ...
                 ['These transformations are emitted as native calls but have no ' ...

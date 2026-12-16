@@ -1,5 +1,6 @@
 function bin = parseBinStatement(stmt, script, aliases)
 %PARSEBINSTATEMENT  bin <num> "<label>" [:] <expr> [timelock <rel>] [<value tests>]
+%                       [every <step> ms within <window>]
 %   or   bin <num> "<label>" = <combination>
 %
 %   The tests about the bin's trials as a whole (reaction times, ranks,
@@ -20,6 +21,7 @@ function bin = parseBinStatement(stmt, script, aliases)
     bin.rtWindow = [];
     bin.timelock = [];
     bin.filters  = [];
+    bin.segment  = [];
 
     % A '=' after the label makes this a combination (difference) bin, defined
     % from earlier bins' averages rather than by an event predicate.
@@ -51,11 +53,13 @@ function bin = parseBinStatement(stmt, script, aliases)
             expr = struct('op', 'and', 'kids', {{expr, DefineBinsEngine.valueNode(test)}});
         elseif t.kind == "kw" && t.val == "timelock"
             [bin.timelock, k] = DefineBinsEngine.parseTimelock(rest, k + 1, aliases, bin.index);
+        elseif t.kind == "kw" && t.val == "every"
+            [bin.segment, k] = parseEvery(rest, k + 1, idx.val, label.val);
         else
             DefineBinsEngine.throwParseError(t.pos, sprintf([ ...
                 'bin %g "%s": I''ve read the whole expression, but there is a little ' ...
-                'more text after it that I do not recognise as ''rt within ...'' or ' ...
-                '''timelock ...''. Perhaps you meant to combine two conditions? Adjacent ' ...
+                'more text after it that I do not recognise as ''rt within ...'', ' ...
+                '''timelock ...'' or ''every ... within ...''. Perhaps you meant to combine two conditions? Adjacent ' ...
                 'terms are automatically and-ed (e.g. 112 next(118)), or you can join ' ...
                 'them explicitly with and/or.'], idx.val, label.val));
         end
@@ -73,3 +77,37 @@ function bin = parseBinStatement(stmt, script, aliases)
         end
     end
 end
+
+function [seg, k] = parseEvery(T, k, idx, label)
+%PARSEEVERY  every <step> [ms|samples] within <window>: cut the stretch WINDOW
+%   (from the matched event) into consecutive epochs, one starting every STEP.
+    t = DefineBinsEngine.tokAt(T, k);
+    if t.kind ~= "num" || t.val <= 0
+        DefineBinsEngine.throwParseError(t.pos, sprintf([ ...
+            'bin %g "%s": ''every'' needs a positive step after it, the time from one ' ...
+            'epoch''s start to the next, for example every 2000 ms within [1000, 59000] ms.'], ...
+            idx, label));
+    end
+    step = t.val;
+    k = k + 1;
+    unit = 'ms';
+    u = DefineBinsEngine.tokAt(T, k);
+    if u.kind == "kw" && (u.val == "ms" || u.val == "samples")
+        unit = char(u.val);
+        k = k + 1;
+    end
+    w = DefineBinsEngine.tokAt(T, k);
+    if ~(w.kind == "kw" && w.val == "within")
+        DefineBinsEngine.throwParseError(w.pos, sprintf([ ...
+            'bin %g "%s": ''every %g %s'' needs the stretch to cut after it, as a window from ' ...
+            'the matched event: every %g %s within [1000, 59000] ms.'], idx, label, step, unit, step, unit));
+    end
+    [win, k] = DefineBinsEngine.scanInterval(T, k + 1);
+    if strcmp(win.unit, 'events')
+        DefineBinsEngine.throwParseError(w.pos, sprintf([ ...
+            'bin %g "%s": the stretch ''every'' cuts is a time window, in ms or samples, ' ...
+            'not in events.'], idx, label));
+    end
+    seg = struct('step', step, 'stepUnit', unit, 'window', win);
+end
+

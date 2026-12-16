@@ -60,7 +60,23 @@ function lines = nativeTransformCall(transformId, params, inputVar, outputVar)
             lines = interpolateCall(params, inputVar, outputVar);
         case 'SelectData'
             lines = selectDataCall(params, inputVar, outputVar);
+        case 'MatlabCode'
+            lines = matlabCodeCall(params, inputVar, outputVar);
     end
+end
+
+% ======================================================================= %
+function lines = matlabCodeCall(params, inputVar, outputVar)
+%MATLABCODECALL  A call of the step's own function, which exportAnalysisScript
+%   writes at the end of the script (extractCodeFunctions). MatlabCode.m
+%   additionally checks the result's shape and notes the run in
+%   EEG.etc.alz.matlabCode; neither changes the data the next step reads.
+    lines = {};
+    name = char(string(TransTools.FieldOr(params, 'name', '')));
+    if ~isvarname(name)
+        return;
+    end
+    lines = {sprintf('%s = %s(%s);', outputVar, name, inputVar)};
 end
 
 % ======================================================================= %

@@ -647,3 +647,65 @@ instead, so where the ends fall between samples it can differ by a sample.
 The contralateral and ipsilateral waveforms of a lateralised component, the N2pc or the LRP, collapsed across every pair of lateral electrodes at once.
 
 It is a plugin, from the repository AlakazamCollapseHemisphere: install it with **Install plugins** (@sec-plugins). Its manual is on its own page: <https://markspan.github.io/AlakazamCollapseHemisphere/>.
+
+## MATLAB Code {#sec-tr-matlabcode}
+
+*Tools > 1. Preprocessing > MATLAB Code · any format → the same · `MatlabCode`*
+
+Runs a MATLAB function of your own on the dataset. The step holds one
+function, which gets the dataset's EEG struct and returns it changed:
+
+```matlab
+function EEG = addLogFields(EEG)
+    [folder, name] = fileparts(EEG.etc.alz.rawFile);
+    L = readtable(fullfile(folder, [name '.log']), 'FileType', 'text', 'CommentStyle', '%');
+    ...
+end
+```
+
+It is for what no other step does, such as copying a study's behavioural log
+onto the events, so that **DefineBins** can select on it (`field rating
+within [-inf, median]`, see its §13). Local functions may follow the first
+one; the first is the one called. The step is replayed like any other: on
+**Recalculate**, **Apply to All Raw Files**, a dragged node or a template it
+runs the same function on each dataset.
+
+**Files that belong to the recording.** `EEG.etc.alz.rawFile` is the full
+path of the raw file the dataset was read from, on every node below it.
+A file of the same recording is found from it, so the same function finds
+each subject's own. The simplest arrangement is a log with the recording's
+name and its own extension beside it, `record-01.vhdr` and `record-01.log`,
+as in the example. Match files by name like this, not by a time stamp or a
+search, which can pick the wrong file without saying so.
+
+**What it checks.** The text must parse, and must start with a function that
+takes one input and returns one output. The name of one of MATLAB's own
+functions (`filter`, `mean`) is refused, since your function would hide it
+while it runs. A file of your own with the same name is not: while the step
+runs, its text takes that file's place. An error inside the function is reported with its line
+in your text. Afterwards, the result must be a struct with `.data`;
+`nbchan`, `pnts` and `trials` are set from its size, as `eeg_checkset` sets
+them, and `.chanlocs` and `.times` must still match it: a function that
+drops a channel from the data must drop it from `.chanlocs` too.
+
+**Only code you have seen runs.** Everywhere else, a workspace or a template
+holds settings, which are read and never run. A function is code, and it can
+do anything MATLAB can do, so it runs unasked only when you have seen it.
+What you write or read in the step's own dialog, and accept with **OK**, is
+approved. A function that arrives any other way, in a template, a workspace
+or a node dragged in, is shown first, and runs only if you choose **Run it**.
+An approval is of that exact text: a version changed by one character is
+asked about again. The approved texts are kept in
+`AlakazamApprovedCode.json` in MATLAB's preferences folder (`prefdir`),
+where they can be read, and an approval withdrawn. Where nobody can be
+asked, in MATLAB started with `-batch`, an unapproved function does not run.
+
+**Export as Code** writes the step as a call of your function, and the
+function itself at the end of the script, so the exported analysis runs it
+without Alakazam's approval or its MATLAB Code step.
+
+| Option | Default | Meaning |
+|--------|---------|-------------------------------------------------------|
+| **Function** | an empty `myStep` | One MATLAB function, `function EEG = name(EEG)`, with any local functions after it. |
+
+: MATLAB Code's options. {#tbl-matlabcode}

@@ -43,17 +43,20 @@ function [EEG, options] = SpectralMeasure(input, varargin)
 %     A fundamental can be read from the data, per dataset:
 %       let iaf = peak(7, 13, O1 O2 Oz)
 %       row  alpha = iaf-2 .. iaf+2
-%     peak() is the frequency of the peak that stands highest above the 1/f
-%     background of the induced spectrum in the range, averaged over the named
-%     channels and every trial of the dataset (all bins together, since a
-%     person's alpha frequency is theirs, not a condition's). A peak below 1.5
-%     times the background (peak(7, 13, Oz, above 2) sets another threshold)
-%     does not count, and the middle of the range is used instead, with a
-%     warning. cog() is the range's centre of gravity, sum(f*P)/sum(P). The
-%     spectrum is read on a grid ten times finer than the epoch's 1/T
-%     resolution (exact-frequency DFTs, so this interpolates the tapered
-%     spectrum; it does not add resolution the epoch does not have). See
-%     findPeak. A custom finder may still return NaN: every row computed
+%     peak() is the centre frequency of the highest spectral peak in the
+%     range, the spectrum modelled as specparam models it (fitPeakFrequency):
+%     Welch spectra within each epoch, averaged over the named channels and
+%     the trials, a 1/f background fitted over 2-40 Hz, and the peaks above it
+%     as Gaussians. By default the trials are every trial of the dataset;
+%     peak(7, 13, Oz, bins Rest) takes only the Rest bin's, so a frequency
+%     found at rest places the band in every bin, the task's included (cut the
+%     rest into epochs of the task's length with DefineBins' 'every'). A peak
+%     below 1.5 times the background (peak(7, 13, Oz, above 2) sets another
+%     threshold), or within two SD of the flattened spectrum's noise, does not
+%     count, and the middle of the range is used instead, with a warning.
+%     cog() is the centre of gravity of the flattened spectrum in the range.
+%     See findPeak and fitPeakFrequency.
+%     A custom finder may still return NaN: every row computed
 %     from it is then NaN. What was found is printed, and kept in
 %     EEG.etc.alz.spectralMeasure.fundamentalsHz and .peaks, so that a
 %     subject's band can be checked; the CSV's frequency_hz is a band's centre.
@@ -223,9 +226,11 @@ allLabels = string({EEG.chanlocs.labels});
 % (findPeak); PEAKLOG, a handle, keeps what each one found, for the record.
 freqExprs = cellfun(@(r) r.freq, rows, 'UniformOutput', false);
 peakLog = containers.Map('KeyType', 'double', 'ValueType', 'any');
-finder = @(kind, lo, hi, chans, name, above) findPeak(EEG, kind, lo, hi, chans, name, above, allLabels, t, tapers, df, nyq, peakLog);
+finder = @(kind, lo, hi, chans, name, popts) findPeak(EEG, kind, lo, hi, chans, name, popts, allLabels, nyq, peakLog);
 [freqHz, fundHz, bands] = spectralFreqSpecs(freqExprs, fundamentals, finder);
-isBand = cellfun(@(e) contains(char(string(e)), '..'), freqExprs);
+% A row vector, as FREQHZ is: rows from a template are a column (jsondecode),
+% and a column against a row would index by their outer product.
+isBand = reshape(cellfun(@(e) contains(char(string(e)), '..'), freqExprs), 1, []);
 toneHz = freqHz(~isBand & isfinite(freqHz));   % the single frequencies: SNR neighbours, newcrossf band
 
 %% Fill in the coherence method's own defaults.
@@ -333,7 +338,8 @@ for w = 1:numel(rows)
 end
 EEG.spectralMeasures = measurements;
 peaks = struct('name', {}, 'kind', {}, 'range', {}, 'channels', {}, 'hz', {}, ...
-    'height', {}, 'above', {}, 'fallback', {});
+    'height', {}, 'above', {}, 'fallback', {}, 'fwhm', {}, 'exponent', {}, 'r2', {}, ...
+    'bins', {}, 'trials', {});
 for k = 1:peakLog.Count
     peaks(end + 1) = peakLog(k); %#ok<AGROW>
 end
@@ -538,99 +544,90 @@ function P = inducedSpectrum(EEG, members, trials, freqs, t, tapers)
     P = mean(P, 1, 'omitnan');
 end
 
-function hz = findPeak(EEG, kind, lo, hi, chans, name, above, allLabels, t, tapers, df, nyq, peakLog)
-%FINDPEAK  The value of a peak() or cog() fundamental on this dataset, read
-%   from the induced spectrum in LO..HI over the channels CHANS (all their
-%   electrodes together, pools included) and every trial.
+function hz = findPeak(EEG, kind, lo, hi, chans, name, popts, allLabels, nyq, peakLog)
+%FINDPEAK  The value of a peak() or cog() fundamental on this dataset, from
+%   the spectrum of the channels CHANS (all their electrodes together, pools
+%   included) over its trials, or over the trials of the bins POPTS.bins.
 %
-%   'cog' is the range's centre of gravity, sum(f*P)/sum(P).
-%
-%   'peak' is the highest peak ABOVE THE 1/f BACKGROUND. The background is a
-%   straight line in log power against log frequency, fitted across the range
-%   and then refitted to the half of the points that lie below the first fit,
-%   so that the peak itself does not lift it (the robust aperiodic fit of
-%   FOOOF, Donoghue et al., 2020, in its simplest form). The peak is the local
-%   maximum of the spectrum minus that line that stands highest, and its height
-%   is how many times the background its power is. A peak must be at least
-%   ABOVE times the background (default 1.5) to count: with tens of trials the
-%   noise in a mean spectrum makes bumps of 1.1 to 1.3, which the raw highest
-%   maximum would otherwise report as a frequency. A real alpha peak is
-%   usually several times the background.
+%   The spectrum is modelled as specparam models it (fitPeakFrequency): a
+%   1/f background fitted over 2-40 Hz, and peaks above it as Gaussians.
+%   'peak' is the centre of the highest peak centred in LO..HI. It must stand
+%   POPTS.above times the background (default 1.5) and two SD of the flattened
+%   spectrum above it; a bump in the noise does not. 'cog' is the centre of
+%   gravity of the flattened spectrum in LO..HI.
 %     WITHOUT A PEAK THAT HIGH, the value is the middle of the range, with a
 %   warning: the canonical band, instead of a frequency found in the noise.
-%   Whether a subject fell back is kept in the log (.fallback, .height).
+%   What was found is kept in the log (.height, .fwhm, .exponent, .r2,
+%   .fallback, .bins, .trials).
     if hi >= nyq
         throw(MException('Alakazam:SpectralMeasure', sprintf([ ...
             'A %s() search runs up to %.4g Hz, which is at or above this dataset''s Nyquist ' ...
             'frequency (%.4g Hz).'], kind, hi, nyq)));
     end
+    above = TransTools.FieldOr(popts, 'above', []);
     if isempty(above)
         above = 1.5;
     end
+    binLabels = cellstr(TransTools.FieldOr(popts, 'bins', {}));
     specs = measureChannelSpecs(chans, allLabels, sprintf('%s(%g, %g)', kind, lo, hi));
     members = unique([specs.members]);
-    trials = 1:size(EEG.data, 3);
-    freqs = lo:(df / 10):hi;
-    if freqs(end) < hi; freqs(end + 1) = hi; end
-    P = inducedSpectrum(EEG, members, trials, freqs, t, tapers);
-    where = sprintf('%s over %s', sprintf('%g-%g Hz', lo, hi), describeChannels(chans));
-    height = NaN;
+    trials = trialsOfBins(EEG, binLabels, name);
+    r = fitPeakFrequency(EEG.data(members, :, trials), EEG.srate, [lo hi], ...
+        struct('minHeight', above));
+    where = sprintf('%g-%g Hz over %s', lo, hi, describeChannels(chans));
+    if ~isempty(binLabels)
+        where = sprintf('%s, in bin%s %s', where, repmat('s', 1, numel(binLabels) > 1), strjoin(binLabels, ', '));
+    end
     fallback = false;
     switch kind
         case 'cog'
-            hz = sum(freqs .* P) / sum(P);
+            hz = r.cog;
             fprintf('SpectralMeasure: %s = cog() = %.2f Hz, in %s.\n', name, hz, where);
         otherwise
-            [hz, height] = peakAboveBackground(freqs, P);
-            if isfinite(hz) && height >= above
-                fprintf('SpectralMeasure: %s = peak() = %.2f Hz, %.2f times the 1/f background, in %s.\n', ...
-                    name, hz, height, where);
+            hz = r.hz;
+            if isfinite(hz)
+                fprintf(['SpectralMeasure: %s = peak() = %.2f Hz, %.2f times the 1/f background, ' ...
+                    '%.1f Hz wide, in %s.\n'], name, hz, r.height, r.fwhm, where);
             else
                 fallback = true;
-                if isfinite(height)
-                    why = sprintf('the highest peak (%.2f Hz) is only %.2f times the 1/f background, below %.3g', ...
-                        hz, height, above);
-                else
-                    why = 'the spectrum has no peak there';
-                end
                 hz = (lo + hi) / 2;
-                warning('Alakazam:SpectralMeasure:noPeak', ['SpectralMeasure: in %s, %s, so %s is ' ...
-                    'the middle of the range, %.4g Hz, for this dataset.'], where, why, name, hz);
+                warning('Alakazam:SpectralMeasure:noPeak', ['SpectralMeasure: in %s, no peak stands ' ...
+                    '%.3g times above the 1/f background, so %s is the middle of the range, %.4g Hz, ' ...
+                    'for this dataset.'], where, above, name, hz);
             end
+    end
+    height = NaN;
+    if strcmp(kind, 'peak') && ~fallback
+        height = r.height;
     end
     peakLog(peakLog.Count + 1) = struct('name', name, 'kind', kind, 'range', [lo hi], ...
         'channels', char(string(chans)), 'hz', hz, 'height', height, 'above', above, ...
-        'fallback', fallback);
+        'fallback', fallback, 'fwhm', r.fwhm, 'exponent', r.exponent, 'r2', r.r2, ...
+        'bins', {binLabels}, 'trials', numel(trials));
 end
 
-function [hz, height] = peakAboveBackground(freqs, P)
-%PEAKABOVEBACKGROUND  The frequency of the local maximum standing highest
-%   above a log-log line fitted to the spectrum's lower half (see findPeak),
-%   and its height as a ratio to that line. NaN for both when there is no
-%   local maximum inside the range, or no power to fit.
-    hz = NaN;
-    height = NaN;
-    if numel(P) < 3 || any(~isfinite(P)) || any(P <= 0)
+function trials = trialsOfBins(EEG, labels, name)
+%TRIALSOFBINS  The trials of the bins LABELS (case-insensitive), or all of
+%   them when LABELS is empty.
+    if isempty(labels)
+        trials = 1:size(EEG.data, 3);
         return;
     end
-    x = log10(freqs(:));
-    y = log10(P(:));
-    fit = polyfit(x, y, 1);
-    r = y - polyval(fit, x);
-    below = r <= median(r);
-    if nnz(below) >= 2
-        fit = polyfit(x(below), y(below), 1);
-        r = y - polyval(fit, x);
+    known = {EEG.bindesc.label};
+    trials = [];
+    for k = 1:numel(labels)
+        b = find(strcmpi(known, labels{k}), 1);
+        if isempty(b)
+            throw(MException('Alakazam:SpectralMeasure', sprintf([ ...
+                '%s is to be read from bin "%s", which this dataset does not have. Its bins: %s.'], ...
+                name, labels{k}, strjoin(known, ', '))));
+        end
+        trials = union(trials, TransTools.BinTrials(EEG, b));
     end
-    inner = 2:numel(r) - 1;
-    isMax = r(inner) > r(inner - 1) & r(inner) >= r(inner + 1);
-    if ~any(isMax)
-        return;
+    if isempty(trials)
+        throw(MException('Alakazam:SpectralMeasure', sprintf( ...
+            '%s is to be read from bin %s, which holds no trials here.', name, strjoin(labels, ', '))));
     end
-    cand = inner(isMax);
-    [top, best] = max(r(cand));
-    hz = freqs(cand(best));
-    height = 10 ^ top;
 end
 
 function s = describeChannels(chans)

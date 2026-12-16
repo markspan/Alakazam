@@ -87,6 +87,7 @@ function [code, sidecars] = exportAnalysisScript(subjects, grandAverages, option
     end
 
     [subjects, sidecars] = extractBinScripts(subjects);
+    [subjects, codeFunctions] = extractCodeFunctions(subjects);
     groups  = groupByPipeline(subjects);
     optbook = buildOptionBook(subjects);
 
@@ -116,7 +117,8 @@ function [code, sidecars] = exportAnalysisScript(subjects, grandAverages, option
     lines = [ ...
         headerLines(subjects, grandAverages, groups, options), ...
         outdent(body), ...
-        helperLines()];
+        helperLines(), ...
+        codeFunctionLines(codeFunctions)];
     code = strjoin(lines, newline);
 end
 
@@ -181,6 +183,61 @@ function [subjects, sidecars] = extractBinScripts(subjects)
             steps(k).params = params;
         end
         subjects(s).steps = steps;
+    end
+end
+
+function [subjects, functions] = extractCodeFunctions(subjects)
+%EXTRACTCODEFUNCTIONS  Every MATLAB Code step's function, to be written at the
+%   end of the script as a local function, which the step then calls
+%   (nativeTransformCall). Its text is the user's own code: inlined as an
+%   escaped string, and run through the transformation, it would be
+%   unreadable, and the exported script would ask for an approval nobody
+%   can give in a batch run.
+%
+%   Identical functions are written once. Two different functions with the
+%   same name cannot both be local functions, so each later one is renamed
+%   name_2, name_3, ... in its declaration and in the step that calls it.
+    functions = struct('name', {}, 'code', {});
+    for s = 1:numel(subjects)
+        steps = subjects(s).steps;
+        for k = 1:numel(steps)
+            if ~strcmp(steps(k).transformId, 'MatlabCode') || ~isstruct(steps(k).params) ...
+                    || ~isfield(steps(k).params, 'code')
+                continue;
+            end
+            params = steps(k).params;
+            code = char(string(params.code));
+            name = char(string(TransTools.FieldOr(params, 'name', '')));
+            match = find(arrayfun(@(f) strcmp(f.code, code), functions), 1);
+            if isempty(match)
+                chosen = name;
+                n = 1;
+                while any(strcmp({functions.name}, chosen))
+                    n = n + 1;
+                    chosen = sprintf('%s_%d', name, n);
+                end
+                if ~strcmp(chosen, name)
+                    code = regexprep(code, ['(function\s+\w+\s*=\s*)' name '(\s*\()'], ...
+                        ['$1' chosen '$2'], 'once');
+                end
+                functions(end + 1) = struct('name', chosen, 'code', code); %#ok<AGROW>
+                match = numel(functions);
+            end
+            params.name = functions(match).name;
+            params.code = functions(match).code;
+            steps(k).params = params;
+        end
+        subjects(s).steps = steps;
+    end
+end
+
+function lines = codeFunctionLines(functions)
+%CODEFUNCTIONLINES  The MATLAB Code steps' functions, as written, after the
+%   helpers: local functions have to come after all of a script's code.
+    lines = {};
+    for k = 1:numel(functions)
+        lines = [lines, {'', sprintf('%% ---- MATLAB Code step: %s', functions(k).name)}, ...
+            strsplit(strrep(functions(k).code, sprintf('\r'), ''), newline)]; %#ok<AGROW>
     end
 end
 
@@ -487,7 +544,10 @@ function ids = uniqueTransformIds(subjects)
     for s = 1:numel(subjects)
         ids = [ids, {subjects(s).steps.transformId}]; %#ok<AGROW>
     end
-    ids = unique(ids, 'stable');
+    % A MATLAB Code step calls the function written at the end of the script
+    % (extractCodeFunctions), not the transformation, so the script needs
+    % nothing on the path for it.
+    ids = setdiff(unique(ids, 'stable'), {'MatlabCode'}, 'stable');
 end
 
 function lines = binScriptLines(sidecars)

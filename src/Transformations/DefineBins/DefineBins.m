@@ -284,6 +284,9 @@ function [EEG, options] = DefineBins(input, varargin)
 
     %% Match every bin's predicate against every event, and tag EEG.event
     [EEG, bindesc, centerLat, zeroLat] = DefineBinsEngine.evaluateBins(EEG, bins);
+    % Bins written with 'every' cut their stretches into consecutive epochs.
+    [EEG, bindesc, centerLat, zeroLat] = DefineBinsEngine.segmentEvents(EEG, bins, bindesc, ...
+        epochWin, centerLat, zeroLat);
 
     %% Cut epochs when an epoch window was given (dialog), so the result plots
     %  as an epoched dataset (EpochView). Without it, the data stays continuous
