@@ -122,6 +122,9 @@ classdef AlakazamPlotter < handle
             else
                 this.plotContinuous(eeg, newTab);
             end
+            if ~isvalid(newTab)
+                return;   % closed while its view was built; see tabWentAway
+            end
 
             % Applied after construction rather than passed in: a view sets
             % its own default while building, and every one of them ends
@@ -167,6 +170,20 @@ classdef AlakazamPlotter < handle
     end
 
     methods (Static)
+        function gone = tabWentAway(tab, view)
+        %TABWENTAWAY  True, after deleting VIEW, when TAB was deleted while
+        %   VIEW was being built. Building a view draws, and drawing yields to
+        %   the event queue, where a tree selection or a node finished by
+        %   Apply Template or Recalculate can close and reopen tabs; the tab
+        %   is then gone before the view can be stored on it ("Value must be
+        %   a handle" from setappdata). The tab that replaced it shows the
+        %   dataset, so this one has nothing left to do.
+            gone = ~isvalid(tab);
+            if gone && isa(view, 'handle') && isvalid(view)
+                delete(view);
+            end
+        end
+
         function viewClass = viewClassFor(eeg)
         %VIEWCLASSFOR  The name of the view class that draws an epoched or
         %   averaged dataset, or '' when there is none: continuous data (drawn
@@ -308,6 +325,9 @@ classdef AlakazamPlotter < handle
                 return;   % single-channel epoched data is not yet supported
             end
             view = feval(viewClass, tab, eeg);
+            if AlakazamPlotter.tabWentAway(tab, view)
+                return;
+            end
             view.ActivatedFcn = @() this.App.registerTileClick(tab.Tag);
             setappdata(tab, viewClass, view);
         end
@@ -335,11 +355,17 @@ classdef AlakazamPlotter < handle
                         "ShowAxisTicks", true, ...
                         "YLimMode",      "fixed");
                 end
+                if AlakazamPlotter.tabWentAway(tab, view)
+                    return;
+                end
                 view.ActivatedFcn = @() this.App.registerTileClick(tab.Tag);
                 setappdata(tab, "SignalView", view);
             else
                 % Frequency-domain data.
                 view = FourierView(tab, eeg);
+                if AlakazamPlotter.tabWentAway(tab, view)
+                    return;
+                end
                 view.ActivatedFcn = @() this.App.registerTileClick(tab.Tag);
                 setappdata(tab, "FourierView", view);
             end

@@ -62,6 +62,14 @@ classdef (Abstract) Field < handle
             tf = false;
         end
 
+        function tf = stretches(~)
+        %STRETCHES  True for a field that should grow with the dialog (a text
+        %   to edit). A dialog holding one can be resized, and the field's row
+        %   takes whatever height the window gains; HEIGHT is then where it
+        %   starts.
+            tf = false;
+        end
+
         function tf = hasValue(~)
         %HASVALUE  False for a field that only shows something (a plot).
             tf = true;

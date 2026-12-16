@@ -1,12 +1,29 @@
 function [EEG, opts] = AutoEyeICA(input, varargin)
-%% AutoEyeICA  ICA-decompose, classify with ICLabel, and prune eye components.
+%% AutoEyeICA  ICA-decompose, classify with ICLabel, and prune artefact components.
 %
 %   Runs ICA decomposition (pop_runica), classifies the resulting components
-%   with ICLabel, and removes every component whose 'Eye' probability exceeds
-%   a threshold (pop_subcomp) -- fully automatically, with no manual
-%   component picking. Replaces the old two-step Decompose ICA + RemoveComp
-%   pipeline (decompose-and-classify, then a separate manual pop_viewprops /
-%   pop_subcomp pass).
+%   with ICLabel, and removes every component whose probability for a class
+%   exceeds that class's threshold (pop_subcomp) -- fully automatically, with
+%   no manual component picking. By default only the Eye class is removed;
+%   Muscle, Heart, Line Noise, Channel Noise and Other each have a threshold
+%   of their own, 1 (none removed) unless set. Brain is never removed.
+%   Replaces the old two-step Decompose ICA + RemoveComp pipeline.
+%
+%   EOG CHANNELS. By default only scalp channels are decomposed, and EOG
+%   channels (typed by label: LO1, IO1, VEOG, ...) are put back unchanged.
+%   With IncludeEOG they are decomposed with the scalp channels, as is common
+%   for ocular correction: they record the eyes most directly, which helps
+%   ICA separate blinks and saccades, and ICLabel recognise them. An EOG
+%   channel the 10-5 template has no position for gets one from EEGLAB's
+%   standard-10-5-cap385.elp (LO1, LO2, IO1, IO2, ...). It is then cleaned
+%   with the rest.
+%
+%   RANK. The data's rank is worked out from the eigenvalues of the channels'
+%   covariance (those above 1e-5 of the largest), and the decomposition
+%   given that many components: average-referenced data, for one, has one
+%   dimension fewer than it has channels, and an ICA asked for more
+%   components than the data has dimensions returns meaningless ones. It is
+%   recorded with the result (etc.alz.eyeICA.rank).
 %
 %   ICA decomposition and ICLabel classification both need a real X/Y/Z
 %   scalp position for every included channel (dipfit's standard 10-5
@@ -19,29 +36,42 @@ function [EEG, opts] = AutoEyeICA(input, varargin)
 %
 %   Inputs:
 %       input - EEG dataset to decompose and clean.
-%       opts  - Struct with field EyeThreshold (0-1). If not provided, a
-%               settings dialog prompts for it once; the chosen value is
-%               returned so a later replay skips the dialog.
+%       opts  - Struct with EyeThreshold (0-1) and, optionally,
+%               MuscleThreshold, HeartThreshold, LineNoiseThreshold,
+%               ChannelNoiseThreshold, OtherThreshold (absent = 1, none
+%               removed) and IncludeEOG (absent = false). Settings saved
+%               before these existed therefore run as they always did. If
+%               not provided, a settings dialog prompts for them once.
 %
 %   Outputs:
 %       EEG   - Dataset with eye components subtracted. ICA weights and the
 %               ICLabel classifications (EEG.etc.ic_classification) are kept,
 %               scoped to the positioned channels that were actually
 %               decomposed (see EEG.icachansind).
-%       opts  - Struct with the EyeThreshold used.
+%       opts  - The settings used.
 
 [opts, interactive] = TransTools.InitGuard(nargin, 'Alakazam:AutoEyeICA', varargin{:});
 
 if interactive
     stored = TransformSettings.get('AutoEyeICA');
-    if isempty(stored)
+    if isempty(stored) || ~isstruct(stored)
         stored = struct('EyeThreshold', 0.8);
     end
+    s = icaSettings(stored);
+    prob = @(v) DialogFields.Number(v, 'Limits', [0 1]);
     opts = TransformOptionsDialog( ...
-        'Description', 'Components with an ICLabel ''Eye'' probability above this threshold are removed.', ...
-        'title', 'AutoEyeICA options', ...
-        'separator', 'Eye component threshold:', ...
-        {'Probability (0-1)'; 'EyeThreshold'}, stored.EyeThreshold);
+        'Description', ['ICA, then ICLabel: a component whose probability for a class is above ' ...
+            'that class''s threshold is removed. 1 removes none of a class.'], ...
+        'title', 'AutoICA options', ...
+        'separator', 'Remove components above:', ...
+        {'Eye'; 'EyeThreshold'}, prob(s.EyeThreshold), ...
+        {'Muscle'; 'MuscleThreshold'}, prob(s.MuscleThreshold), ...
+        {'Heart'; 'HeartThreshold'}, prob(s.HeartThreshold), ...
+        {'Line noise'; 'LineNoiseThreshold'}, prob(s.LineNoiseThreshold), ...
+        {'Channel noise'; 'ChannelNoiseThreshold'}, prob(s.ChannelNoiseThreshold), ...
+        {'Other'; 'OtherThreshold'}, prob(s.OtherThreshold), ...
+        'separator', 'Channels:', ...
+        {'Include EOG channels'; 'IncludeEOG'}, logical(s.IncludeEOG));
     if isempty(opts)
         % Cancelled: nothing to persist (leave the remembered settings
         % untouched) and nothing to run -- Alakazam.onTransformation
@@ -56,8 +86,9 @@ if interactive
     TransformSettings.set('AutoEyeICA', opts);
 end
 
+settings = icaSettings(opts);
 EEG = input;
-[~, name, ~] = fileparts(EEG.File);
+[~, name, ~] = fileparts(TransTools.FieldOr(EEG, 'File', ''));
 EEG.id = name;
 
 %% ICA and ICLabel need a real X/Y/Z scalp position for every included
@@ -72,8 +103,14 @@ EEG = TransTools.FillChanlocs(EEG, 'Alakazam:AutoEyeICA', ...
 % and, if decomposed, dominate the ICA and plot outside the head; exclude them
 % by type (guessed from the label, so pre-positioned untyped data works too).
 EEG.chanlocs = guessChannelTypes(EEG.chanlocs);
+isEog = strcmpi({EEG.chanlocs.type}, 'EOG');
+if settings.IncludeEOG && any(isEog)
+    % The EOG positions are in EEGLAB's cap385 template, not in the 10-5 one.
+    EEG = TransTools.FillChanlocs(EEG, 'Alakazam:AutoEyeICA', cap385File());
+    EEG.chanlocs = guessChannelTypes(EEG.chanlocs);
+end
 hasPos   = arrayfun(@(c) ~isempty(c.X) && ~isnan(c.X), EEG.chanlocs);
-eligible = hasPos & eegChannelMask(EEG.chanlocs);
+eligible = hasPos & (eegChannelMask(EEG.chanlocs) | (settings.IncludeEOG & isEog));
 eegIdx   = find(eligible);
 otherIdx = find(~eligible);
 
@@ -108,7 +145,16 @@ if ~isempty(which('fastica'))
 else
     icaType = 'runica';
 end
-key = DataKey(eegOnly.data, {EEG.chanlocs(eegIdx).labels}, icaType);
+nDims = dataRank(eegOnly.data);
+nChan = numel(eegIdx);
+if nDims < nChan
+    fprintf('AutoEyeICA: the data have rank %d with %d channels, so %d components are sought.\n', ...
+        nDims, nChan, nDims);
+    keyType = sprintf('%s-rank%d', icaType, nDims);
+else
+    keyType = icaType;   % as before ranks were recorded, so earlier decompositions are reused
+end
+key = DataKey(eegOnly.data, {EEG.chanlocs(eegIdx).labels}, keyType);
 decomposition = [];
 if ~logical(TransTools.FieldOr(opts, 'Redecompose', false))
     decomposition = TransTools.IcaCache('get', key);
@@ -118,13 +164,21 @@ if isempty(decomposition)
     if strcmp(icaType, 'fastica')
         % See TransTools.WithRestoredRng: runica leaves the session's random
         % number generator in legacy mode, where rng() is an error.
-        eegOnly = TransTools.WithRestoredRng(@() pop_runica(eegOnly, 'icatype', 'fastica'));
+        dims = {};
+        if nDims < nChan
+            dims = {'lastEig', nDims};
+        end
+        eegOnly = TransTools.WithRestoredRng(@() pop_runica(eegOnly, 'icatype', 'fastica', dims{:}));
     else
         fprintf(['AutoEyeICA: FastICA is not installed, so extended Infomax (runica) ' ...
             'decomposes instead. Alakazam installs FastICA when it starts with a network ' ...
             'connection.\n']);
+        dims = {};
+        if nDims < nChan
+            dims = {'pca', nDims};
+        end
         eegOnly = TransTools.WithRestoredRng(@() ...
-            pop_runica(eegOnly, 'icatype', 'runica', 'extended', 1));
+            pop_runica(eegOnly, 'icatype', 'runica', 'extended', 1, dims{:}));
     end
 
     %% Classify, with ICLabel's recommended network (TransTools.IclabelNetwork)
@@ -151,7 +205,7 @@ else
     end
 end
 
-%% Prune every component ICLabel calls 'Eye' above the threshold
+%% Prune every component ICLabel puts in a class above that class's threshold
 classes = eegOnly.etc.ic_classification.ICLabel.classes;
 probs   = eegOnly.etc.ic_classification.ICLabel.classifications;
 eyeCol  = find(strcmpi(classes, 'Eye'), 1);
@@ -159,13 +213,31 @@ if isempty(eyeCol)
     throw(MException('Alakazam:AutoEyeICA', ...
         'I''m sorry, ICLabel did not return an ''Eye'' category, so there is nothing I can prune.'));
 end
-
-eyeComps = find(probs(:, eyeCol) > opts.EyeThreshold);
-fprintf('AutoEyeICA: pruned %d of %d component(s) as eye (threshold %.2f).\n', ...
-    numel(eyeComps), size(probs, 1), opts.EyeThreshold);
+removedClass = strings(size(probs, 1), 1);
+classProb = nan(size(probs, 1), 1);
+for c = 1:numel(settings.Classes)
+    col = find(strcmpi(classes, settings.Classes{c}), 1);
+    threshold = settings.Thresholds(c);
+    if isempty(col) || threshold >= 1
+        continue;
+    end
+    hit = probs(:, col) > threshold & removedClass == "";
+    removedClass(hit) = settings.Classes{c};
+    classProb(hit) = probs(hit, col);
+end
+eyeComps = find(removedClass ~= "");     % every component removed, whatever its class
+parts = {};
+for c = 1:numel(settings.Classes)
+    n = nnz(removedClass == settings.Classes{c});
+    if n > 0 || (strcmp(settings.Classes{c}, 'Eye') && settings.Thresholds(c) < 1)
+        parts{end + 1} = sprintf('%d %s (above %.2f)', n, lower(settings.Classes{c}), settings.Thresholds(c)); %#ok<AGROW>
+    end
+end
+fprintf('AutoEyeICA: pruned %d of %d component(s): %s.\n', numel(eyeComps), size(probs, 1), ...
+    strjoin(parts, ', '));
 
 % WHICH COMPONENTS WENT, recorded before they go. The node's own options
-% carry only the threshold, and etc.ic_classification is rewritten by
+% carry only the thresholds, and etc.ic_classification is rewritten by
 % pop_subcomp below to describe the components that SURVIVE -- so once this
 % has run there is no way to recover which ones were removed, or how
 % confident ICLabel was about them. The data-quality report reads this field
@@ -175,14 +247,20 @@ fprintf('AutoEyeICA: pruned %d of %d component(s) as eye (threshold %.2f).\n', .
 % The whole decomposition (weights, sphere, ICLabel's classification: a few
 % kilobytes) is kept here too, before pruning, because the node holds only
 % the pruned one. It is what lets a recalculation in a later session change
-% the threshold without decomposing again (see TransTools.IcaCache).
+% the thresholds without decomposing again (see TransTools.IcaCache).
 eyeRecord = struct( ...
-    'threshold',        opts.EyeThreshold, ...
-    'removed',          eyeComps(:)', ...
-    'nRemoved',         numel(eyeComps), ...
-    'nComponents',      size(probs, 1), ...
-    'eyeProbabilities', probs(eyeComps, eyeCol)', ...
-    'decomposition',    decomposition);
+    'threshold',          settings.EyeThreshold, ...
+    'removed',            eyeComps(:)', ...
+    'nRemoved',           numel(eyeComps), ...
+    'nComponents',        size(probs, 1), ...
+    'eyeProbabilities',   probs(eyeComps, eyeCol)', ...
+    'removedClass',       {cellstr(removedClass(eyeComps))'}, ...
+    'classProbabilities', classProb(eyeComps)', ...
+    'thresholds',         thresholdStruct(settings), ...
+    'includedEOG',        settings.IncludeEOG, ...
+    'rank',               nDims, ...
+    'channels',           {{EEG.chanlocs(eegIdx).labels}}, ...
+    'decomposition',      decomposition);
 
 if ~isempty(eyeComps)
     eegOnly = pop_subcomp(eegOnly, eyeComps, 0);
@@ -231,3 +309,70 @@ function eegOnly = restoreDecomposition(eegOnly, decomposition)
     for name = fieldnames(decomposition.etc)'
         eegOnly.etc.(name{1}) = decomposition.etc.(name{1});
     end
+
+function s = icaSettings(opts)
+%ICASETTINGS  The thresholds and the EOG choice, from options that may predate
+%   them: a class without a threshold is not removed (1), and EOG channels are
+%   left out, so settings saved before these existed run as they always did.
+    s.Classes = {'Eye', 'Muscle', 'Heart', 'Line Noise', 'Channel Noise', 'Other'};
+    fields = {'EyeThreshold', 'MuscleThreshold', 'HeartThreshold', 'LineNoiseThreshold', ...
+        'ChannelNoiseThreshold', 'OtherThreshold'};
+    defaults = [0.8 1 1 1 1 1];
+    s.Thresholds = defaults;
+    for k = 1:numel(fields)
+        v = TransTools.FieldOr(opts, fields{k}, defaults(k));
+        if isempty(v) || ~isnumeric(v) || ~isscalar(v) || ~isfinite(v)
+            v = defaults(k);
+        end
+        s.Thresholds(k) = double(v);
+        s.(fields{k}) = double(v);
+    end
+    s.IncludeEOG = logical(TransTools.FieldOr(opts, 'IncludeEOG', false));
+
+function t = thresholdStruct(settings)
+%THRESHOLDSTRUCT  The thresholds as a struct of class -> threshold, the
+%   classes that were removed only.
+    t = struct();
+    for k = 1:numel(settings.Classes)
+        if settings.Thresholds(k) < 1
+            t.(matlab.lang.makeValidName(settings.Classes{k})) = settings.Thresholds(k);
+        end
+    end
+
+function r = dataRank(data)
+%DATARANK  The number of dimensions the channels span: the eigenvalues of
+%   their covariance above 1e-5 of the largest. A referenced-away dimension
+%   is not exactly zero in recorded data: on average-referenced recordings
+%   (22 channels, OpenViBE) it was 2e-7 to 5e-7 of the largest after a 1-Hz
+%   high-pass, which removes the slow drift that dominates the largest, while
+%   the smallest real dimension was 3e-4 to 1e-3. 1e-5 lies between the two,
+%   a factor of 20 or more from each. At most 200,000 samples, evenly spread,
+%   are used.
+    x = double(reshape(data, size(data, 1), []));
+    x = x(:, all(isfinite(x), 1));
+    step = max(1, floor(size(x, 2) / 200000));
+    x = x(:, 1:step:end);
+    x = x - mean(x, 2);
+    ev = eig((x * x') / max(1, size(x, 2) - 1));
+    r = sum(ev > max(ev) * 1e-5);
+
+function file = cap385File()
+%CAP385FILE  EEGLAB's standard-10-5-cap385.elp, which has the EOG positions
+%   (LO1, LO2, IO1, IO2, ...) the 10-5 template does not.
+    file = '';
+    root = fileparts(which('eeglab'));
+    if ~isempty(root)
+        hit = dir(fullfile(root, 'plugins', '*', 'standard_BESA', 'standard-10-5-cap385.elp'));
+        if isempty(hit)
+            hit = dir(fullfile(root, '**', 'standard-10-5-cap385.elp'));
+        end
+        if ~isempty(hit)
+            file = fullfile(hit(1).folder, hit(1).name);
+        end
+    end
+    if isempty(file)
+        throw(MException('Alakazam:AutoEyeICA', ['To include the EOG channels I need EEGLAB''s ' ...
+            'standard-10-5-cap385.elp for their positions, which I could not find. Is EEGLAB ' ...
+            'installed with its dipfit plugin?']));
+    end
+

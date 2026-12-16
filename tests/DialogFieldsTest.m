@@ -235,6 +235,50 @@ classdef DialogFieldsTest < matlab.unittest.TestCase
         end
 
         % ---- the dialog ---------------------------------------------------
+        function aTextAreaGrowsWithTheDialog(testCase)
+        %ATEXTAREAGROWSWITHTHEDIALOG  A dialog holding a text area can be
+        %   resized, and the text area takes the height the window gains.
+            testCase.requireFigures();
+            state = struct('resize', '', 'grown', NaN);
+            timerObj = timer('StartDelay', 3, 'TimerFcn', @(~, ~) resizeThenOK());
+            cleanup = onCleanup(@() stopTimer(timerObj));
+            start(timerObj);
+            TransformOptionsDialog('title', 'Code', {'Function'; 'code'}, ...
+                DialogFields.TextArea(sprintf('function EEG = f(EEG)\nend')));
+            clear cleanup;
+            testCase.verifyEqual(state.resize, 'on');
+            testCase.verifyGreaterThan(state.grown, 200, 'The text area takes most of the 300 pixels gained.');
+
+            function resizeThenOK()
+                fig = findall(groot, 'Type', 'figure', 'Name', 'Code');
+                area = findall(fig, 'Type', 'uitextarea');
+                drawnow;
+                before = area.Position(4);
+                state.resize = char(fig.Resize);
+                fig.Position(4) = fig.Position(4) + 300;
+                drawnow; pause(0.5); drawnow;
+                state.grown = area.Position(4) - before;
+                pressButton('Code', 'OK');
+            end
+        end
+
+        function aDialogWithoutATextAreaKeepsItsSize(testCase)
+            testCase.requireFigures();
+            state = struct('resize', '');
+            timerObj = timer('StartDelay', 3, 'TimerFcn', @(~, ~) inspectThenOK());
+            cleanup = onCleanup(@() stopTimer(timerObj));
+            start(timerObj);
+            TransformOptionsDialog('title', 'Plain', {'Count'; 'Count'}, 3);
+            clear cleanup;
+            testCase.verifyEqual(state.resize, 'off');
+
+            function inspectThenOK()
+                fig = findall(groot, 'Type', 'figure', 'Name', 'Plain');
+                state.resize = char(fig.Resize);
+                pressButton('Plain', 'OK');
+            end
+        end
+
         function theDialogReturnsEveryValueButThePreview(testCase)
             testCase.requireFigures();
             timerObj = timer('StartDelay', 3, 'TimerFcn', @(~, ~) pressButton('Fields', 'OK'));

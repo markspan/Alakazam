@@ -21,6 +21,7 @@ function fig = infoDialog(message, title)
     fig = uifigure('Name', char(title), 'Position', [100 100 420 textHeight + 66], ...
         'Resize', 'off', 'WindowStyle', 'normal');
     movegui(fig, 'center');
+    fig.Position = fitOnScreen(fig.Position);   % a long message can be taller than a laptop screen
     grid = uigridlayout(fig, [2 1], 'RowHeight', {'1x', 30}, 'Padding', [14 12 14 12], ...
         'RowSpacing', 10);
     if rows > 16

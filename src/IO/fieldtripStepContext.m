@@ -118,6 +118,12 @@ function d = icaDecision(transformId, input, result)
         % result's icachansind maps them onto the whole dataset.
         chans = TransTools.FieldOr(result, 'icachansind', []);
         why = sprintf('ICLabel''s eye class above %g', TransTools.FieldOr(record, 'threshold', NaN));
+        t = TransTools.FieldOr(record, 'thresholds', struct());
+        if isstruct(t) && ~isempty(fieldnames(t))
+            names = fieldnames(t);
+            why = ['ICLabel''s ' strjoin(cellfun(@(c) sprintf('%s class above %g', ...
+                lower(regexprep(c, '([a-z])([A-Z])', '$1 $2')), t.(c)), names', 'UniformOutput', false), ', ')];
+        end
     else
         record = TransTools.FieldOr(alz, 'manualICA', struct());
         chans = [];

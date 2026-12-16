@@ -8,6 +8,17 @@ bar. Dates are those of the tag.
 
 ### Added
 
+- **AutoICA removes more than eye components, and can decompose the EOG
+  channels.** Each ICLabel class (muscle, heart, line noise, channel noise,
+  other) has a threshold of its own beside the eye's; 1, the default, removes
+  none. **Include EOG channels** decomposes LO1, IO1,
+  VEOG and the like with the scalp channels, positioned from EEGLAB's
+  cap385 template, and cleans them too: on one participant this took the
+  blink component from an eye probability of 0.82 to 0.97 and 1.00. The
+  number of components follows the data's rank, so average-referenced data
+  get one fewer. Settings saved before run as they did.
+- **Dialogs with a text to edit can be resized.** The MATLAB Code function,
+  Derive Channels' statements and any other text area grow with the window.
 - **DefineBins cuts a stretch into epochs: `every`.**
   `bin 1 "Rest" 150 every 2000 ms within [1000, 59000] ms` covers the minute
   after each `150` with epochs of the script's epoch length, a new one every
@@ -82,6 +93,19 @@ bar. Dates are those of the tag.
 - **The tours link to the book.** Each tour's first step links to its
   chapter of *Applied ERP Data Analysis* on LibreTexts, opened in your
   browser.
+
+### Fixed
+
+- **Windows open with their title bar on the screen on scaled displays.**
+  With a display scale set, as on most laptops (150% is common), Windows
+  measured the screen in physical pixels and MATLAB placed windows in scaled
+  ones, so a window fitted to 1920 x 1128 opened on a screen MATLAB knew as
+  1280 x 800, with its title bar out of reach. Each monitor's usable area is
+  now taken in MATLAB's pixels, per monitor, and every window Alakazam opens
+  is placed through the same check (a test fails for one that is not).
+- **Selecting a node while a template was being applied could stop with
+  "Value must be a handle".** A tab replaced while its plot was being drawn
+  is now left alone instead of being written to.
 
 ## V0.4.8.1 (2026-12-05)
 

@@ -234,19 +234,24 @@ since recomputing its input leaves the trials where they were.
 
 Decomposes the data with independent component analysis (ICA), classifies
 the components with ICLabel [@piontonachini2019], and subtracts every
-component whose probability of being an eye component exceeds a threshold.
+component whose probability for a class exceeds that class's threshold. By
+default only eye components are removed; muscle, heart, line noise, channel
+noise and other components can be removed too, each above a threshold of its
+own.
 ICA separates the recording into maximally independent sources with fixed
 scalp maps [@jung2000]; blinks and eye movements form a few
 components with a characteristic frontal map, and subtracting them removes
 the ocular signal from every channel while keeping the trials.
 
-![**AutoICA**: the ICLabel eye probability above which a component is removed.](images/autoeyeica-dialog.png){#fig-autoeyeica-dialog}
+![**AutoICA**: the ICLabel probability above which a component is removed, per class, and whether the EOG channels are decomposed.](images/autoeyeica-dialog.png){#fig-autoeyeica-dialog}
 
 | Option | Default | Meaning |
 |-----------|-------|-------------------------------------------------------|
-| **Probability** | 0.8 | Remove components whose ICLabel eye probability exceeds this. |
+| **Eye** | 0.8 | Remove components whose ICLabel eye probability exceeds this. |
+| **Muscle**, **Heart**, **Line noise**, **Channel noise**, **Other** | 1 | The same for each of these classes; 1 removes none. |
+| **Include EOG channels** | off | Decompose the EOG channels with the scalp channels, and clean them with the rest. |
 
-: AutoICA's option. {#tbl-autoeyeica}
+: AutoICA's options. Settings saved before the classes and the EOG option existed run as they did: eye only, EOG left out. {#tbl-autoeyeica}
 
 **The algorithm.** FastICA [@hyvarinen2000] is used when it is installed
 (it is offered on first use); otherwise EEGLAB's ICA dialog opens, whose
@@ -254,7 +259,23 @@ default is `runica`, extended Infomax [@bell1995]. Classification uses ICLabel's
 default network, the one ICLabel recommends.
 Only channels with a scalp position on the 10-5 template, and not typed as
 peripheral, are decomposed; EOG, ECG and other channels are set aside and
-put back unchanged.
+put back unchanged. With **Include EOG channels** ticked, the EOG channels
+(typed by their labels: LO1, IO1, VEOG, ...) are decomposed too, as is common
+for ocular correction: they record the eyes most directly, which helps ICA
+separate blinks and eye movements and helps ICLabel recognise them, and they
+are cleaned with the rest. Their positions come from EEGLAB's
+`standard-10-5-cap385.elp`, which has them where the 10-5 template does not.
+On a sustained-attention study with LO1, LO2, IO1 and IO2, leaving them out
+left the blink component of one participant at an ICLabel eye probability
+of 0.82; with them in, two eye components of that participant stood at 0.97
+and 1.00.
+
+**The rank.** The decomposition is given as many components as the data
+have dimensions: the eigenvalues of the channels' covariance above 1e-5 of
+the largest. An average reference removes one dimension, an interpolated
+channel another, and an ICA asked for more components than the data have
+returns meaningless ones. The rank found is printed when it is smaller than
+the number of channels, and kept with the result.
 
 **Reproducibility.** ICA starts from a random point, so two runs on the same
 data give slightly different components. The decomposition and the
@@ -268,9 +289,7 @@ setting `Redecompose` to true in the stored options.
 high-pass filtered at 1 to 2 Hz [@winkler2015], a cutoff too high for most
 ERP analyses (@sec-tr-filter). One way to have both is to run AutoICA on a
 branch filtered at 1 Hz for inspection, and to compare the result with the
-same pruning on a 0.1 Hz branch. Interpolated channels and an average
-reference each reduce the rank of the data by one, and a decomposition
-cannot have more components than the rank.
+same pruning on a 0.1 Hz branch.
 
 **Free viewing.** With many eye movements, as in reading or visual search,
 ICA trained with the usual settings leaves ocular artefacts in the data,

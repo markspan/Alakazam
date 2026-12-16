@@ -53,6 +53,12 @@ classdef TextArea < DialogFields.Field
             tf = true;
         end
 
+        function tf = stretches(~)
+        %STRETCHES  A script or a function is easier to write in a window
+        %   made as large as it needs; see DialogFields.Field.stretches.
+            tf = true;
+        end
+
         function build(this, parent, onChange)
             font = 'Helvetica';
             if this.Monospace

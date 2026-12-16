@@ -67,6 +67,11 @@ classdef JavaSupport
             fig = uifigure('Name', 'Alakazam needs Java', 'Position', [100 100 560 500], ...
                 'Resize', 'off');
             movegui(fig, 'center');
+            % This opens before Alakazam sets its path up, so fitOnScreen's
+            % folder is added here: on a small or scaled screen a centred
+            % window can still reach above it, title bar and all.
+            addpath(fullfile(fileparts(mfilename('fullpath')), 'Support'));
+            fig.Position = fitOnScreen(fig.Position);
             grid = uigridlayout(fig, [1 1], 'Padding', [0 0 0 0]);
             page = uihtml(grid, 'HTMLSource', fullfile(fileparts(mfilename('fullpath')), ...
                 'JavaSupport.html'), 'Data', struct('stage', 'ask', 'detail', ''), ...

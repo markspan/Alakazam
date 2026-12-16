@@ -102,8 +102,18 @@ function settings = TransformOptionsDialog(varargin)
     fieldsView = min(fieldsHeight, max(200, 0.85 * screen(4) - headerHeight - descHeight - buttonHeight));
     figHeight = headerHeight + descHeight + fieldsView + buttonHeight;
 
+    % A field that stretches (a text area) makes the dialog resizable, its
+    % row taking the height the window gains, so a long script or function
+    % can be given the room it needs. The dialog opens at its usual size.
+    stretchy = cellfun(@(sp) ~strcmp(sp.kind, 'separator') && sp.field.stretches(), specs);
+    gridRows = rowHeight;
+    gridRows(stretchy) = {'1x'};
+    resizable = 'off';
+    if any(stretchy)
+        resizable = 'on';
+    end
     fig = uifigure('Name', dlgTitle, 'Position', fitOnScreen([400 300 figWidth figHeight]), ...
-        'Color', bgColor, 'Resize', 'off');
+        'Color', bgColor, 'Resize', resizable);
 
     outerRows = {headerHeight};
     if descHeight > 0
@@ -132,7 +142,7 @@ function settings = TransformOptionsDialog(varargin)
     end
 
     fieldsGrid = uigridlayout(outer, [max(nRows, 1), 2], 'ColumnWidth', {160, '1x'}, ...
-        'RowHeight', rowHeight, 'Padding', [16 8 16 8], 'RowSpacing', 8, 'Scrollable', 'on');
+        'RowHeight', gridRows, 'Padding', [16 8 16 8], 'RowSpacing', 8, 'Scrollable', 'on');
     fieldsGrid.Layout.Row = rowIdx;
     rowIdx = rowIdx + 1;
 

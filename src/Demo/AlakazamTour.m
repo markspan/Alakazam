@@ -466,7 +466,9 @@ classdef AlakazamTour < handle
             main = this.App.MainFigure.Position;
             left = main(1) + main(3) - this.Size(1) - 24;
             bottom = main(2) + main(4) - this.Size(2) - 160;   % below the ribbon
-            pos = [left, max(bottom, 40), this.Size];
+            % Through fitOnScreen: the main window may be larger than a laptop
+            % screen allows, and the tour's title bar must stay reachable.
+            pos = fitOnScreen([left, max(bottom, 40), this.Size]);
         end
 
         function goTo(this, index)

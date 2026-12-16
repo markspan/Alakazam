@@ -17,7 +17,7 @@ function demo_workspacetree()
     here = fileparts(mfilename('fullpath'));
     addpath(fullfile(here, '..', 'src'));
 
-    fig = uifigure('Name', 'WorkSpaceTree demo', 'Position', [100 100 420 480]);
+    fig = uifigure('Name', 'WorkSpaceTree demo', 'Position', fitOnScreen([100 100 420 480]));
     log = uitextarea(fig, 'Position', [10 10 400 120], 'Editable', 'off');
     treePanel = uipanel(fig, 'Position', [10 140 400 330], 'Title', 'Tree');
 

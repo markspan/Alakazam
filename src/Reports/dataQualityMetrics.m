@@ -932,15 +932,22 @@ function m = icaMethod(e)
 end
 
 function d = autoIcaDetail(e)
-%AUTOICADETAIL  How eye-like ICLabel judged each removed component, in the
-%   same order as the .components list beside it.
+%AUTOICADETAIL  How ICLabel judged each removed component, in the same order
+%   as the .components list beside it: its class and that class's probability
+%   (only the eye probability for a result from before other classes could be
+%   removed).
 %
 %   ONLY the probabilities. The threshold and the component indices used to
 %   be repeated in here as well, from when this was the whole of an ICA
 %   row's detail; both now have columns of their own, and a cell restating
 %   its neighbours is what made the table hard to read.
     d = '';
-    if isfield(e, 'eyeProbabilities') && ~isempty(e.eyeProbabilities)
+    if isfield(e, 'removedClass') && isfield(e, 'classProbabilities') && ~isempty(e.classProbabilities)
+        % Since AutoICA removes other classes than Eye: each one's class too.
+        cls = cellstr(e.removedClass);
+        d = strjoin(cellfun(@(c, p) sprintf('%s %.2f', lower(c), p), cls(:)', ...
+            num2cell(double(e.classProbabilities(:)')), 'UniformOutput', false), ', ');
+    elseif isfield(e, 'eyeProbabilities') && ~isempty(e.eyeProbabilities)
         d = strjoin(compose('%.2f', double(e.eyeProbabilities(:)')), ', ');
     end
 end

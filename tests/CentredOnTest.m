@@ -30,11 +30,18 @@ classdef CentredOnTest < matlab.unittest.TestCase
         %ITCENTRESOVERAPARENTTHATLEAVESROOM  The ordinary case has to stay
         %   exactly as it was: the clamp is a safety net, not a new layout
         %   rule that shifts every dialog.
-            parent = struct('Position', [400 300 1000 700]);
+        %   The parent is placed inside this machine's own screen: a fixed
+        %   [400 300 1000 700] reaches y = 1000, above a laptop screen of 800
+        %   (MATLAB's pixels at 150%), where the clamp rightly moves the dialog.
+            a = screenWorkAreas();
+            a = a(1, :);
+            w = min(1000, a(3) - 100);
+            h = min(700, a(4) - 140);
+            parent = struct('Position', [a(1) + 50, a(2) + 50, w, h]);
             pos = centredOn(parent, 400, 300);
 
-            testCase.verifyEqual(pos(1), 400 + (1000 - 400) / 2);
-            testCase.verifyEqual(pos(2), 300 + (700 - 300) / 2);
+            testCase.verifyEqual(pos(1), a(1) + 50 + (w - 400) / 2);
+            testCase.verifyEqual(pos(2), a(2) + 50 + (h - 300) / 2);
             testCase.verifyEqual(pos(3:4), [400 300]);
         end
 
