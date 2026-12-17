@@ -1,0 +1,183 @@
+classdef SpectralMeasureInPhaseTest < matlab.unittest.TestCase
+%SPECTRALMEASUREINPHASETEST  Spectral Measure's in-phase amplitude: each
+%   trial's coefficient turned by the reference's phase in that trial and
+%   projected onto the channel's own lag behind the reference, averaged over
+%   the bin's trials (the 'ipa' of gcpt_5_extract_DVs).
+%
+%   The recordings are cosines at 10 Hz, one second each, a whole number of
+%   cycles: a channel at A uV with phase theta + lag beside a reference at
+%   phase theta. The reference's phase changes from trial to trial, as a
+%   flicker's does relative to the events, so the evoked amplitude cancels
+%   while a response that follows the reference does not.
+%
+%   Run with: runtests('tests/SpectralMeasureInPhaseTest.m').
+%
+%   See also SPECTRALMEASURE, SPECTRALMEASURETEST.
+
+    methods (TestClassSetup)
+        function addSourceToPath(testCase)
+            root = fileparts(fileparts(mfilename('fullpath')));
+            for p = {fullfile(root, 'src', 'Transformations', 'SpectralMeasure'), ...
+                     fullfile(root, 'src', 'Transformations', 'Measure'), ...
+                     fullfile(root, 'src', 'Transformations'), fullfile(root, 'src', 'Support'), ...
+                     fullfile(root, 'src', 'Reports')}
+                testCase.applyFixture(matlab.unittest.fixtures.PathFixture(p{1}));
+            end
+        end
+    end
+
+    methods (Test)
+        function aResponseThatFollowsTheReferenceReadsItsAmplitude(testCase)
+            theta = 2 * pi * (0:7) / 8;
+            EEG = fixture(3, theta + 0.7, theta, ones(1, 8), {'Bin1'});
+            m = measure(EEG, 'C1', '');
+
+            testCase.verifyEqual(m.inPhaseAmplitude, 3, 'RelTol', 1e-3);
+            testCase.verifyEqual(m.inPhaseLag, 0.7, 'AbsTol', 1e-3);
+            testCase.verifyLessThan(m.amplitude, 1e-6, ...
+                'The flicker''s phase changes from trial to trial, so the evoked amplitude cancels.');
+        end
+
+        function aResponseOffItsLagCountsByTheCosine(testCase)
+            theta = 2 * pi * (0:7) / 8;
+            lag = [zeros(1, 8), repmat(pi / 3, 1, 8)];
+            EEG = fixture(3, [theta theta] + lag, [theta theta], [ones(1, 8), 2 * ones(1, 8)], {'Bin1', 'Bin2'});
+
+            m = measure(EEG, 'C1', 'Bin1');
+            testCase.verifyEqual(m.inPhaseAmplitude, [3, 3 * cos(pi / 3)], 'RelTol', 1e-3);
+
+            % From every trial, the lag lies between the two, pi/6 from each.
+            m = measure(EEG, 'C1', '');
+            testCase.verifyEqual(m.inPhaseLag, pi / 6, 'AbsTol', 1e-3);
+            testCase.verifyEqual(m.inPhaseAmplitude, 3 * cos(pi / 6) * [1 1], 'RelTol', 1e-3);
+        end
+
+        function noiseAveragesToZeroWhereCoherenceDoesNot(testCase)
+        %NOISEAVERAGESTOZEROWHERECOHERENCEDOESNOT  Sixty bins of three trials of
+        %   noise beside the flicker: their coherence sits near 1/3, by chance
+        %   alone, while their in-phase amplitude averages to zero. The lag
+        %   is read from a bin with a response.
+            rng(7);
+            nNoise = 60;
+            theta = 2 * pi * rand(1, 40 + 3 * nNoise);
+            amp = [3 * ones(1, 40), zeros(1, 3 * nNoise)];
+            binOf = [ones(1, 40), 1 + kron(1:nNoise, [1 1 1])];
+            labels = [{'Signal'}, arrayfun(@(k) sprintf('Noise%d', k), 1:nNoise, 'UniformOutput', false)];
+            EEG = fixture(amp, theta + 0.4, theta, binOf, labels);
+            EEG.data(1, :, :) = EEG.data(1, :, :) + randn(1, size(EEG.data, 2), size(EEG.data, 3));
+
+            m = measure(EEG, 'C1', 'Signal');
+            testCase.verifyEqual(m.inPhaseAmplitude(1), 3, 'RelTol', 0.05);
+            noise = m.inPhaseAmplitude(2:end);
+            testCase.verifyLessThan(abs(mean(noise)), 0.05, ...
+                'Noise beside the flicker should average to zero, not to a value that grows as the trials fall.');
+            testCase.verifyGreaterThan(mean(m.coherence(2:end)), 0.2, ...
+                'The comparison this rests on: three trials of noise read a coherence near 1/3.');
+        end
+
+        function aPoolIsTheMeanOfItsMembersEachByItsOwnLag(testCase)
+        %APOOLISTHEMEANOFITSMEMBERSEACHBYITSOWNLAG  Two electrodes in
+        %   antiphase: their mean waveform is flat, but each follows the
+        %   flicker in full.
+            theta = 2 * pi * (0:7) / 8;
+            EEG = fixture(3, [theta; theta + pi], theta, ones(1, 8), {'Bin1'}, {'C1', 'C2'});
+            m = measure(EEG, '{C1 C2}', '');
+
+            testCase.verifyEqual(m.inPhaseAmplitude, 3, 'RelTol', 1e-3);
+            testCase.verifyLessThan(m.amplitude, 1e-6);
+        end
+
+        function aRejectedTrialIsLeftOut(testCase)
+            theta = 2 * pi * (0:7) / 8;
+            EEG = fixture(3, theta + 0.7, theta, ones(1, 8), {'Bin1'});
+            want = measure(EEG, 'C1', '');
+            EEG.data(:, :, end + 1) = NaN;
+            EEG.bindesc.trials = 1:9;
+            got = measure(EEG, 'C1', '');
+
+            testCase.verifyEqual(got.inPhaseAmplitude, want.inPhaseAmplitude, 'AbsTol', 1e-12);
+        end
+
+        function whereTheLagCameFromIsKept(testCase)
+            theta = 2 * pi * (0:3) / 4;
+            EEG = fixture(3, [theta theta], [theta theta], [1 1 1 1 2 2 2 2], {'Task images', 'Rest'});
+            result = SpectralMeasure(EEG, options('C1', 'PD', 'Task images'));
+
+            testCase.verifyEqual(result.etc.alz.spectralMeasure.inPhaseLagBins, {'Task images'});
+            testCase.verifyEqual(result.etc.alz.spectralMeasure.inPhaseLagTrials, 4);
+        end
+
+        function aBinThatIsNotThereIsRefused(testCase)
+            theta = 2 * pi * (0:3) / 4;
+            EEG = fixture(3, theta, theta, ones(1, 4), {'Bin1'});
+            testCase.verifyError(@() SpectralMeasure(EEG, options('C1', 'PD', 'Nope')), ...
+                'Alakazam:SpectralMeasure');
+        end
+
+        function withoutAReferenceThereIsNone(testCase)
+            theta = 2 * pi * (0:3) / 4;
+            EEG = fixture(3, theta, theta, ones(1, 4), {'Bin1'});
+            result = SpectralMeasure(EEG, options('C1', '', ''));
+
+            testCase.verifyTrue(all(isnan(result.spectralMeasures{1}.inPhaseAmplitude(:))));
+        end
+
+        function theCsvCarriesItOnlyWithAReference(testCase)
+            theta = 2 * pi * (0:3) / 4;
+            EEG = fixture(3, theta, theta, ones(1, 4), {'Bin1'});
+            folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+
+            for ref = {'PD', ''}
+                result = SpectralMeasure(EEG, options('C1', ref{1}, ''));
+                file = fullfile(folder, sprintf('spectral-%d.csv', isempty(ref{1})));
+                exportSpectralCSV(struct('subject', 'S1', 'datasetType', 'subject', 'group', '', ...
+                    'person', 'S1', 'session', '', 'EEG', result), file);
+                types = readtable(file, 'TextType', 'char').measure_type;
+                testCase.verifyEqual(any(strcmp(types, 'in_phase_amplitude')), ~isempty(ref{1}), ...
+                    sprintf('Reference "%s".', ref{1}));
+            end
+        end
+    end
+end
+
+% ======================================================================= %
+function EEG = fixture(amp, phases, refPhases, binOf, binLabels, channels)
+%FIXTURE  Epochs of one second at 250 Hz: each channel a 10 Hz cosine of
+%   amplitude AMP (one value, or one per trial) and phase PHASES (channels x
+%   trials), beside a reference, PD, at phase REFPHASES. Trial k falls in bin
+%   BINOF(k), labelled from BINLABELS.
+    if nargin < 6
+        channels = {'C1'};
+    end
+    srate = 250;
+    t = (0:srate - 1) / srate;
+    nT = numel(refPhases);
+    if isscalar(amp)
+        amp = repmat(amp, 1, nT);
+    end
+    data = zeros(numel(channels) + 1, srate, nT);
+    for k = 1:nT
+        for c = 1:numel(channels)
+            data(c, :, k) = amp(k) * cos(2 * pi * 10 * t + phases(c, k));
+        end
+        data(end, :, k) = cos(2 * pi * 10 * t + refPhases(k));
+    end
+    bindesc = struct('index', {}, 'label', {}, 'trials', {});
+    for b = 1:numel(binLabels)
+        bindesc(b) = struct('index', b, 'label', binLabels{b}, 'trials', find(binOf == b));
+    end
+    EEG = struct('DataFormat', 'EPOCHED', 'srate', srate, ...
+        'chanlocs', struct('labels', [channels, {'PD'}]), 'data', data, 'bindesc', bindesc);
+end
+
+function opts = options(channels, ref, lagBins)
+    opts = struct('rows', {{struct('label', 'R', 'freq', '10', 'channels', channels)}}, ...
+        'fundamentals', '', 'refChannel', ref, 'method', 'Hann', 'tapers', 3, ...
+        'snrNeighbours', 10, 'snrGuard', 1, 'inPhaseLagBins', lagBins);
+end
+
+function m = measure(EEG, channels, lagBins)
+%MEASURE  The one row's result, measured against PD.
+    result = SpectralMeasure(EEG, options(channels, 'PD', lagBins));
+    m = result.spectralMeasures{1};
+end

@@ -69,10 +69,21 @@ classdef SpectralMeasureDialogTest < matlab.unittest.TestCase
             testCase.verifyEmpty(crossf.MaxFreq);
             testCase.verifyEqual(crossf.WinSize, 510);
         end
+
+        function theInPhaseLagBinsAreKept(testCase)
+        %THEINPHASELAGBINSAREKEPT  A stored run's bins for the in-phase lag
+        %   come back from the dialog as they were, a template's cell array
+        %   of labels as the text the field shows.
+            s = testCase.stored(struct('Method', 'frames'), 'frames');
+            s.inPhaseLagBins = {'Task images'; 'Passive images'};
+            [~, lagBins] = testCase.runDialog(s);
+
+            testCase.verifyEqual(lagBins, 'Task images, Passive images');
+        end
     end
 
     methods (Access = private)
-        function crossf = runDialog(testCase, stored)
+        function [crossf, lagBins] = runDialog(testCase, stored)
             try
                 probe = uifigure('Visible', 'off');
                 delete(probe);
@@ -82,7 +93,7 @@ classdef SpectralMeasureDialogTest < matlab.unittest.TestCase
             timerObj = timer('StartDelay', 4, 'TimerFcn', @(~, ~) pressOK());
             cleanup = onCleanup(@() cleanupTimer(timerObj));
             start(timerObj);
-            [~, ~, ~, ~, ~, ~, ~, crossf] = SpectralMeasureDialog( ...
+            [~, ~, ~, ~, ~, ~, ~, crossf, lagBins] = SpectralMeasureDialog( ...
                 struct('labels', {'Oz', 'Photodiode'}), stored);
             clear cleanup;
         end

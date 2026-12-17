@@ -8,6 +8,17 @@ bar. Dates are those of the tag.
 
 ### Added
 
+- **Spectral Measure reports the in-phase amplitude to the reference.**
+  Coherence, ITC and evoked power rise as the trials fall, so a bin of 18
+  trials cannot be compared with one of 1269 on them. The in-phase amplitude
+  turns each trial by the reference's phase in that trial and projects it on
+  the channel's own lag behind the reference: activity that does not follow
+  the reference averages to zero, whatever the number of trials, and a value
+  is in µV. Each channel's lag comes from every trial, or from the bins named
+  in **In-phase lag from bins**; a pool averages its members, each by its own
+  lag. It is in the CSV as `in_phase_amplitude`, in the report with a
+  paragraph on where the lag came from, and on the plot. This is the
+  measure of the GradCPT scripts' `MEASURE = 'ipa'`.
 - **The photodiode keeps its own axis in the continuous view.** A channel
   called Photodiode, in any case, is no longer magnified with the EEG: its
   row spans **Photodiode y-axis range**, a new Graphics setting, in its own

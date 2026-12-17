@@ -14,8 +14,10 @@ function exportSpectralCSV(entries, targetFile)
 %   One row per (dataset x frequency x bin x channel x measure type), columns
 %   dataset,dataset_type,group,person_id,session,bin,channel,frequency_label,
 %   frequency_hz,reference,measure_type,value. measure_type is power /
-%   amplitude / snr / itc / phase (always) and coherence / phaselag (only
-%   when the frequency was measured against a reference channel). A band row
+%   amplitude / snr / itc / phase (always) and coherence / phaselag /
+%   in_phase_amplitude (only when the frequency was measured against a
+%   reference channel; in_phase_amplitude only from a node made since it
+%   existed, which carries .inPhaseAmplitude). A band row
 %   ("lo .. hi") has one measure_type instead, induced_power, and its
 %   frequency_hz is the band's centre (a subject's own when the band follows
 %   a peak() fundamental). So every
@@ -53,6 +55,7 @@ function writeEntry(fid, entry)
         freqField  = sprintf('%.6g', m.freq);
         refField   = csvField(m.refChannel);
         hasRef     = ~isempty(strtrim(char(string(m.refChannel))));
+        hasInPhase = hasRef && isfield(m, 'inPhaseAmplitude');
         nBins      = size(m.power, 2);
         isBand     = isfield(m, 'band') && ~isempty(m.band);
 
@@ -74,6 +77,9 @@ function writeEntry(fid, entry)
                 if hasRef
                     writeRow(fid, prefix, 'coherence', m.coherence(c, b));
                     writeRow(fid, prefix, 'phaselag',  m.phaselag(c, b));
+                end
+                if hasInPhase
+                    writeRow(fid, prefix, 'in_phase_amplitude', m.inPhaseAmplitude(c, b));
                 end
             end
         end

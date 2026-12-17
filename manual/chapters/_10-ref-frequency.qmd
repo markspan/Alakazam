@@ -206,6 +206,7 @@ responses (SSVEP) and rapid invisible frequency tagging (RIFT)
 | **ITC** | inter-trial phase coherence, $\lvert \frac{1}{N}\sum_n X_n/\lvert X_n\rvert \rvert$, between 0 and 1 [@tallonbaudry1996; @lachaux1999] |
 | **phase** | the angle of the evoked coefficient, measured from the event (time zero), as FieldTrip measures it |
 | **coherence**, **phase lag** | magnitude-squared coherence and cross phase to a reference channel such as a photodiode |
+| **in-phase amplitude** | how much of the response follows the reference channel, in the units of the amplitude, without the rise with few trials that coherence, ITC and evoked power share (see below) |
 
 : What Spectral Measure reports. {#tbl-spectralmeasure-quantities}
 
@@ -293,7 +294,8 @@ in the test suite and agrees with it to rounding.
 |----------------------------------|--------------|-------------------------------------------------------|
 | **Fundamentals** | | `let` lines naming the base frequencies, or reading one per dataset with `peak()` or `cog()`. |
 | rows: **Label**, **Frequency**, **Channels** | | A frequency expression, or a band `lo .. hi`, and the channels to measure; `{Pz POz}` pools. |
-| **Reference channel** | none | The channel coherence and phase lag are computed against. |
+| **Reference channel** | none | The channel coherence, phase lag and in-phase amplitude are computed against. |
+| **In-phase lag from bins** | every trial | The bins each channel's lag behind the reference is read from, for the in-phase amplitude; several are separated by commas. |
 | **Taper method**, **Multitaper tapers** | Hann, 3 | A single Hann taper, or DPSS multitapers, which average over *K* tapers to reduce variance. |
 | **SNR neighbour bins**, **SNR guard bins** | 10, 1 | How many frequency bins on each side form the noise estimate, and how many next to the frequency are skipped. |
 | **Coherence estimator** | Frame-averaged | See below. |
@@ -320,6 +322,32 @@ single-channel quantities do not.
   used [@dimigen2025], and can only report frequencies inside its band.
   Rejected trials are left out before the call, as the other estimators
   leave them out.
+
+**In-phase amplitude.** Coherence, ITC and the evoked power all rise as the
+trials fall, by about $1/N$ by chance alone, so a bin of 18 trials before an
+error cannot be compared on them with a bin of 1269 before a correct
+response. The in-phase amplitude can. Each trial's coefficient $X$ is turned
+by the reference's phase in that trial, $z = X \bar{R} / \lvert R \rvert$,
+which takes out where in its cycle the flicker happened to be. Each channel
+has one lag behind the reference, the angle of the mean $z$, and the in-phase
+amplitude is the mean over a bin's trials of the real part of $z$ turned back
+by that lag, scaled as the amplitude is, so that a sinusoid of $A$ µV that
+follows the reference reads $A$. Activity that does not follow the reference
+has no preferred phase, so it averages to zero instead of adding to the
+value, whatever the number of trials, and a single epoch has a value of its
+own. A response that keeps its lag counts in full; one that drifts from it
+counts by the cosine of the drift.
+
+The lag is a property of the channel, not of a condition, and the same lag is
+used in every bin. By default it is read from every trial of the dataset;
+**In-phase lag from bins** reads it from the bins named, such as the task's
+images, where the response is clear. A pool's in-phase amplitude is the mean
+of its members', each turned by its own lag: electrodes a few centimetres
+apart can be well out of phase at 60 Hz, and their mean waveform would cancel.
+**Equalise trials** does not apply, as there is no bias to even out. This is
+the in-phase amplitude of the GradCPT analysis scripts (`MEASURE = 'ipa'`),
+except that it uses the row's taper, as the amplitude does, where those use
+none. The report says where each recording's lag was read from.
 
 The report states which estimator was used. **Spectral & Report** on the
 **Export/Report** tab collects every Spectral Measure result into a CSV and

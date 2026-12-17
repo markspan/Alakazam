@@ -22,6 +22,37 @@ function [EEG, options] = SpectralMeasure(input, varargin)
 %     * coherence / phaselag -- magnitude-squared coherence and cross phase
 %       to the reference channel (e.g. a photodiode), pooled over trials;
 %       NaN when no reference is set.
+%     * inPhaseAmplitude -- the in-phase amplitude (uV) to the reference:
+%       how much of the response follows the reference, unbiased by the
+%       number of trials. NaN when no reference is set. See below.
+%
+%   IN-PHASE AMPLITUDE, for comparing bins that hold different numbers of
+%   trials. Coherence, phase locking and the evoked power all rise as the
+%   trials fall, about 1/N by chance, so 18 trials before an error and 1269
+%   before a correct response cannot be compared on them. Each trial's
+%   coefficient X is turned by the reference's phase in that trial,
+%   z = X conj(R) / |R|, which takes out where in its cycle the flicker
+%   happened to be. Each channel has one lag behind the reference, the
+%   angle of the mean z, and the in-phase amplitude is the mean over the
+%   bin's trials of the real part of z turned back by that lag, scaled
+%   like the amplitude (2 / sum(taper), so a sinusoid of A uV that follows
+%   the reference reads A). Noise has no preferred phase, so it averages to
+%   zero instead of adding to the value, whatever the number of trials; one
+%   epoch has a value of its own. A response that keeps its lag counts in
+%   full, one that drifts from it counts by the cosine of the drift.
+%     THE LAG comes from every trial of the dataset, or from the bins named in
+%   options.inPhaseLagBins ("Task images", or several separated by commas),
+%   and the same lag is used in every bin. The lag of a channel is a
+%   property of the channel, not of a condition: take it from trials where
+%   the response is clear. A pool's value is the mean of its members' own
+%   in-phase amplitudes, each turned by its own lag, since electrodes a few
+%   centimetres apart can be well out of phase at 60 Hz and their mean
+%   waveform would cancel. Equalise trials does not apply: there is no
+%   bias to even out. The lag of each row's channels is kept as
+%   .inPhaseLag (radians, nChan x 1).
+%     This is the measure of gcpt_5_extract_DVs (MEASURE = 'ipa'), with one
+%   difference: that script uses no taper, this uses the row's taper
+%   (Hann, or the first Slepian), as the amplitude does.
 %
 %   Frequencies are written as expressions over named fundamentals (see
 %   spectralFreqSpecs): a "let f1 = 63" block plus rows like f1, 2*f1 (a
@@ -122,8 +153,9 @@ function [EEG, options] = SpectralMeasure(input, varargin)
 %   The epoched data passes through unchanged; the result adds
 %   EEG.spectralMeasures (1xN cell of scalar structs, mirroring
 %   EEG.measurements: .label, .freq, .channels, .refChannel, and
-%   .power/.amplitude/.snr/.itc/.phase/.coherence/.phaselag as nChan x nBins
-%   matrices, and .band ([lo hi] Hz, [] for a single frequency) and
+%   .power/.amplitude/.snr/.itc/.phase/.coherence/.phaselag/.inPhaseAmplitude
+%   as nChan x nBins matrices, .inPhaseLag (nChan x 1), and .band ([lo hi] Hz,
+%   [] for a single frequency) and
 %   .inducedPower (a band row's measure, NaN otherwise)), plus EEG.spectrum / EEG.specFreqs (a per-channel evoked
 %   amplitude spectrum, for SpectralMeasureView). Persisted, replayable,
 %   Apply-to-All-able and grand-average-able like any transform.
@@ -155,7 +187,7 @@ if ~isfield(input, 'DataFormat') || ~strcmpi(input.DataFormat, 'EPOCHED')
 end
 if interactive
     stored = TransformSettings.get('SpectralMeasure');
-    [rows, fundamentals, refChannel, method, nTapers, snrN, snrGuard, crossf] = ...
+    [rows, fundamentals, refChannel, method, nTapers, snrN, snrGuard, crossf, lagBins] = ...
         SpectralMeasureDialog(input.chanlocs, stored);
     if isempty(rows)
         % OPTIONS (the second declared output) must still be assigned:
@@ -168,7 +200,8 @@ if interactive
     end
     options = struct('rows', {rows}, 'fundamentals', fundamentals, ...
         'refChannel', refChannel, 'method', method, 'tapers', nTapers, ...
-        'snrNeighbours', snrN, 'snrGuard', snrGuard, 'crossf', crossf);
+        'snrNeighbours', snrN, 'snrGuard', snrGuard, 'crossf', crossf, ...
+        'inPhaseLagBins', lagBins);
     TransformSettings.set('SpectralMeasure', options);
 else
     if ~isstruct(opts) || ~isfield(opts, 'rows')
@@ -201,6 +234,7 @@ method       = TransTools.FieldOr(options, 'method', 'Hann');
 nTapers      = TransTools.FieldOr(options, 'tapers', 3);
 snrN         = TransTools.FieldOr(options, 'snrNeighbours', 10);
 snrGuard     = TransTools.FieldOr(options, 'snrGuard', 1);
+lagLabels    = binList(TransTools.FieldOr(options, 'inPhaseLagBins', ''));
 crossf       = TransTools.FieldOr(options, 'crossf', struct('enabled', false));
 crossf.enabled = logical(TransTools.FieldOr(crossf, 'enabled', false));
 cohMethod    = coherenceMethodOf(options, crossf);
@@ -294,6 +328,12 @@ end
 
 nBins = numel(EEG.bindesc);
 
+% The trials each channel's in-phase lag is read from (see IN-PHASE AMPLITUDE).
+lagTrials = [];
+if ~isempty(refIdx)
+    lagTrials = trialsOfBins(EEG, lagLabels, 'The in-phase lag');
+end
+
 %% Per-row computation
 % crossfCache: keyed by "<channel members>_<bin>", shared across every row
 % in this call, since several rows commonly name the same channel (e.g.
@@ -333,7 +373,7 @@ for w = 1:numel(rows)
             nBins, t, tapers, df, nyq);
     else
         measurements{w} = computeRow(EEG, rows{w}, freqHz(w), allLabels, refIdx, ...
-            nBins, t, df, nyq, tapers, snrN, snrGuard, crossf, crossfCache, abs(toneHz), trialDraws);
+            nBins, t, df, nyq, tapers, snrN, snrGuard, crossf, crossfCache, abs(toneHz), trialDraws, lagTrials);
     end
 end
 EEG.spectralMeasures = measurements;
@@ -350,15 +390,17 @@ for k = 1:numel(fundNames)
 end
 EEG.etc.alz.spectralMeasure = struct('options', options, 'phaseReference', phaseReference, ...
     'trialCounts', trialCounts, 'equalisedTo', nEqual * ~isempty(trialDraws), ...
-    'fundamentalsHz', fundStruct, 'peaks', peaks);
+    'fundamentalsHz', fundStruct, 'peaks', peaks, ...
+    'inPhaseLagBins', {lagLabels}, 'inPhaseLagTrials', numel(lagTrials));
 
 %% Evoked amplitude spectrum per channel x bin, for the view
 [EEG.spectrum, EEG.specFreqs] = evokedSpectrum(EEG, tapers(:, 1), df);
 end
 
 % ======================================================================= %
-function m = computeRow(EEG, row, fHz, allLabels, refIdx, nBins, t, df, nyq, tapers, snrN, snrGuard, crossf, crossfCache, rowFreqs, trialDraws)
-%COMPUTEROW  All metrics for one frequency row, per channel x bin.
+function m = computeRow(EEG, row, fHz, allLabels, refIdx, nBins, t, df, nyq, tapers, snrN, snrGuard, crossf, crossfCache, rowFreqs, trialDraws, lagTrials)
+%COMPUTEROW  All metrics for one frequency row, per channel x bin. LAGTRIALS
+%   are the trials each channel's in-phase lag is read from.
     specs = measureChannelSpecs(row.channels, allLabels, row.label);
     nCh = numel(specs);
 
@@ -380,12 +422,27 @@ function m = computeRow(EEG, row, fHz, allLabels, refIdx, nBins, t, df, nyq, tap
     power = nan(nCh, nBins); amplitude = nan(nCh, nBins); snr = nan(nCh, nBins);
     itc = nan(nCh, nBins); phase = nan(nCh, nBins);
     coherence = nan(nCh, nBins); phaselag = nan(nCh, nBins);
+    inPhase = nan(nCh, nBins); inPhaseLag = nan(nCh, 1);
 
     % Taper 0 (the first Slepian / the Hann window) is the one with real
     % coherent gain, so it carries the calibrated amplitude; sum() of the
     % higher DPSS tapers is ~0, so they are used only through magnitude/ratio
     % measures (SNR, ITC, coherence) where the taper scale cancels.
     coh1 = 2 / sum(tapers(:, 1));
+
+    % Each electrode's lag behind the reference, from the lag trials, for the
+    % in-phase amplitude; a pool's members each keep their own.
+    lagOf = nan(1, numel(allLabels));
+    if ~isempty(refIdx)
+        unitRef = referencePhasors(EEG, refIdx, lagTrials, fUse, t, tapers(:, 1));
+        for member = unique([specs.members])
+            z = TransTools.Tdft(poolWave(EEG, member, lagTrials), fUse, t, tapers(:, 1)) .* unitRef;
+            lagOf(member) = angle(mean(z, 'omitnan'));
+        end
+        for c = 1:nCh
+            inPhaseLag(c) = angle(mean(exp(1i * lagOf(specs(c).members)), 'omitnan'));
+        end
+    end
 
     for b = 1:nBins
         trials = TransTools.BinTrials(EEG, b);
@@ -402,6 +459,7 @@ function m = computeRow(EEG, row, fHz, allLabels, refIdx, nBins, t, df, nyq, tap
             if strcmp(crossf.Method, 'window')
                 Xref = TransTools.Tdft(Vref, fUse, t, tapers);        % K x nT (raw)
             end
+            unitRefBin = referencePhasors(EEG, refIdx, trials, fUse, t, tapers(:, 1));
         end
         % The subsets of this bin's trials to average over (see the note where
         % trialDraws is made); by default the one set of them all. A colon on
@@ -454,6 +512,20 @@ function m = computeRow(EEG, row, fHz, allLabels, refIdx, nBins, t, df, nyq, tap
                         coherence(c, b) = mean(cohs);
                         phaselag(c, b) = angle(mean(exp(1i * lags)));
                 end
+                % In-phase amplitude: every trial, no subsets, as it has no
+                % trial-count bias to even out. Each member by its own lag.
+                members = specs(c).members;
+                perMember = nan(1, numel(members));
+                for j = 1:numel(members)
+                    if isscalar(members)
+                        Xm = X(1, :);    % the electrode's own, computed above
+                    else
+                        Xm = TransTools.Tdft(poolWave(EEG, members(j), trials), fUse, t, tapers(:, 1));
+                    end
+                    z = Xm .* unitRefBin * exp(-1i * lagOf(members(j)));
+                    perMember(j) = coh1 * mean(real(z), 'omitnan');
+                end
+                inPhase(c, b) = mean(perMember, 'omitnan');
             end
         end
     end
@@ -463,7 +535,30 @@ function m = computeRow(EEG, row, fHz, allLabels, refIdx, nBins, t, df, nyq, tap
     m = struct('label', row.label, 'freq', fHz, 'channels', {{specs.label}}, ...
         'refChannel', ref, 'power', power, 'amplitude', amplitude, 'snr', snr, ...
         'itc', itc, 'phase', phase, 'coherence', coherence, 'phaselag', phaselag, ...
-        'band', [], 'inducedPower', nan(nCh, nBins));
+        'band', [], 'inducedPower', nan(nCh, nBins), ...
+        'inPhaseAmplitude', inPhase, 'inPhaseLag', inPhaseLag);
+end
+
+function unit = referencePhasors(EEG, refIdx, trials, fHz, t, taper)
+%REFERENCEPHASORS  conj(R) / |R| for each of TRIALS (1 x nT): the reference's
+%   coefficient at FHZ turned into a unit phasor, which a channel's coefficient
+%   is multiplied by to take out the reference's phase in that trial. A trial
+%   in which the reference has no signal at FHZ (a rejected, NaN trial, or a
+%   flat one) has no phase to take out, and is NaN.
+    R = TransTools.Tdft(poolWave(EEG, refIdx, trials), fHz, t, taper);
+    unit = conj(R) ./ abs(R);
+    unit(~(abs(R) > 0)) = NaN;
+end
+
+function labels = binList(value)
+%BINLIST  Bin labels from a text of labels separated by commas ("Task images,
+%   Rest"), or from a cell array of them; {} when there are none.
+    if iscell(value)
+        labels = cellfun(@(v) strtrim(char(string(v))), value(:)', 'UniformOutput', false);
+    else
+        labels = strtrim(strsplit(char(string(value)), ','));
+    end
+    labels = labels(~cellfun(@isempty, labels));
 end
 
 function m = computeBandRow(EEG, row, band, allLabels, nBins, t, tapers, df, nyq)
@@ -521,7 +616,8 @@ function m = bandResult(row, band, specs, ref, nBins)
     m = struct('label', row.label, 'freq', mean(band), 'channels', {{specs.label}}, ...
         'refChannel', ref, 'power', blank, 'amplitude', blank, 'snr', blank, ...
         'itc', blank, 'phase', blank, 'coherence', blank, 'phaselag', blank, ...
-        'band', band, 'inducedPower', blank);
+        'band', band, 'inducedPower', blank, ...
+        'inPhaseAmplitude', blank, 'inPhaseLag', nan(nCh, 1));
 end
 
 function P = inducedSpectrum(EEG, members, trials, freqs, t, tapers)

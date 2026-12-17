@@ -286,6 +286,11 @@
         if ~isempty(note)
             methodNote = {note};
         end
+        % How the in-phase amplitude was computed, and where its lag came from.
+        inPhase = ReportSections.inPhaseMethodText(entries);
+        if ~isempty(inPhase)
+            methodNote{end + 1} = inPhase;
+        end
         % RESS components, when a Spectral Measure row reads one: how they were
         % made, and each one's null (see ressSection).
         ress = ReportSections.ressSection(entries);
@@ -375,6 +380,9 @@ function blocks = spectralBlocks(EEG)
             types = {'induced_power'};   % a band row's one measure, as the CSV writes it
         elseif ~isempty(strtrim(char(string(m.refChannel))))
             types = [types, {'coherence', 'phaselag'}]; %#ok<AGROW>
+            if isfield(m, 'inPhaseAmplitude')   % as the CSV decides it
+                types = [types, {'in_phase_amplitude'}]; %#ok<AGROW>
+            end
         end
         blocks(end + 1) = struct('label', char(string(m.label)), 'measureTypes', {types}); %#ok<AGROW>
     end

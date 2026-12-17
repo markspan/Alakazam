@@ -103,6 +103,9 @@ classdef SpectralMeasureView < AlakazamView
                         txt = char(string(m.label));
                     else
                         txt = sprintf('%s\\newlineSNR %.2g', char(string(m.label)), m.snr(c, this.CurrentBin));
+                        if isfield(m, 'inPhaseAmplitude') && ~isempty(strtrim(char(string(m.refChannel))))
+                            txt = sprintf('%s\\newlinein-phase %.3g', txt, m.inPhaseAmplitude(c, this.CurrentBin));
+                        end
                     end
                 end
                 text(ax, fmark, top, ['  ' txt], "Color", [0.25 0.42 0.63], ...

@@ -1,4 +1,4 @@
-function [rows, fundamentals, refChannel, method, nTapers, snrN, snrGuard, crossf] = ...
+function [rows, fundamentals, refChannel, method, nTapers, snrN, snrGuard, crossf, lagBins] = ...
         SpectralMeasureDialog(chanlocs, stored)
 %SPECTRALMEASUREDIALOG  Modal editor for SpectralMeasure's settings: a table
 %   of named frequency rows (Label, Frequency expression, Channels), plus the
@@ -18,14 +18,15 @@ function [rows, fundamentals, refChannel, method, nTapers, snrN, snrGuard, cross
 %   'newcrossf', the older .enabled flag (true for newcrossf), and
 %   .WinSize/.PadRatio/.TimesOut/.MinFreq/.MaxFreq/.TimeStart/.TimeStop --
 %   see SpectralMeasure's own header comment for what each means and which
-%   method uses which); or
+%   method uses which) and LAGBINS (the bins each channel's in-phase lag
+%   is read from, labels separated by commas, '' for every trial); or
 %   [] / '' on Cancel, the same "empty means cancel" contract
 %   MeasureDialog/GrandAverageDialog use.
     METHOD_CHOICES = {'Hann', 'Multitaper'};
     COLUMN_NAMES   = {'Label', 'Frequency', 'Channels'};
     COLUMN_WIDTHS  = {'2x', '3x', '4x'};
 
-    rows = []; fundamentals = ''; refChannel = ''; method = 'Hann';
+    rows = []; fundamentals = ''; refChannel = ''; method = 'Hann'; lagBins = '';
     nTapers = 3; snrN = 10; snrGuard = 1;               % returned only on OK
     crossf = struct('enabled', false, 'Method', 'frames');
     allLabels = string({chanlocs.labels});
@@ -34,7 +35,7 @@ function [rows, fundamentals, refChannel, method, nTapers, snrN, snrGuard, cross
     % Seed from STORED (or sensible first-run defaults).
     seedRows = {{'f1', 'f1', ''}};
     seedFund = 'let f1 = 60';
-    seedRef = ''; seedMethod = 'Hann'; seedTapers = 3; seedN = 10; seedGuard = 1;
+    seedRef = ''; seedMethod = 'Hann'; seedTapers = 3; seedN = 10; seedGuard = 1; seedLagBins = '';
     % A first run offers the frame-averaged coherence; a stored run keeps the
     % method it was made with (an older one that has only the enabled flag was
     % newcrossf when it was on and the single window when it was off).
@@ -58,6 +59,7 @@ function [rows, fundamentals, refChannel, method, nTapers, snrN, snrGuard, cross
             char(string(r.channels))}, storedRows, 'UniformOutput', false);
         seedFund   = getField(stored, 'fundamentals', seedFund);
         seedRef    = getField(stored, 'refChannel', '');
+        seedLagBins = lagBinsText(getField(stored, 'inPhaseLagBins', ''));
         seedMethod = getField(stored, 'method', 'Hann');
         seedTapers = getField(stored, 'tapers', 3);
         seedN      = getField(stored, 'snrNeighbours', 10);
@@ -93,8 +95,10 @@ function [rows, fundamentals, refChannel, method, nTapers, snrN, snrGuard, cross
         '(a peak under 1.5x the 1/f background, or ", above 2" for another threshold, gives the range''s middle). ' ...
         '"Channels" blank = ' ...
         'every channel, a list = each separately, braces "{Pz POz}" = their mean. A ' ...
-        'Reference channel (e.g. a photodiode) adds coherence + phase-lag; leave it blank for ' ...
-        'power / SNR / phase-locking only.'], 'WordWrap', 'on');
+        'Reference channel (e.g. a photodiode) adds coherence + phase-lag and the in-phase amplitude, ' ...
+        'which, unlike coherence, does not rise as the trials fall; each channel''s lag behind the ' ...
+        'reference is read from every trial, or from the bins named under it. Leave the reference ' ...
+        'blank for power / SNR / phase-locking only.'], 'WordWrap', 'on');
 
     % Settings strip: fundamentals on the left, scalar controls on the right.
     settings = uigridlayout(outer, [1 2], 'ColumnWidth', {'1x', 340}, ...
@@ -105,10 +109,15 @@ function [rows, fundamentals, refChannel, method, nTapers, snrN, snrGuard, cross
     uilabel(fundGrid, 'Text', 'Fundamentals (one "let name = value" per line):');
     fundArea = uitextarea(fundGrid, 'Value', linesFromText(seedFund));
 
-    ctrl = uigridlayout(settings, [5 2], 'ColumnWidth', {150, '1x'}, ...
-        'RowHeight', repmat({'fit'}, 1, 5), 'Padding', [0 0 0 0], 'RowSpacing', 4);
+    ctrl = uigridlayout(settings, [6 2], 'ColumnWidth', {150, '1x'}, ...
+        'RowHeight', repmat({'fit'}, 1, 6), 'Padding', [0 0 0 0], 'RowSpacing', 4);
     uilabel(ctrl, 'Text', 'Reference channel:');
     refField = uieditfield(ctrl, 'text', 'Value', char(string(seedRef)), 'Placeholder', 'optional, e.g. PD');
+    uilabel(ctrl, 'Text', 'In-phase lag from bins:');
+    lagBinsField = uieditfield(ctrl, 'text', 'Value', seedLagBins, 'Placeholder', 'every trial', ...
+        'Tooltip', ['The bins each channel''s lag behind the reference is read from, separated by ' ...
+            'commas (e.g. Task images): trials where the response is clear. Blank reads it from ' ...
+            'every trial. The same lag is used in every bin.']);
     uilabel(ctrl, 'Text', 'Taper method:');
     methodDrop = uidropdown(ctrl, 'Items', METHOD_CHOICES, 'Value', pickChoice(seedMethod, METHOD_CHOICES));
     uilabel(ctrl, 'Text', 'Multitaper tapers (K):');
@@ -257,6 +266,7 @@ function [rows, fundamentals, refChannel, method, nTapers, snrN, snrGuard, cross
         rows = rowsFromData(data);
         fundamentals = fundText;
         refChannel = ref;
+        lagBins = strtrim(lagBinsField.Value);
         method = methodDrop.Value;
         nTapers = tapersField.Value;
         snrN = neighField.Value;
@@ -329,6 +339,7 @@ function [rows, fundamentals, refChannel, method, nTapers, snrN, snrGuard, cross
         file = struct('alakazamSpectral', true, 'version', 1, ...
             'fundamentals', textFromLines(fundArea.Value), ...
             'refChannel', strtrim(char(string(refField.Value))), ...
+            'inPhaseLagBins', strtrim(lagBinsField.Value), ...
             'method', methodDrop.Value, 'tapers', tapersField.Value, ...
             'snrNeighbours', neighField.Value, 'snrGuard', guardField.Value, ...
             'crossf', crossfFromFields(), 'rows', {rowStructs});
@@ -358,6 +369,7 @@ function [rows, fundamentals, refChannel, method, nTapers, snrN, snrGuard, cross
         table.Data = d;
         fundArea.Value = linesFromText(getField(raw, 'fundamentals', ''));
         refField.Value = char(string(getField(raw, 'refChannel', '')));
+        lagBinsField.Value = lagBinsText(getField(raw, 'inPhaseLagBins', ''));
         methodDrop.Value = pickChoice(getField(raw, 'method', 'Hann'), METHOD_CHOICES);
         tapersField.Value = getField(raw, 'tapers', 3);
         neighField.Value = getField(raw, 'snrNeighbours', 10);
@@ -412,6 +424,16 @@ function v = getField(s, name, default)
         v = s.(name);
     else
         v = default;
+    end
+end
+
+function text = lagBinsText(value)
+%LAGBINSTEXT  The in-phase lag's bins as the field shows them: labels
+%   separated by commas, from a text or from a cell array of labels.
+    if iscell(value)
+        text = strjoin(cellfun(@(v) strtrim(char(string(v))), value(:)', 'UniformOutput', false), ', ');
+    else
+        text = strtrim(char(string(value)));
     end
 end
 
