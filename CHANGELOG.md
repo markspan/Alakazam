@@ -8,6 +8,13 @@ bar. Dates are those of the tag.
 
 ### Added
 
+- **The photodiode keeps its own axis in the continuous view.** A channel
+  called Photodiode, in any case, is no longer magnified with the EEG: its
+  row spans **Photodiode y-axis range**, a new Graphics setting, in its own
+  units, or at 0, the default, fits its own range over the recording. The
+  view-on-screen baseline leaves it alone too, so its axis stays the same as
+  you scroll, and an overlaid recording's photodiode is drawn on the same
+  axis.
 - **AutoICA removes more than eye components, and can decompose the EOG
   channels.** Each ICLabel class (muscle, heart, line noise, channel noise,
   other) has a threshold of its own beside the eye's; 1, the default, removes

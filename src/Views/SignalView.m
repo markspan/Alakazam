@@ -44,6 +44,19 @@ classdef SignalView < AlakazamView
 %   The overlaid recording and the difference are centred the same way,
 %   each from its own samples.
 %
+%   A CHANNEL CALLED PHOTODIODE (any case) KEEPS ITS OWN AXIS. Its signal
+%   is in arbitrary units, often thousands of times an EEG channel's, and
+%   the question it answers (is the flicker there, did the screen change)
+%   does not change with the EEG's magnification. Its row spans
+%   graphics > signalPlot > photodiodeRange of its own units, centred on
+%   the middle of its range over the whole recording; 0 fits that range
+%   (0.1st to 99.9th percentile) into 90% of the row. The mag slider and
+%   the view-on-screen baseline leave it alone, so its axis is the same
+%   wherever the view is. Drawn alone, unstacked, it is drawn in its own
+%   units at a magnification of 1, and a range other than 0 sets the
+%   y-limits. The overlaid recording's photodiode uses the same axis, so
+%   the two line up; the difference keeps the scale, centred as any other.
+%
 %   Style follows the project standard: UpperCamelCase class and properties,
 %   lowerCamelCase methods, double quotes except where a char array is required
 %   by a graphics API (HG property names in some legacy calls, cursor/label).
@@ -109,6 +122,9 @@ classdef SignalView < AlakazamView
         ScaleBar                % line: the scale bar, an I of ScaleMicrovolts
         ScaleText               % text above it: how many microvolts it stands for
         ScaleMicrovolts = NaN   % what the scale bar stands for, in microvolts
+        PhotodiodeColumns       % 1 x nchan logical: the channels called Photodiode
+        PhotodiodeSpan          % 2 x nchan: each photodiode's 0.1st and 99.9th
+                                % percentile over the recording (NaN elsewhere)
     end
 
     properties (Access = private)
@@ -166,6 +182,7 @@ classdef SignalView < AlakazamView
             this.NumSamples = size(y, 1);
             this.Period     = median(diff(this.Time), "omitnan");
             this.ZoomDecay  = -log(this.NumSamples / 7); % zoom 0 -> N, zoom 1 -> ~7
+            [this.PhotodiodeColumns, this.PhotodiodeSpan] = photodiodeSpans(this.ChannelLabels, y);
 
             % Decimation engine and overlay data.
             this.Pyramid = MinMaxPyramid(this.Y);
@@ -331,8 +348,9 @@ classdef SignalView < AlakazamView
                 yVis = double(yEnv);
             end
 
-            % Each channel about its centre, magnified, in its lane. Dynamic
-            % stacking works out its offsets from what is in view already.
+            % Each channel about its centre, magnified, in its lane; a
+            % photodiode on its own fixed axis (laneScale). Dynamic stacking
+            % works out its offsets from what is in view already.
             if strcmp(this.Options.YLimMode, "dynamic") && ~isempty(this.Options.AutoStackSignals)
                 yVis = yVis * scaleValue;
                 [this.StackTick, this.StackOffset] = this.autoStack(yVis);
@@ -341,7 +359,8 @@ classdef SignalView < AlakazamView
             else
                 centre = this.channelCentres(this.Y, startIndex, endIndex, targetColumns, ...
                     this.RecordingCentre);
-                yVis = (yVis - centre) * scaleValue + this.StackTick;
+                [gain, centre] = this.laneScale(1:size(yVis, 2), scaleValue, centre, true);
+                yVis = (yVis - centre) .* gain + this.StackTick;
             end
 
             % Push data into the existing line objects (no re-creation).
@@ -801,6 +820,42 @@ classdef SignalView < AlakazamView
             centre(known) = atEdge(known);
         end
 
+        function [gain, centre] = laneScale(this, columns, scaleValue, centre, fixCentre)
+        %LANESCALE  The magnification of each of this recording's channels
+        %   COLUMNS, and what to take off them before it, given the mag
+        %   slider's SCALEVALUE and the CENTRE worked out for them.
+        %   Every channel gets SCALEVALUE and keeps its centre, except one
+        %   called Photodiode, which keeps its own axis (see the class
+        %   help): stacked, its row spans the photodiodeRange setting, or
+        %   90% of the row its own range when that is 0, and with FIXCENTRE
+        %   it is centred on the middle of its range over the recording
+        %   (the difference passes false, as it has a centre of its own).
+        %   Unstacked, it is drawn in its own units, a gain of 1.
+            gain = repmat(scaleValue, 1, numel(columns));
+            if isempty(this.PhotodiodeColumns)
+                return;
+            end
+            isDiode = this.PhotodiodeColumns(columns);
+            if ~any(isDiode)
+                return;
+            end
+            stacked = ~isempty(this.Options.AutoStackSignals) && strcmp(this.Options.YLimMode, "fixed");
+            if ~stacked
+                gain(isDiode) = 1;
+                return;
+            end
+            span = this.PhotodiodeSpan(:, columns(isDiode));
+            range = photodiodeRangeSetting();
+            if range > 0
+                gain(isDiode) = this.LaneSpacing / range;
+            else
+                gain(isDiode) = 0.9 * this.LaneSpacing ./ (span(2, :) - span(1, :));
+            end
+            if fixCentre
+                centre(isDiode) = mean(span, 1);
+            end
+        end
+
         function applyStackTicks(this)
         %APPLYSTACKTICKS  Label the y-axis with the (flipped) channel names.
             this.Axes.YTick = flip(this.StackTick);
@@ -820,8 +875,16 @@ classdef SignalView < AlakazamView
                     end
                     return;
                 end
-                if all(isfinite(this.FixedYLim)) && this.FixedYLim(2) > this.FixedYLim(1)
-                    set(this.Axes, "YLim", this.FixedYLim);
+                yl = this.FixedYLim;
+                % A photodiode drawn alone, in its own units: the range in
+                % the settings is its axis, about the middle of its signal.
+                range = photodiodeRangeSetting();
+                if isempty(this.Options.AutoStackSignals) && all(this.PhotodiodeColumns) && range > 0
+                    middle = mean(mean(this.PhotodiodeSpan, 1));
+                    yl = middle + [-1, 1] * range / 2;
+                end
+                if all(isfinite(yl)) && yl(2) > yl(1)
+                    set(this.Axes, "YLim", yl);
                 end
                 return;
             end
@@ -852,6 +915,12 @@ classdef SignalView < AlakazamView
             end
             yl = this.Axes.YLim;
             gain = this.ScaleSlider.Value;
+            if ~isempty(this.PhotodiodeColumns) && all(this.PhotodiodeColumns)
+                % Nothing on the plot follows the mag slider: the bar
+                % measures the photodiode's own fixed axis.
+                gains = this.laneScale(1, gain, 0, false);
+                gain = gains(1);
+            end
             plotPx = this.Axes.InnerPosition(4);
             barPx = this.ScaleAxes.InnerPosition(4);
             if ~(diff(yl) > 0) || ~(gain > 0) || plotPx <= 1 || barPx <= 1
@@ -971,7 +1040,8 @@ classdef SignalView < AlakazamView
                 y = double(env);
             end
             centre = this.channelCentres(o.Y, i0, i1, targetColumns, this.RecordingCentre(o.matched));
-            y = (y - centre) * scale + this.StackTick(o.matched);
+            [gain, centre] = this.laneScale(o.matched, scale, centre, true);
+            y = (y - centre) .* gain + this.StackTick(o.matched);
             for j = 1:numel(o.lines)
                 set(o.lines(j), "XData", x, "YData", y(:, j));
             end
@@ -1009,7 +1079,8 @@ classdef SignalView < AlakazamView
                 yd = double(env);
             end
             centre = this.channelCentres(d, 1, numel(idx), targetColumns, this.RecordingCentre(o.matched));
-            yd = (yd - centre) * scale + this.StackTick(o.matched);
+            gain = this.laneScale(o.matched, scale, centre, false);
+            yd = (yd - centre) .* gain + this.StackTick(o.matched);
             set(this.Lines, "XData", xVis, "YData", blank);   % lanes without a partner
             for j = 1:numel(o.matched)
                 set(this.Lines(o.matched(j)), "XData", x, "YData", yd(:, j));
@@ -1342,5 +1413,46 @@ function px = widestScreen()
         px = max(monitors(:, 3));
     catch
         % No display information: the axes' own width is used alone.
+    end
+end
+
+function [isDiode, span] = photodiodeSpans(labels, y)
+%PHOTODIODESPANS  Which of the channels LABELS are called Photodiode (any
+%   case), and the 0.1st and 99.9th percentile of each over the recording Y
+%   (samples x channels), as a 2 x nchan array, NaN for the other channels.
+%   Percentiles rather than the extremes, so a spike at the start of the
+%   recording does not squash the flicker; a flat channel gets one unit.
+    isDiode = reshape(strcmpi(strtrim(string(labels)), "photodiode"), 1, []);
+    span = nan(2, numel(labels));
+    for c = find(isDiode)
+        v = sort(y(isfinite(y(:, c)), c));
+        if isempty(v)
+            span(:, c) = [0; 1];
+            continue;
+        end
+        n = numel(v);
+        lo = v(max(1, ceil(0.001 * n)));
+        hi = v(max(1, min(n, floor(0.999 * n))));
+        if ~(hi > lo)
+            lo = v(1);
+            hi = v(end);
+        end
+        if ~(hi > lo)
+            lo = lo - 0.5;
+            hi = hi + 0.5;
+        end
+        span(:, c) = [lo; hi];
+    end
+end
+
+function range = photodiodeRangeSetting()
+%PHOTODIODERANGESETTING  The photodiode's axis range from the settings
+%   (graphics > signalPlot > photodiodeRange), 0 meaning fit its own range.
+%   Anything that is not a positive number, as from a hand-edited settings
+%   file, counts as 0.
+    value = AlakazamSettings.get('graphics', 'signalPlot', 'photodiodeRange');
+    range = 0;
+    if isnumeric(value) && isscalar(value) && isfinite(value) && value > 0
+        range = double(value);
     end
 end
