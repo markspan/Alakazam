@@ -9,7 +9,7 @@
 # the denominator, which keeps the proportion exact rather than an
 # average of per-bin proportions.
 flag <- qual %>%
-  group_by(dataset, channel) %>%
+  group_by(dataset, channel, channel_group) %>%
   summarise(n_flagged = sum(n_flagged, na.rm = TRUE),
             n_trials = sum(n_trials, na.rm = TRUE), .groups = "drop") %>%
   mutate(pct = ifelse(n_trials > 0, 100 * n_flagged / n_trials, NA_real_))
@@ -38,9 +38,13 @@ if (nrow(flag) == 0 || sum(flag$n_flagged, na.rm = TRUE) == 0) {
   cat(as_raw_html(apa_gt(worst, "Most Frequently Flagged Channels")))
 
   # Peripherals are named rather than filtered out: their presence high
-  # in this table is expected and is not a fault in the recording.
+  # in this table is expected and is not a fault in the recording. The
+  # channel group is the one dataQualityMetrics records (type, or label),
+  # which also knows eye electrodes named by position (LO1, IO2) and a
+  # photodiode; the label match is kept for a label it has no rule for.
   periph <- flag %>%
-    filter(grepl("EOG|EKG|ECG|EMG|GSR|RESP|TRIG|STATUS|MISC", channel, ignore.case = TRUE),
+    filter(channel_group != "EEG" |
+             grepl("EOG|EKG|ECG|EMG|GSR|RESP|TRIG|STATUS|MISC", channel, ignore.case = TRUE),
            n_flagged > 0)
   if (nrow(periph) > 0) {
     cat(sprintf(paste0("\n%d of the rows above are peripheral channels (%s). An eye or ",

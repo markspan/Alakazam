@@ -114,6 +114,16 @@ bar. Dates are those of the tag.
 
 ### Fixed
 
+- **The data-quality report measures noise on the scalp channels.** The
+  per-trial noise was the mean over every channel, and the noise map put
+  every channel on one colour scale. A photodiode, whose units run to some
+  10^5, or the eye channels then set both on their own, and every scalp
+  channel came out the same colour. The noise map now shows the scalp EEG
+  channels only and names the channels it left out. The per-trial noise,
+  baseline outliers, the overview's median noise and SME, and the SME
+  figures use the scalp channels too. Eye electrodes named by their position
+  (LO1, IO2) count as eye channels. The quality CSV has a new
+  `channel_group` column (EEG, EOG or OTHER).
 - **Spectral Measure warns of unequal trial counts only where they matter.**
   A node of bands alone, such as alpha at each person's own frequency,
   printed that coherence and phase locking rise with fewer trials, though it

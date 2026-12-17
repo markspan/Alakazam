@@ -1,4 +1,15 @@
 
+# Noise is a scalp-channel measure (see dataQualityMetrics.m): an eye channel or a
+# photodiode is on another scale, and one of them in a median or on a colour scale
+# shared with the scalp sets the result on its own. A subject with no scalp channel at
+# all keeps every channel, as dataQualityMetrics does; an export from before
+# channel_group existed counts every channel as scalp, which is what it did then.
+if (!"channel_group" %in% names(qual)) qual$channel_group <- "EEG"
+qual <- qual %>%
+  group_by(dataset, session) %>%
+  mutate(scalp = channel_group == "EEG" | !any(channel_group == "EEG")) %>%
+  ungroup()
+
 # One row per subject: every subject_* column is constant within a dataset
 # (dataQualityMetrics computes them once per subject and exportDataQualityCSVs
 # repeats them onto every bin x channel row), so first() is exact here, not an
@@ -18,8 +29,8 @@ subj <- qual %>%
     n_discarded = first(subject_n_trials_rejected),
     n_kept = first(subject_n_trials_kept),
     n_truncated = first(subject_n_trials_truncated),
-    median_baseline_sd = median(baseline_sd_uv, na.rm = TRUE),
-    median_sme = median(sme_uv, na.rm = TRUE),
+    median_baseline_sd = median(baseline_sd_uv[scalp], na.rm = TRUE),
+    median_sme = median(sme_uv[scalp], na.rm = TRUE),
     .groups = "drop"
   ) %>%
   arrange(desc(pct_rejected))

@@ -249,6 +249,47 @@ classdef DataQualityTest < matlab.unittest.TestCase
             testCase.verifyEqual(unique([rejectedRows.baseline_outlier]), 0);
         end
 
+        function perTrialNoiseIsOverTheScalpChannelsOnly(testCase)
+        %PERTRIALNOISEISOVERTHESCALPCHANNELSONLY  A photodiode runs to some
+        %   10^5 units and an eye channel to hundreds of microvolts; in a mean
+        %   over every channel either one was the per-trial noise. Eye
+        %   electrodes named by position (LO1) count as eye channels too.
+            EEG = makeTestEEG('trials', 6, 'nbchan', 4, 'labels', {'Cz', 'Pz', 'LO1', 'Photodiode'});
+            preIdx = EEG.times < 0;
+            EEG.data(3, preIdx, :) = EEG.data(3, preIdx, :) + 300 * randn(1, sum(preIdx), 6);
+            EEG.data(4, preIdx, :) = EEG.data(4, preIdx, :) + 1e5 * randn(1, sum(preIdx), 6);
+
+            q = dataQualityMetrics(EEG);
+
+            scalpSd = squeeze(mean(std(EEG.data(1:2, preIdx, :), 0, 2), 1));
+            testCase.verifyEqual([q.byTrial.baseline_sd_uv], scalpSd', 'RelTol', 1e-10);
+            groups = {q.byBinChannel.channel_group};
+            testCase.verifyEqual(groups, {'EEG', 'EEG', 'EOG', 'OTHER'});
+        end
+
+        function theRecordedTypeDecidesTheChannelGroup(testCase)
+        %THERECORDEDTYPEDECIDESTHECHANNELGROUP  A type someone set is not
+        %   second-guessed from the label, the convention CHANNELGROUP keeps.
+            EEG = makeTestEEG('trials', 4, 'nbchan', 2, 'labels', {'Fp1', 'Photodiode'});
+            [EEG.chanlocs.type] = deal('EOG', 'EEG');
+
+            q = dataQualityMetrics(EEG);
+
+            testCase.verifyEqual({q.byBinChannel.channel_group}, {'EOG', 'EEG'});
+        end
+
+        function withNoScalpChannelEveryChannelCounts(testCase)
+        %WITHNOSCALPCHANNELEVERYCHANNELCOUNTS  An all-EOG dataset still has
+        %   a per-trial noise, over all of its channels, rather than none.
+            EEG = makeTestEEG('trials', 4, 'nbchan', 2, 'labels', {'VEOG', 'HEOG'});
+            preIdx = EEG.times < 0;
+
+            q = dataQualityMetrics(EEG);
+
+            allSd = squeeze(mean(std(EEG.data(:, preIdx, :), 0, 2), 1));
+            testCase.verifyEqual([q.byTrial.baseline_sd_uv], allSd', 'RelTol', 1e-10);
+        end
+
         % ---- SME -------------------------------------------------------
         function smeIsReadPerChannelAndBinFromTheAverage(testCase)
             EEG = makeTestEEG('trials', 8, 'nbchan', 2);
@@ -344,8 +385,9 @@ classdef DataQualityTest < matlab.unittest.TestCase
             testCase.verifyEqual(height(summary), expectedSummaryRows);
             testCase.verifyEqual(height(trials), expectedTrialRows);
             testCase.verifyEqual(sort(unique(summary.dataset))', ["s01", "s02"]);
-            testCase.verifyTrue(all(ismember({'pct_trials_rejected', 'sme_uv', 'baseline_sd_uv'}, ...
-                summary.Properties.VariableNames)));
+            testCase.verifyTrue(all(ismember({'channel_group', 'pct_trials_rejected', 'sme_uv', ...
+                'baseline_sd_uv'}, summary.Properties.VariableNames)));
+            testCase.verifyEqual(unique(summary.channel_group), "EEG");
         end
 
         function csvWritesMissingNumbersAsEmptyNotNaN(testCase)

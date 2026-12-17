@@ -1,11 +1,18 @@
 
 ```{r}
 #| label: channel-noise-map
+#| results: asis
 #| fig-height: 7
+# Scalp channels only. The colour is one scale for every cell, and an eye channel
+# (hundreds of uV on every blink) or a photodiode (not in uV at all) took that scale
+# for itself and left every scalp channel the same colour. The channels left out are
+# named under the map instead.
+#
 # Weighted by n_trials rather than a plain mean over bins: bins routinely differ in
 # trial count, and an unweighted mean would let a 12-trial bin count as heavily as a
 # 200-trial one when deciding whether a channel is mostly gone.
 chan <- qual %>%
+  filter(scalp) %>%
   group_by(dataset, channel) %>%
   summarise(baseline_sd_uv = median(baseline_sd_uv, na.rm = TRUE),
             pct_flagged = weighted.mean(pct_flagged, n_trials, na.rm = TRUE),
@@ -29,5 +36,17 @@ if (all(is.na(chan$baseline_sd_uv)) && all(chan$pct_flagged == 0, na.rm = TRUE))
           plot.subtitle = element_text(size = 7, colour = "grey30"))
   print(cp)
 }
-```
 
+left_out <- qual %>% filter(!scalp) %>% distinct(channel, channel_group)
+if (nrow(left_out) > 0) {
+  eye <- left_out$channel[left_out$channel_group == "EOG"]
+  other <- left_out$channel[left_out$channel_group != "EOG"]
+  named <- c(if (length(eye) > 0) sprintf("the eye channels (%s)", paste(eye, collapse = ", ")),
+             if (length(other) > 0) sprintf("the other non-EEG channels (%s)", paste(other, collapse = ", ")))
+  cat(sprintf(paste0("\n\nNot shown: %s. They are recorded on another scale, and on one colour ",
+                     "scale with them every scalp channel would look the same. The per-trial ",
+                     "noise above and the SME below are over the scalp channels too; the count ",
+                     "of flagged trials below still shows every channel.\n\n"),
+              paste(named, collapse = " and ")))
+}
+```

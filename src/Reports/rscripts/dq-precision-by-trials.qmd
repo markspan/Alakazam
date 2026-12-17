@@ -6,7 +6,7 @@
 if (!("sme_uv" %in% names(qual)) || all(is.na(qual$sme_uv))) {
   cat("\nNo SME was exported for this dataset, so precision against trial count cannot be shown.\n\n")
 } else {
-  d <- qual %>% filter(!is.na(sme_uv), !is.na(n_trials), n_trials > 0)
+  d <- qual %>% filter(scalp, !is.na(sme_uv), !is.na(n_trials), n_trials > 0)
   d$n_surviving <- d$n_trials - ifelse(is.na(d$n_trials_rejected), 0, d$n_trials_rejected)
   d <- d %>% filter(n_surviving > 0)
   if (nrow(d) == 0) {

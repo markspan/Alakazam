@@ -97,6 +97,17 @@ function q = dataQualityMetrics(epoched, averaged, windows, rejectionRan)
 %                       average vertical EOG. Both empty when there is no
 %                       vertical EOG. See blinkRows.
 %
+%   NOISE IS A SCALP-CHANNEL MEASURE. Each byBinChannel row carries its
+%   channel's group, 'EEG', 'EOG' or 'OTHER' (CHANNELGROUP: the recorded
+%   type, or the label when no type was recorded), and the per-trial noise
+%   is the mean over the 'EEG' channels only. An eye channel swings by
+%   hundreds of microvolts on every blink, and a photodiode is not in
+%   microvolts at all: in a GradCPT recording its pre-stimulus SD is some
+%   60000 units against 3 to 11 uV on the scalp, so in a mean over every
+%   channel it was the per-trial noise, and the baseline outliers were its
+%   own. When no channel is scalp EEG, every channel counts, as in
+%   EEGCHANNELMASK.
+%
 %   See also ERPSCORESME, EXPORTDATAQUALITYCSVS, GENERATEDATAQUALITYREPORT,
 %   AVERAGE, MEASURE.
     if ~isfield(epoched, 'data') || isempty(epoched.data) || ndims(epoched.data) < 3
@@ -118,6 +129,11 @@ function q = dataQualityMetrics(epoched, averaged, windows, rejectionRan)
 
     [nChan, ~, nTrials] = size(epoched.data);
     labels = channelLabels(epoched, nChan);
+    groups = channelGroups(epoched, labels);
+    noiseChannels = strcmp(groups, 'EEG');
+    if ~any(noiseChannels)
+        noiseChannels(:) = true;
+    end
     baseIdx = baselineSamples(epoched);
 
     % Rejection state, straight off the NaN convention ArtefactDetect and
@@ -169,8 +185,9 @@ function q = dataQualityMetrics(epoched, averaged, windows, rejectionRan)
     truncatedSamples = sum(sampleGone, 1);
 
     % Per-trial pre-stimulus noise: the SD over the baseline window, meaned
-    % across channels. Channels flagged in THIS trial are NaN and drop out
-    % via omitnan rather than poisoning the whole trial's value.
+    % across the scalp channels (see the header). Channels flagged in THIS
+    % trial are NaN and drop out via omitnan rather than poisoning the whole
+    % trial's value.
     baselineSd = nan(1, nTrials);
     baselineSdChan = nan(nChan, nTrials);
     for t = 1:nTrials
@@ -180,7 +197,7 @@ function q = dataQualityMetrics(epoched, averaged, windows, rejectionRan)
         for c = 1:nChan
             baselineSdChan(c, t) = std(epoched.data(c, baseIdx, t), 0, 'omitnan');
         end
-        baselineSd(t) = mean(baselineSdChan(:, t), 'omitnan');
+        baselineSd(t) = mean(baselineSdChan(noiseChannels, t), 'omitnan');
     end
 
     % z over the KEPT trials only: including rejected (NaN) trials would
@@ -209,7 +226,7 @@ function q = dataQualityMetrics(epoched, averaged, windows, rejectionRan)
         'median_baseline_sd_uv', median(baselineSd, 'omitnan'), ...
         'n_bins', numel(bins));
 
-    q.byBinChannel = struct('bin', {}, 'channel', {}, 'n_trials', {}, 'n_trials_rejected', {}, ...
+    q.byBinChannel = struct('bin', {}, 'channel', {}, 'channel_group', {}, 'n_trials', {}, 'n_trials_rejected', {}, ...
         'pct_trials_rejected', {}, 'n_flagged', {}, 'pct_flagged', {}, ...
         'n_interpolated', {}, 'pct_interpolated', {}, 'baseline_sd_uv', {}, 'sme_uv', {});
     for b = 1:numel(bins)
@@ -219,6 +236,7 @@ function q = dataQualityMetrics(epoched, averaged, windows, rejectionRan)
             q.byBinChannel(end + 1) = struct( ... %#ok<AGROW>
                 'bin', bins(b).label, ...
                 'channel', labels{c}, ...
+                'channel_group', groups{c}, ...
                 'n_trials', numel(member), ...
                 'n_trials_rejected', sum(inBinRejected), ...
                 'pct_trials_rejected', pct(sum(inBinRejected), numel(member)), ...
@@ -524,6 +542,20 @@ function v = smeFor(averaged, c, binIndex)
     elseif binIndex <= size(aSME, 2)
         v = aSME(c, binIndex);
     end
+end
+
+function groups = channelGroups(EEG, labels)
+%CHANNELGROUPS  CHANNELGROUP for each of LABELS, from the recorded type
+%   where there is one and the label otherwise. Built from LABELS rather
+%   than handed EEG.chanlocs as it is, so a dataset with no chanlocs, or
+%   fewer entries than channels, still gets a group for every channel.
+    types = repmat({''}, size(labels));
+    if isfield(EEG, 'chanlocs') && isfield(EEG.chanlocs, 'type') && numel(EEG.chanlocs) >= numel(labels)
+        for c = 1:numel(labels)
+            types{c} = strtrim(char(string(EEG.chanlocs(c).type)));
+        end
+    end
+    groups = channelGroup(struct('labels', labels, 'type', types));
 end
 
 function labels = channelLabels(EEG, nChan)

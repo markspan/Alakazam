@@ -29,7 +29,7 @@ the argument is theirs [@mathot2023].
 | % trials with a blink **per bin** | Whether blinks, a likely confound, differ between the conditions in the trials that were averaged [@zhang2024c]. |
 | % trials truncated | Epochs that ran off the start or end of the recording. |
 | % channel-epochs flagged | Loss confined to single channels, usually one bad electrode; given per channel and subject, which is what a decision to interpolate or exclude a channel rests on. |
-| Prestimulus SD | Per-trial noise. (The prestimulus *mean* is zero by construction after Baseline, so its variability is used instead.) |
+| Prestimulus SD | Per-trial noise, over the scalp EEG channels. (The prestimulus *mean* is zero by construction after Baseline, so its variability is used instead.) |
 | % baseline outlier trials | Trials whose noise is extreme for that subject ($\lvert z\rvert > 2$). |
 | SME | The standardised measurement error of each score [@luck2021]. |
 | Dependability | The reliability of a score, and the trials a target reliability would need [@clayson2017]. |
@@ -42,6 +42,16 @@ across the session, a subject-by-channel noise map, and, where groups are
 assigned, the same even-loss comparison between groups: a systematic
 difference in noise or rejection between groups is an alternative
 explanation for any group difference in the ERP.
+
+Noise is a measure of the scalp EEG channels. Eye channels, including eye
+electrodes named by their position (LO1, IO2), and other non-EEG channels
+such as a photodiode are recorded on another scale. In a mean over every
+channel, or on a colour scale shared with them, they would set the result
+on their own. The per-trial noise, the noise map, the overview's median noise
+and SME, and the SME figures therefore leave them out, and the noise map
+names what it left out. A channel's type in the Channel Editor decides this,
+or its label when no type is set. The count of flagged trials per channel
+still shows every channel.
 
 ## Blinks by condition {#sec-dq-blinks}
 
