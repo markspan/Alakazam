@@ -242,6 +242,29 @@ classdef SpectralMeasureTest < matlab.unittest.TestCase
             opts = spectralOpts(row, '');
             testCase.verifyError(@() SpectralMeasure(EEG, opts), 'Alakazam:SpectralMeasure');
         end
+
+        function theTrialCountNoteIsOnlyForWhatTheCountBiases(testCase)
+        %THETRIALCOUNTNOTEISONLYFORWHATTHECOUNTBIASES  Bins of 5 and 25
+        %   trials. A band's induced power averages each trial's own power,
+        %   which the number of trials does not bias, so a node of bands
+        %   alone says nothing; a single frequency measures ITC, and with a
+        %   reference coherence, so it says so, and names the in-phase
+        %   amplitude as the remedy when there is a reference.
+            EEG = toneFixture(10, 3, 0, 30);
+            EEG.bindesc = struct('index', {1, 2}, 'label', {'Few', 'Many'}, 'trials', {1:5, 6:30});
+            note = 'different numbers of trials';
+
+            band = struct('label', 'alpha', 'freq', '8 .. 12', 'channels', 'Ch1');
+            out = evalc('SpectralMeasure(EEG, spectralOpts(band, ''''));');
+            testCase.verifyEmpty(strfind(out, note), 'A node of bands alone warned of the trial counts.');
+
+            out = evalc('SpectralMeasure(EEG, spectralOpts(defaultRow(), ''''));');
+            testCase.verifyNotEmpty(strfind(out, note));
+            testCase.verifyEmpty(strfind(out, 'in-phase amplitude'), 'Without a reference there is no in-phase amplitude.');
+
+            out = evalc('SpectralMeasure(EEG, spectralOpts(defaultRow(), ''ChRef''));');
+            testCase.verifyNotEmpty(strfind(out, 'in-phase amplitude'));
+        end
     end
 end
 

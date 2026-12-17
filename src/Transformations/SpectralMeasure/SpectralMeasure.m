@@ -359,8 +359,15 @@ if logical(TransTools.FieldOr(crossf, 'EqualiseTrials', false))
         fprintf(['SpectralMeasure: Equalise trials applies to the ITC here, not to the coherence: ' ...
             'newcrossf runs as EEGLAB runs it, on every trial.\n']);
     end
-else
-    TransTools.TrialCountNote(trialCounts, {EEG.bindesc.label}, 'SpectralMeasure');
+elseif any(~isBand)
+    % Only a single frequency measures ITC, and coherence against a reference;
+    % a band's induced power averages each trial's own power, which the number
+    % of trials does not bias, so a node of bands alone has nothing to warn of.
+    remedy = 'tick Equalise trials';
+    if ~isempty(refIdx)
+        remedy = 'tick Equalise trials, or compare them on the in-phase amplitude, which has no such bias';
+    end
+    TransTools.TrialCountNote(trialCounts, {EEG.bindesc.label}, 'SpectralMeasure', remedy);
 end
 
 measurements = cell(1, numel(rows));

@@ -114,6 +114,13 @@ bar. Dates are those of the tag.
 
 ### Fixed
 
+- **Spectral Measure warns of unequal trial counts only where they matter.**
+  A node of bands alone, such as alpha at each person's own frequency,
+  printed that coherence and phase locking rise with fewer trials, though it
+  measures neither: induced power averages each trial's own power, which the
+  number of trials does not bias. The note now comes only with a single
+  frequency, and with a reference channel it names the in-phase amplitude
+  as the remedy beside Equalise trials.
 - **Windows open with their title bar on the screen on scaled displays.**
   With a display scale set, as on most laptops (150% is common), Windows
   measured the screen in physical pixels and MATLAB placed windows in scaled
