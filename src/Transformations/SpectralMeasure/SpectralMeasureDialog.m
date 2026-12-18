@@ -12,9 +12,9 @@ function [rows, fundamentals, refChannel, method, nTapers, snrN, snrGuard, cross
 %   pre-fill every control.
 %
 %   Returns ROWS (a 1xN cell of scalar structs .label/.freq/.channels),
-%   FUNDAMENTALS (the "let f1 = 63" block), REFCHANNEL, METHOD ('Hann' or
-%   'Multitaper'), NTAPERS, SNRN (neighbour bins each side), SNRGUARD
-%   (guard bins) and CROSSF (a struct: .Method, 'frames' / 'window' /
+%   FUNDAMENTALS (the "let f1 = 63" block), REFCHANNEL, METHOD ('Hann',
+%   'Multitaper' or 'Boxcar', no taper), NTAPERS, SNRN (neighbour bins each
+%   side), SNRGUARD (guard bins) and CROSSF (a struct: .Method, 'frames' / 'window' /
 %   'newcrossf', the older .enabled flag (true for newcrossf), and
 %   .WinSize/.PadRatio/.TimesOut/.MinFreq/.MaxFreq/.TimeStart/.TimeStop --
 %   see SpectralMeasure's own header comment for what each means and which
@@ -22,7 +22,7 @@ function [rows, fundamentals, refChannel, method, nTapers, snrN, snrGuard, cross
 %   is read from, labels separated by commas, '' for every trial); or
 %   [] / '' on Cancel, the same "empty means cancel" contract
 %   MeasureDialog/GrandAverageDialog use.
-    METHOD_CHOICES = {'Hann', 'Multitaper'};
+    METHOD_CHOICES = {'Hann', 'Multitaper', 'Boxcar'};
     COLUMN_NAMES   = {'Label', 'Frequency', 'Channels'};
     COLUMN_WIDTHS  = {'2x', '3x', '4x'};
 
@@ -119,7 +119,10 @@ function [rows, fundamentals, refChannel, method, nTapers, snrN, snrGuard, cross
             'commas (e.g. Task images): trials where the response is clear. Blank reads it from ' ...
             'every trial. The same lag is used in every bin.']);
     uilabel(ctrl, 'Text', 'Taper method:');
-    methodDrop = uidropdown(ctrl, 'Items', METHOD_CHOICES, 'Value', pickChoice(seedMethod, METHOD_CHOICES));
+    methodDrop = uidropdown(ctrl, 'Items', METHOD_CHOICES, 'Value', pickChoice(seedMethod, METHOD_CHOICES), ...
+        'Tooltip', ['Hann counts the middle of each epoch most and its ends hardly at all. Boxcar is ' ...
+            'no taper: every sample counts the same, which suits a tag with a whole number of ' ...
+            'cycles in the epoch. Multitaper averages K tapers to lower the variance.']);
     uilabel(ctrl, 'Text', 'Multitaper tapers (K):');
     tapersField = uieditfield(ctrl, 'numeric', 'Value', seedTapers, 'Limits', [1 16], 'RoundFractionalValues', 'on');
     uilabel(ctrl, 'Text', 'SNR neighbour bins:');

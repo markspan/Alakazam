@@ -114,6 +114,76 @@ classdef SpectralMeasureInPhaseTest < matlab.unittest.TestCase
                 'Alakazam:SpectralMeasure');
         end
 
+        function withTheBoxcarItIsTheScriptsInPhaseAmplitude(testCase)
+        %WITHTHEBOXCARITISTHESCRIPTSINPHASEAMPLITUDE  gcpt_5_extract_DVs's
+        %   fourier60 and riftValue written out: no taper, 2/n scaling, each
+        %   trial turned by the reference's phase and projected onto the mean
+        %   lag. The response is there only in the last quarter of each epoch,
+        %   in noise, so a taper that weighs the middle reads it otherwise.
+            rng(3);
+            srate = 250; n = 250; nT = 40;
+            t = (0:n - 1) / srate;
+            theta = 2 * pi * rand(1, nT);
+            data = zeros(2, n, nT);
+            for k = 1:nT
+                data(1, :, k) = 4 * (t >= 0.75) .* cos(2 * pi * 10 * t + theta(k) + 0.9) + randn(1, n);
+                data(2, :, k) = cos(2 * pi * 10 * t + theta(k));
+            end
+            bins = struct('index', {1, 2}, 'label', {'Bin1', 'Bin2'}, 'trials', {1:20, 21:40});
+            EEG = struct('DataFormat', 'EPOCHED', 'srate', srate, ...
+                'chanlocs', struct('labels', {'C1', 'PD'}), 'data', data, 'bindesc', bins);
+
+            w = exp(-2i * pi * 10 * t(:)) * 2 / n;
+            X = squeeze(data(1, :, :)).' * w;
+            P = squeeze(data(2, :, :)).' * w;
+            z = X .* conj(P) ./ abs(P);
+            phi = angle(mean(z));
+            expected = [mean(real(z(1:20) * exp(-1i * phi))), mean(real(z(21:40) * exp(-1i * phi)))];
+
+            opts = options('C1', 'PD', '');
+            opts.method = 'Boxcar';
+            result = SpectralMeasure(EEG, opts);
+            m = result.spectralMeasures{1};
+            testCase.verifyEqual(m.inPhaseAmplitude, expected, 'RelTol', 1e-9);
+            testCase.verifyEqual(m.inPhaseLag, phi, 'AbsTol', 1e-9);
+
+            opts.method = 'Hann';
+            result = SpectralMeasure(EEG, opts);
+            hann = result.spectralMeasures{1}.inPhaseAmplitude;
+            testCase.verifyLessThan(hann, 0.6 * expected, ...
+                'Hann hardly counts the end of the epoch, where the response is.');
+        end
+
+        function aBoxcarOffTheGridIsWarnedAbout(testCase)
+            theta = 2 * pi * (0:7) / 8;
+            EEG = fixture(3, theta + 0.7, theta, ones(1, 8), {'Bin1'});
+            opts = options('C1', 'PD', '');
+            opts.method = 'Boxcar';
+            testCase.verifyWarningFree(@() SpectralMeasure(EEG, opts), ...
+                'Ten cycles of 10 Hz in a second: on the grid.');
+            opts.rows{1}.freq = '10.5';
+            testCase.verifyWarning(@() SpectralMeasure(EEG, opts), 'Alakazam:SpectralMeasure:boxcarOffGrid');
+            opts.method = 'Hann';
+            testCase.verifyWarningFree(@() SpectralMeasure(EEG, opts), 'Only the boxcar leaks that much.');
+        end
+
+        function theReportNamesTheTaper(testCase)
+            theta = 2 * pi * (0:7) / 8;
+            EEG = fixture(3, theta + 0.7, theta, ones(1, 8), {'Bin1'});
+            opts = options('C1', 'PD', '');
+            hann = SpectralMeasure(EEG, opts);
+            hann.params = opts;   % as the app keeps a node's settings
+            opts.method = 'Boxcar';
+            box = SpectralMeasure(EEG, opts);
+            box.params = opts;
+            entry = @(result) struct('subject', 'S1', 'datasetType', 'subject', 'group', '', ...
+                'person', 'S1', 'session', '', 'EEG', result);
+            testCase.verifySubstring(ReportSections.inPhaseMethodText(entry(box)), 'without a taper (boxcar)');
+            testCase.verifySubstring(ReportSections.inPhaseMethodText(entry(hann)), 'with a Hann taper');
+            testCase.verifySubstring(ReportSections.inPhaseMethodText([entry(hann), entry(box)]), ...
+                'did not use the same taper');
+        end
+
         function withoutAReferenceThereIsNone(testCase)
             theta = 2 * pi * (0:3) / 4;
             EEG = fixture(3, theta, theta, ones(1, 4), {'Bin1'});

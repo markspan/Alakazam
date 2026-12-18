@@ -50,9 +50,10 @@ function [EEG, options] = SpectralMeasure(input, varargin)
 %   waveform would cancel. Equalise trials does not apply: there is no
 %   bias to even out. The lag of each row's channels is kept as
 %   .inPhaseLag (radians, nChan x 1).
-%     This is the measure of gcpt_5_extract_DVs (MEASURE = 'ipa'), with one
-%   difference: that script uses no taper, this uses the row's taper
-%   (Hann, or the first Slepian), as the amplitude does.
+%     This is the measure of gcpt_5_extract_DVs (MEASURE = 'ipa'). That
+%   script uses no taper; with the Boxcar taper (below), and the lag read
+%   from the same trials, this reproduces it to rounding. With Hann or the
+%   first Slepian it uses that taper, as the amplitude does.
 %
 %   Frequencies are written as expressions over named fundamentals (see
 %   spectralFreqSpecs): a "let f1 = 63" block plus rows like f1, 2*f1 (a
@@ -61,6 +62,19 @@ function [EEG, options] = SpectralMeasure(input, varargin)
 %   frequency (TransTools.Tdft), so harmonic/intermodulation terms off the
 %   fs/N grid are still exact. A single Hann taper by default; optional DPSS
 %   multitaper averages over K tapers to cut variance.
+%     THE TAPER WEIGHS THE EPOCH. Hann counts the middle of the epoch most and
+%   its ends hardly at all; Boxcar (no taper) counts every sample the same.
+%   For a tag that holds a whole number of cycles in the epoch (60 Hz in 0.8,
+%   5 or 9.6 s) the boxcar has no leakage from the other frequencies of the
+%   fs/N grid, so the Hann taper is not needed there, and over a long epoch
+%   it changes what is measured: in GradCPT, the RIFT difference between on-
+%   and off-task in the 5 s before each probe was half as large with Hann as
+%   with the boxcar (0.012 against 0.022 uV in-phase amplitude, p = .136
+%   against .010, n = 26), Hann giving the seconds nearest the probe little
+%   weight. A frequency that does not fit the epoch a whole number of times
+%   leaks strongly through a boxcar (sidelobes at -13 dB), so a boxcar row
+%   off that grid is warned about; a band row (alpha) is better served by
+%   Hann.
 %
 %   BANDS AND INDIVIDUAL FREQUENCIES, for rhythms such as alpha that are not
 %   locked to the event. A row whose frequency is "lo .. hi" is a band, and
@@ -134,7 +148,7 @@ function [EEG, options] = SpectralMeasure(input, varargin)
 %                  band, and agrees with CoherenceMap and newcrossf, so the
 %                  number in a report, the map beside it and the topography are
 %                  one quantity.
-%     'window'     ONE Hann-tapered DFT bin per trial, the whole selected epoch as
+%     'window'     ONE tapered DFT bin per trial, the whole selected epoch as
 %                  a single window, pooled over trials. Cheap, but biased upwards:
 %                  far fewer independent samples go into the average, and on ten
 %                  RIFT recordings it read 2.4 to 2.9 times the frame-averaged
@@ -266,6 +280,7 @@ finder = @(kind, lo, hi, chans, name, popts) findPeak(EEG, kind, lo, hi, chans, 
 % and a column against a row would index by their outer product.
 isBand = reshape(cellfun(@(e) contains(char(string(e)), '..'), freqExprs), 1, []);
 toneHz = freqHz(~isBand & isfinite(freqHz));   % the single frequencies: SNR neighbours, newcrossf band
+warnOffGridBoxcar(method, toneHz, nsamp / srate);
 
 %% Fill in the coherence method's own defaults.
 %  The frame and newcrossf estimators share a window (in samples) and the time
@@ -874,11 +889,31 @@ function V = poolWave(EEG, members, trials)
     end
 end
 
+function warnOffGridBoxcar(method, toneHz, epochSec)
+%WARNOFFGRIDBOXCAR  A boxcar reads a frequency cleanly only when the epoch
+%   holds a whole number of its cycles: off that grid its -13 dB sidelobes let
+%   the neighbouring frequencies in. Say which rows are off it, and what helps.
+    if ~strcmpi(char(string(method)), 'Boxcar') || isempty(toneHz)
+        return;
+    end
+    cycles = toneHz * epochSec;
+    off = abs(cycles - round(cycles)) > 0.01;
+    if any(off)
+        warning('Alakazam:SpectralMeasure:boxcarOffGrid', ['SpectralMeasure: the epoch is %.4g s, ' ...
+            'which holds %s cycles of %s Hz: not a whole number, so the boxcar taper lets the ' ...
+            'neighbouring frequencies leak in. An epoch whose length fits the frequency, or the ' ...
+            'Hann taper, would avoid that.'], epochSec, strjoin(compose('%.4g', cycles(off)), ', '), ...
+            strjoin(compose('%.4g', toneHz(off)), ', '));
+    end
+end
+
 function tapers = buildTapers(method, nsamp, K)
 %BUILDTAPERS  nsamp x K taper matrix: a single Hann taper, or K DPSS tapers,
 %   both the Signal Processing Toolbox's (hann, the symmetric window, and
-%   dpss), which Alakazam requires.
-    if strcmpi(char(string(method)), 'Multitaper')
+%   dpss), which Alakazam requires; or the boxcar, ones, which is no taper.
+    if strcmpi(char(string(method)), 'Boxcar')
+        tapers = ones(nsamp, 1);
+    elseif strcmpi(char(string(method)), 'Multitaper')
         if exist('dpss', 'file') ~= 2
             throw(MException('Alakazam:SpectralMeasure', ...
                 ['Multitaper needs the Signal Processing Toolbox (dpss), which doesn''t appear to be ' ...
@@ -979,7 +1014,7 @@ end
 
 function [spectrum, freqs] = evokedSpectrum(EEG, taper, df)
 %EVOKEDSPECTRUM  One-sided evoked (trial-averaged) amplitude spectrum per
-%   channel x bin, for display only (single Hann taper).
+%   channel x bin, for display only (the first taper).
     [nChan, nsamp, ~] = size(EEG.data);
     nF = floor(nsamp / 2) + 1;
     nBins = numel(EEG.bindesc);

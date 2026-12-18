@@ -9,10 +9,13 @@ function text = inPhaseMethodText(entries)
 %   things. The bins are read from each SpectralMeasure node's own settings
 %   (EEG.params.inPhaseLagBins); a node with a reference channel but no
 %   .inPhaseAmplitude was made before the measure existed and has none.
+%   The taper is named too (EEG.params.method): over a long epoch a Hann
+%   taper hardly counts the epoch's ends, and that can change a contrast.
 %
 %   See also SPECTRALMEASURE, COHERENCEMETHODTEXT, GENERATEQUARTOREPORT.
     text = '';
     sources = {};
+    tapers = {};
     for i = 1:numel(entries)
         EEG = entries(i).EEG;
         if ~isfield(EEG, 'spectralMeasures') || isempty(EEG.spectralMeasures)
@@ -35,6 +38,10 @@ function text = inPhaseMethodText(entries)
         if ~any(strcmp(sources, source))
             sources{end + 1} = source; %#ok<AGROW>
         end
+        taper = lower(strtrim(char(string(TransTools.FieldOr(params, 'method', 'Hann')))));
+        if ~any(strcmp(tapers, taper))
+            tapers{end + 1} = taper; %#ok<AGROW>
+        end
     end
     if isempty(sources)
         return;
@@ -54,6 +61,27 @@ function text = inPhaseMethodText(entries)
     else
         text = [text 'The recordings did not read the lag from the same trials, so compare their values ' ...
             'with care: ' strjoin(sources, '; ') '.'];
+    end
+    if isscalar(tapers)
+        text = [text ' The coefficients were taken ' taperWords(tapers{1}, true) '.'];
+    else
+        text = [text ' The recordings did not use the same taper (' ...
+            strjoin(cellfun(@(t) taperWords(t, false), tapers, 'UniformOutput', false), ', ') ...
+            '), so compare their values with care.'];
+    end
+end
+
+function s = taperWords(method, sentence)
+%TAPERWORDS  A taper in words: a phrase for one sentence, or a short name for a list.
+    switch method
+        case 'boxcar'
+            s = 'without a taper (boxcar)';
+            if sentence, s = [s ', every sample of the epoch counting the same']; end
+        case 'multitaper'
+            s = 'with the first Slepian (DPSS) taper';
+        otherwise
+            s = 'with a Hann taper';
+            if sentence, s = [s ', which counts the middle of the epoch most and its ends hardly at all']; end
     end
 end
 

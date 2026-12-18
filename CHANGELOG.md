@@ -8,6 +8,15 @@ bar. Dates are those of the tag.
 
 ### Added
 
+- **Spectral Measure has a Boxcar taper: no taper at all.** Hann counts the
+  middle of each epoch most and its ends hardly at all, which over a long
+  epoch changes what is measured: on GradCPT the RIFT difference between on-
+  and off-task in the 5 s before each probe was half as large with Hann
+  (p = .136 against .010 with the boxcar). For a tag with a whole number of
+  cycles in the epoch the boxcar needs no taper, and with the lag read from
+  the same trials it gives the GradCPT scripts' in-phase amplitude to
+  rounding. The report names the taper. A boxcar row whose frequency does
+  not fit the epoch a whole number of times is warned about, as it leaks.
 - **Spectral Measure reports the in-phase amplitude to the reference.**
   Coherence, ITC and evoked power rise as the trials fall, so a bin of 18
   trials cannot be compared with one of 1269 on them. The in-phase amplitude

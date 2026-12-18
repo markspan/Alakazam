@@ -296,7 +296,7 @@ in the test suite and agrees with it to rounding.
 | rows: **Label**, **Frequency**, **Channels** | | A frequency expression, or a band `lo .. hi`, and the channels to measure; `{Pz POz}` pools. |
 | **Reference channel** | none | The channel coherence, phase lag and in-phase amplitude are computed against. |
 | **In-phase lag from bins** | every trial | The bins each channel's lag behind the reference is read from, for the in-phase amplitude; several are separated by commas. |
-| **Taper method**, **Multitaper tapers** | Hann, 3 | A single Hann taper, or DPSS multitapers, which average over *K* tapers to reduce variance. |
+| **Taper method**, **Multitaper tapers** | Hann, 3 | A single Hann taper; DPSS multitapers, which average over *K* tapers to reduce variance; or Boxcar, no taper. See *The taper* below. |
 | **SNR neighbour bins**, **SNR guard bins** | 10, 1 | How many frequency bins on each side form the noise estimate, and how many next to the frequency are skipped. |
 | **Coherence estimator** | Frame-averaged | See below. |
 | **Equalise trials across bins** | off | Coherence and ITC rise as the trials fall (see @sec-frequency-tagging). This averages over random subsets that give every bin the same number of trials; a note is printed when the counts differ and this is off. |
@@ -345,9 +345,23 @@ images, where the response is clear. A pool's in-phase amplitude is the mean
 of its members', each turned by its own lag: electrodes a few centimetres
 apart can be well out of phase at 60 Hz, and their mean waveform would cancel.
 **Equalise trials** does not apply, as there is no bias to even out. This is
-the in-phase amplitude of the GradCPT analysis scripts (`MEASURE = 'ipa'`),
-except that it uses the row's taper, as the amplitude does, where those use
-none. The report says where each recording's lag was read from.
+the in-phase amplitude of the GradCPT analysis scripts (`MEASURE = 'ipa'`).
+It uses the row's taper, as the amplitude does; those scripts use none, so
+with the Boxcar taper, and the lag read from the same trials, the two agree to
+rounding. The report says where each recording's lag was read from.
+
+**The taper.** A taper weighs the samples of the epoch. Hann counts the middle
+of the epoch most and its ends hardly at all; Boxcar counts every sample the
+same. For a tagged frequency that fits the epoch a whole number of times (60
+Hz in epochs of 0.8, 5 or 9.6 s) the boxcar picks up nothing from the other
+frequencies of the $f_s/N$ grid, so it needs no taper, and over a long epoch
+the Hann taper changes what is measured. In the GradCPT data, the RIFT
+difference between on- and off-task in the 5 s before each thought probe was
+half as large with Hann as with the boxcar (0.012 against 0.022 µV, p = .136
+against .010, 26 participants), Hann giving the seconds nearest the probe
+little weight. A frequency that does not fit the epoch a whole number of times
+leaks through a boxcar from its neighbours, and Spectral Measure warns about
+such a row; for a band, such as alpha, keep Hann.
 
 The report states which estimator was used. **Spectral & Report** on the
 **Export/Report** tab collects every Spectral Measure result into a CSV and
