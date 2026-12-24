@@ -411,6 +411,36 @@ classdef PluginsTest < matlab.unittest.TestCase
             end
         end
 
+        function thePluginAskedForIsSelectedWithItsInstallReady(testCase)
+        %THEPLUGINASKEDFORISSELECTEDWITHITSINSTALLREADY  'Select' opens the
+        %   list on one plugin, by its repository, as the guided tour does:
+        %   its row selected and Install ready to press. A name in no row
+        %   selects nothing.
+            installed = {};
+            fig = PluginsDialog([], 'Visible', false, 'Repos', PluginsTest.offered(), ...
+                'InstallFcn', @(link, repo) install(link, repo), 'Select', 'AlakazamGood');
+            closeFig = onCleanup(@() delete(fig));
+            table = findobj(fig, 'Tag', 'PluginTable');
+            installButton = findobj(fig, 'Tag', 'Install');
+
+            testCase.verifyEqual(table.Data{table.Selection, 1}, 'AlzGood');
+            testCase.verifyTrue(logical(installButton.Enable));
+            installButton.ButtonPushedFcn(installButton, []);
+            testCase.verifyEqual(installed, {'https://github.com/me/AlakazamGood', 'AlakazamGood'});
+            testCase.verifyEqual(table.Data{table.Selection, 1}, 'AlzGood', ...
+                'Filled again after the install: still on it.');
+
+            other = PluginsDialog([], 'Visible', false, 'Repos', PluginsTest.offered(), ...
+                'InstallFcn', @(~, ~) [], 'Select', 'AlakazamNowhere');
+            closeOther = onCleanup(@() delete(other));
+            testCase.verifyEmpty(findobj(other, 'Tag', 'PluginTable').Selection);
+            testCase.verifyFalse(logical(findobj(other, 'Tag', 'Install').Enable));
+
+            function install(link, repo)
+                installed = {link, repo};
+            end
+        end
+
         function aMalformedPluginIsRefusedVeryKindly(testCase)
             text = Plugins.notAPluginMessage('AlakazamBroken', 'there is no plugin folder in it');
             testCase.verifySubstring(text, 'AlakazamBroken');

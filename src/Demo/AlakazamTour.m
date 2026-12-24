@@ -63,6 +63,24 @@ classdef AlakazamTour < handle
 %   A link in a step's text (the chapter, on the welcome step) opens in the
 %   system's browser (openLink).
 %
+%   A STEP CAN OFFER A CHOICE (demoTours, A CHOICE): the page shows its
+%   options under the text, and a click on one sends choose. The steps that
+%   follow are the tour resolved for the options picked (resolve): the
+%   steps for another option left out, and each {TOKEN} filled in. Tour is
+%   that resolved tour, and the window stays at the step shown, which the
+%   choice is on: no step before a choice depends on it. Back to the choice
+%   and another pick goes the other way; what the first way made stays in
+%   the tree, below other nodes.
+%
+%   INSTALLING A PLUGIN is a step too (installPlugin): Next opens Install
+%   plugins on the plugin, and the user installs it there. That window waits
+%   for the user, not for the step, so the arrow is put on its Install once
+%   it is open (pointInNewWindow), and the step is not counted as one that
+%   makes something (makes). A plugin installed already is shown as a step
+%   done already. A later step that uses a plugin that is not installed says
+%   so, and how to install it, instead of pressing a button that is not
+%   there.
+%
 %   It stays above the main window (WindowStyle 'alwaysontop', where this
 %   MATLAB has it), at its right edge, and closes with it. The main window
 %   can still widen after the tour has opened: startAlakazamTour opens the
@@ -76,9 +94,10 @@ classdef AlakazamTour < handle
 %   See also DEMOTOURS, PREPAREDEMOWORKSPACE, ALAKAZAM.STARTTOUR.
 
     properties (SetAccess = private)
-        Tour        % the tour shown, one element of demoTours
+        Tour        % the tour shown, one element of demoTours resolved for Picks
         Index = 1   % the step shown
         Figure      % the tour window, a uifigure
+        Picks       % the option picked for each choice: name -> value
     end
 
     properties (Dependent, SetAccess = private)
@@ -86,6 +105,7 @@ classdef AlakazamTour < handle
     end
 
     properties (Access = private)
+        Source          % the tour as demoTours gives it, before resolve
         App             % the Alakazam it guides
         Page            % the window's content, a uihtml page (AlakazamTour.html)
         StatusText = '' % what the step could not do, or that it was done already
@@ -105,7 +125,9 @@ classdef AlakazamTour < handle
     methods
         function this = AlakazamTour(app, tour)
             this.App = app;
-            this.Tour = tour;
+            this.Source = tour;
+            this.Picks = AlakazamTour.withDefaults(tour, struct());
+            this.Tour = AlakazamTour.resolve(tour, this.Picks);
             this.build();
             this.AppListener = listener(app.MainFigure, 'ObjectBeingDestroyed', ...
                 @(~, ~) delete(this));
@@ -146,6 +168,22 @@ classdef AlakazamTour < handle
                 return;
             end
             this.goTo(this.Index - 1);
+        end
+
+        function choose(this, name, value)
+        %CHOOSE  Pick VALUE for the choice NAME, the page's choose: the
+        %   steps after it follow it, and the window stays at the step shown
+        %   (see the class header). A value the choice does not offer, or a
+        %   click while a step runs, changes nothing.
+            if this.Busy || ~isvarname(char(name))
+                return;
+            end
+            picks = this.Picks;
+            picks.(char(name)) = char(value);
+            this.Picks = AlakazamTour.withDefaults(this.Source, picks);
+            this.Tour = AlakazamTour.resolve(this.Source, this.Picks);
+            this.Index = min(this.Index, numel(this.Tour.steps));
+            this.render();
         end
 
         function text = get.Status(this)
@@ -252,6 +290,77 @@ classdef AlakazamTour < handle
             end
         end
 
+        function tour = resolve(tour, picks)
+        %RESOLVE  TOUR as it is followed with PICKS (a struct, a choice's
+        %   name to the value picked): a step 'when' another option is picked
+        %   left out, and every {TOKEN} in a step's text, outlined button,
+        %   path, entry and template filled in from the option picked at a
+        %   choice before it. A choice PICKS does not name has its first
+        %   option (withDefaults).
+            if nargin < 2
+                picks = struct();
+            end
+            picks = AlakazamTour.withDefaults(tour, picks);
+            steps = tour.steps;
+            keep = true(1, numel(steps));
+            tokens = struct();
+            for k = 1:numel(steps)
+                s = steps(k);
+                if isfield(s, 'when') && ~isempty(s.when)
+                    [name, value] = AlakazamTour.condition(s.when);
+                    keep(k) = isfield(picks, name) && strcmp(picks.(name), value);
+                end
+                if isfield(s, 'choice') && ~isempty(s.choice)
+                    option = s.choice.options(strcmp({s.choice.options.value}, picks.(s.choice.name)));
+                    for f = reshape(fieldnames(option.tokens), 1, [])
+                        tokens.(f{1}) = option.tokens.(f{1});
+                    end
+                end
+                steps(k) = AlakazamTour.fillIn(s, tokens);
+            end
+            tour.steps = steps(keep);
+        end
+
+        function picks = withDefaults(tour, picks)
+        %WITHDEFAULTS  PICKS with every choice of TOUR that it does not name,
+        %   or names with a value the choice does not offer, at its first
+        %   option.
+            for k = 1:numel(tour.steps)
+                s = tour.steps(k);
+                if ~isfield(s, 'choice') || isempty(s.choice)
+                    continue;
+                end
+                values = {s.choice.options.value};
+                name = s.choice.name;
+                if ~isfield(picks, name) || ~any(strcmp(values, picks.(name)))
+                    picks.(name) = values{1};
+                end
+            end
+        end
+
+        function [tours, picks] = variants(tour)
+        %VARIANTS  TOUR resolved for every combination of its choices'
+        %   options (one when it has none), with the picks of each: every way
+        %   through it, for DemoToursTest.
+            picks = {struct()};
+            for k = 1:numel(tour.steps)
+                s = tour.steps(k);
+                if ~isfield(s, 'choice') || isempty(s.choice)
+                    continue;
+                end
+                more = {};
+                for p = picks
+                    for o = s.choice.options
+                        q = p{1};
+                        q.(s.choice.name) = o.value;
+                        more{end + 1} = q; %#ok<AGROW>
+                    end
+                end
+                picks = more;
+            end
+            tours = cellfun(@(p) AlakazamTour.resolve(tour, p), picks, 'UniformOutput', false);
+        end
+
         function opened = openLink(url, browse)
         %OPENLINK  Open URL, a link in a step's text, in the system's browser
         %   (BROWSE does the opening, for tests). Only an https address with
@@ -269,6 +378,48 @@ classdef AlakazamTour < handle
     end
 
     methods (Static, Access = private)
+        function [name, value] = condition(when)
+        %CONDITION  A step's 'when', NAME=VALUE, in its two parts.
+            parts = strsplit(char(when), '=');
+            name = strtrim(parts{1});
+            value = strtrim(strjoin(parts(2:end), '='));
+        end
+
+        function s = fillIn(s, tokens)
+        %FILLIN  Step S with each {TOKEN} of TOKENS replaced by its value, in
+        %   the parts of a step that follow a choice (see resolve).
+            names = fieldnames(tokens);
+            if isempty(names)
+                return;
+            end
+            put = @(t) AlakazamTour.replaceTokens(t, tokens, names);
+            s.text = put(s.text);
+            s.highlight = put(s.highlight);
+            d = s.does;
+            if ~isempty(d)
+                if iscell(d.node)
+                    d.node = cellfun(put, d.node, 'UniformOutput', false);
+                end
+                d.entry = put(d.entry);
+                d.template = put(d.template);
+                s.does = d;
+            end
+        end
+
+        function t = replaceTokens(t, tokens, names)
+            t = char(t);
+            for n = 1:numel(names)
+                t = strrep(t, ['{' names{n} '}'], char(tokens.(names{n})));
+            end
+        end
+
+        function tf = isInstalled(entry)
+        %ISINSTALLED  Whether the transformation ENTRY (Name.m) is on the
+        %   path, as an installed plugin's is.
+            [~, name] = fileparts(char(entry));
+            tf = exist(name, 'file') == 2;
+        end
+
         function release(tour)
         %RELEASE  The end of a step: the buttons back on, unless the tour
         %   was closed while its step ran (its window's close box).
@@ -354,7 +505,22 @@ classdef AlakazamTour < handle
             this.Page.Data = struct('tour', this.Tour.title, 'index', this.Index, ...
                 'count', numel(steps), 'title', s.title, 'text', s.text, ...
                 'status', this.StatusText, 'statusKind', this.StatusKind, 'busy', this.Busy, ...
-                'pointing', ~isempty(s.highlight), 'guide', this.GuideShown);
+                'pointing', ~isempty(s.highlight), 'guide', this.GuideShown, ...
+                'choice', {this.choiceData(s)});
+        end
+
+        function data = choiceData(this, s)
+        %CHOICEDATA  The choice step S offers, as the page shows it: its
+        %   name, the options (value and label, a cell so that the page gets
+        %   a list even of one) and the one picked; [] when it offers none.
+            data = [];
+            if ~isfield(s, 'choice') || isempty(s.choice)
+                return;
+            end
+            c = s.choice;
+            data = struct('name', c.name, 'picked', this.Picks.(c.name), ...
+                'options', {arrayfun(@(o) struct('value', o.value, 'label', o.label), ...
+                    c.options, 'UniformOutput', false)});
         end
 
         function setStatus(this, text, kind)
@@ -379,6 +545,8 @@ classdef AlakazamTour < handle
                     end
                 case 'guide'
                     this.showGuide(evt.HTMLEventData.show);
+                case 'choose'
+                    this.choose(evt.HTMLEventData.name, evt.HTMLEventData.value);
                 case 'link'
                     AlakazamTour.openLink(evt.HTMLEventData.url);
             end
@@ -430,6 +598,27 @@ classdef AlakazamTour < handle
         %   that cannot show it (a test's stand-in) is passed by.
             if ismethod(tree, 'demoClick')
                 pause(tree.demoClick(node.Id, item));
+            end
+        end
+
+        function pointed = pointInNewWindow(this, label, before)
+        %POINTINNEWWINDOW  Point at control LABEL in a window the step opened
+        %   and left open (not one of BEFORE), as Install plugins, which waits
+        %   for the user rather than for the step. The arrow goes with its
+        %   window, as a message's does (pointAtMessages, which then leaves
+        %   that window alone). False when no such window has the control.
+            pointed = false;
+            for f = reshape(findall(groot, 'Type', 'figure'), 1, [])
+                if any(f == before) || f == this.App.MainFigure || f == this.Figure ...
+                        || isappdata(f, 'TourPointer')
+                    continue;
+                end
+                target = TourPointer.find(f, label);
+                if ~isempty(target)
+                    setappdata(f, 'TourPointer', TourPointer(target));
+                    pointed = true;
+                    return;
+                end
             end
         end
 
@@ -512,10 +701,11 @@ classdef AlakazamTour < handle
                         watcher = TourPointer.watch(point, [this.App.MainFigure, this.Figure]);
                     end
                     stopWatching = onCleanup(@() AlakazamTour.stopWatching(watcher));
+                    before = findall(groot, 'Type', 'figure');
                     this.perform(d);
                     pointedInDialog = ~isempty(watcher) && isvalid(watcher) && watcher.UserData;
                     clear stopWatching
-                    if ~isempty(point) && ~pointedInDialog
+                    if ~isempty(point) && ~pointedInDialog && ~this.pointInNewWindow(point, before)
                         this.pointInMainWindow(point);
                     end
                     this.pointAtMessages();
@@ -555,6 +745,8 @@ classdef AlakazamTour < handle
                     tf = ~isempty(AlakazamTour.findNode(tree, this.resultPath(d)));
                 case 'applyToAll'
                     tf = AlakazamTour.onEveryRecording(tree, d.node);
+                case 'installPlugin'
+                    tf = AlakazamTour.isInstalled(d.entry);
                 case 'ribbon'
                     switch d.button
                         case 'defineGrandAverage'
@@ -576,6 +768,8 @@ classdef AlakazamTour < handle
                 case {'transform', 'template'}
                     this.select(app.Workspace.Tree, ...
                         AlakazamTour.findNode(app.Workspace.Tree, this.resultPath(d)));
+                case 'installPlugin'
+                    app.onManagePlugins(d.plugin);   % the list, saying it is installed
                 case 'ribbon'
                     if strcmp(d.button, 'defineGrandAverage')
                         tree = app.Workspace.GrandAveragesTree;
@@ -627,9 +821,20 @@ classdef AlakazamTour < handle
                 case 'open'
                     % Selecting it has drawn it.
                 case 'transform'
+                    install = this.installStepFor(d.entry);
+                    if ~isempty(install) && ~AlakazamTour.isInstalled(d.entry)
+                        [~, transformId] = fileparts(d.entry);
+                        this.setStatus(sprintf(['%s is a plugin, and it is not installed yet. To ' ...
+                            'install it, go Back to step %d and press Next, which opens Install ' ...
+                            'plugins on it again.'], transformId, install - 1), 'problem');
+                        return;
+                    end
                     this.seedSettings(d);
                     this.showClick();
                     app.onRibbonAction(['transform:' d.entry]);
+                case 'installPlugin'
+                    this.showClick();
+                    app.onManagePlugins(d.plugin);
                 case 'ribbon'
                     this.showClick();
                     app.onRibbonAction(d.button);
@@ -646,6 +851,20 @@ classdef AlakazamTour < handle
                     app.onListEvents();
                 otherwise
                     error('AlakazamTour:kind', 'Unknown step action "%s".', d.kind);
+            end
+        end
+
+        function k = installStepFor(this, entry)
+        %INSTALLSTEPFOR  The step before the one shown that installs the
+        %   plugin of transformation ENTRY, or [] when the tour installs none:
+        %   Alakazam's own steps need no installing.
+            k = [];
+            for j = 1:this.Index - 1
+                d = this.Tour.steps(j).does;
+                if ~isempty(d) && strcmp(d.kind, 'installPlugin') && strcmp(d.entry, entry)
+                    k = j;
+                    return;
+                end
             end
         end
 

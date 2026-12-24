@@ -57,6 +57,17 @@ classdef LibraryReplayTest < matlab.unittest.TestCase
                 'folder', 'ch9', 'suffix', '_MMN_preprocessed.set', 'value', -1.86, 'tolerance', 0.1), ...
             'ch10', struct('template', 'luck/ch10-LRP.alztemplate', ...
                 'folder', 'ch10', 'suffix', '_LRP_continuous.set', 'value', -2.50, 'tolerance', 0.006))
+
+        % The chapter 2 and 3 templates filtered with the Butterworth plugin
+        % at its N400 preset, as the guided tours use them when Butterworth is
+        % chosen, with what the tours quote: the difference bin's mean
+        % amplitude, and the epochs the 100 uV threshold rejects (Docs/luck.md,
+        % "A template per chapter").
+        ButterworthChapter = struct( ...
+            'ch02', struct('template', 'luck/ch02-N400-one-participant-butterworth.alztemplate', ...
+                'folder', 'ch2', 'value', -6.70, 'rejected', 85, 'epochs', 231), ...
+            'ch03', struct('template', 'luck/ch03-N400-many-participants-butterworth.alztemplate', ...
+                'folder', 'ch3', 'value', -3.51, 'rejected', 39, 'epochs', 230))
     end
 
     methods (TestClassSetup)
@@ -85,6 +96,25 @@ classdef LibraryReplayTest < matlab.unittest.TestCase
                 'AbsTol', Chapter.tolerance, sprintf( ...
                 '%s on %s no longer gives the %.2f uV recorded in Docs/luck.md.', ...
                 Chapter.template, fileName(file), Chapter.value));
+        end
+
+        function aLuckChapterWithButterworthGivesItsRecordedDifference(testCase, ButterworthChapter)
+        %ALUCKCHAPTERWITHBUTTERWORTHGIVESITSRECORDEDDIFFERENCE  The tours'
+        %   numbers for the Butterworth way. Skipped where the plugin is not
+        %   installed: it is not in this repository.
+            testCase.assumeTrue(exist('ButterworthFilter', 'file') == 2, ...
+                'The Butterworth plugin (AlakazamButterworth) is not installed.');
+            file = testCase.luckRecording(ButterworthChapter.folder, '_N400_preprocessed.set');
+            nodes = testCase.templateNodes(ButterworthChapter.template);
+            results = testCase.replay(nodes, file);
+
+            measured = results{stepIndex(nodes, 'Measure')};
+            testCase.verifyEqual(differenceBinValue(measured, 1, 'amplitude'), ButterworthChapter.value, ...
+                'AbsTol', 0.006, sprintf('%s on %s no longer gives the %.2f uV the tour quotes.', ...
+                ButterworthChapter.template, fileName(file), ButterworthChapter.value));
+            rejection = results{stepIndex(nodes, 'ArtefactDetect')}.etc.alz.artefactDetectors;
+            testCase.verifyEqual([rejection.totalEpochs, rejection.nTrials], ...
+                [ButterworthChapter.rejected, ButterworthChapter.epochs], 'Epochs rejected, of all.');
         end
 
         function n400CompleteGivesItsRecordedRun(testCase)

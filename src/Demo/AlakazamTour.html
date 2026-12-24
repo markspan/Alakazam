@@ -24,11 +24,15 @@
                 off, so a second press cannot start another step
     pointing    true when the step outlines a button on the ribbon
     guide       whether the guide is shown
+    choice      null (or empty), or the choice the step offers: name, picked
+                (the value picked) and options, a list of {value, label},
+                shown under the text as radio buttons
 
   Events sent to MATLAB (htmlComponent.sendEventToMATLAB):
     next, back, end     the three buttons
     guide {show}        the guide's own hide button
     link {url}          a [link](https://...) in a step's text, clicked
+    choose {name, value}  an option of the step's choice, clicked
 
   THE GUIDE is a small EEG electrode in a wizard's hat, with a wand, the
   tour's own, drawn here in SVG. Two things move it:
@@ -183,6 +187,45 @@ code {
 .callout.problem::before {
     content: "!";
     background: var(--warning);
+}
+
+/* A choice the step offers: one option a row, as radio buttons, the one
+   picked in the theme's blue. Below the text, so it is never scrolled away. */
+#tourChoice {
+    display: none;
+    margin: 0 18px 10px;
+}
+#tourChoice.shown {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+#tourChoice button.tourOption {
+    position: relative;
+    text-align: left;
+    padding: 6px 10px 6px 32px;
+    border-radius: 6px;
+}
+#tourChoice button.tourOption::before {
+    content: "";
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    width: 12px;
+    height: 12px;
+    margin-top: -7px;
+    border: 1px solid #adb5bd;
+    border-radius: 50%;
+    background: #fff;
+}
+#tourChoice button.tourOption.picked {
+    border-color: var(--primary);
+    background: #eaf2fc;
+}
+#tourChoice button.tourOption.picked::before {
+    border-color: var(--primary);
+    background: var(--primary);
+    box-shadow: inset 0 0 0 2px #fff;
 }
 
 footer {
@@ -525,6 +568,7 @@ a.tourLink::after {
     <div id="tourCounter"></div>
 </header>
 <main id="tourText"></main>
+<div id="tourChoice" role="radiogroup"></div>
 <div id="tourStatus" class="callout" role="status"></div>
 <footer>
     <div id="tourGuide" data-mood="idle">
@@ -749,6 +793,8 @@ function tourRender(d) {
         text.scrollTop = 0;
     }
 
+    tourRenderChoice(d.choice, busy);
+
     var status = document.getElementById('tourStatus');
     status.className = 'callout';
     status.innerHTML = '';
@@ -778,6 +824,41 @@ function tourRender(d) {
         }
     }
     tourShownIndex = index;
+}
+
+// The step's choice, or nothing: one radio button per option. A click shows
+// the pick at once and tells MATLAB, whose answer (the steps that follow it)
+// comes back as new Data. Off while a step runs, as the other buttons are.
+function tourRenderChoice(choice, busy) {
+    var box = document.getElementById('tourChoice');
+    box.innerHTML = '';
+    var options = choice && choice.options ? [].concat(choice.options) : [];
+    box.classList.toggle('shown', options.length > 0);
+    box.setAttribute('aria-label', options.length > 0 ? 'Choose one' : '');
+    options.forEach(function (o) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'tourOption';
+        b.textContent = o.label;
+        b.disabled = busy;
+        b.setAttribute('role', 'radio');
+        var mark = function (picked) {
+            b.classList.toggle('picked', picked);
+            b.setAttribute('aria-checked', picked ? 'true' : 'false');
+        };
+        mark(o.value === choice.picked);
+        b.addEventListener('click', function () {
+            if (b.classList.contains('picked')) {
+                return;
+            }
+            [].forEach.call(box.querySelectorAll('button.tourOption'), function (other) {
+                other.classList.toggle('picked', other === b);
+                other.setAttribute('aria-checked', other === b ? 'true' : 'false');
+            });
+            tourSend('choose', { name: choice.name, value: o.value });
+        });
+        box.appendChild(b);
+    });
 }
 
 function tourSend(name, payload) {

@@ -18,6 +18,12 @@ classdef LibraryTest < matlab.unittest.TestCase
     properties (Constant)
         Kinds = {'templates', 'binscripts', 'measures'}
         Agreements = {'matches', 'partly', 'differs', 'not compared', 'no source'}
+        % Plugin steps a library template may use: the transformation, and
+        % the repository of the plugin that has it. Applying such a template
+        % offers to install the plugin (Alakazam.ensureTransformation); the
+        % guided tours install it first, and use the Luck templates that
+        % filter with it.
+        PluginSteps = struct('ButterworthFilter', 'AlakazamButterworth')
     end
 
     methods (TestClassSetup)
@@ -45,7 +51,9 @@ classdef LibraryTest < matlab.unittest.TestCase
         function everyTemplateNamesTransformationsThatExist(testCase)
         %EVERYTEMPLATENAMESTRANSFORMATIONSTHATEXIST  A step whose
         %   transformation was renamed or removed fails only when the
-        %   template is applied, on the user's data.
+        %   template is applied, on the user's data. A plugin's step is
+        %   allowed when it is one of PluginSteps; it is not in this
+        %   repository to look for.
             root = fileparts(fileparts(mfilename('fullpath')));
             files = libraryFiles('templates', '*.alztemplate');
             testCase.assertNotEmpty(files, 'No templates found.');
@@ -60,8 +68,8 @@ classdef LibraryTest < matlab.unittest.TestCase
                 testCase.verifyNotEmpty(ids, sprintf('%s has no steps.', where));
                 for id = ids
                     entry = fullfile(root, 'src', 'Transformations', id{1}, [id{1} '.m']);
-                    testCase.verifyTrue(isfile(entry), sprintf( ...
-                        '%s names "%s", which is not a transformation.', where, id{1}));
+                    testCase.verifyTrue(isfile(entry) || isfield(LibraryTest.PluginSteps, id{1}), sprintf( ...
+                        '%s names "%s", which is not a transformation, nor a known plugin''s.', where, id{1}));
                 end
             end
         end

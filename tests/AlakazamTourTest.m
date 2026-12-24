@@ -319,6 +319,124 @@ classdef AlakazamTourTest < matlab.unittest.TestCase
         end
     end
 
+    methods (Test)
+        function aChoiceDecidesTheStepsThatFollowIt(testCase)
+        %ACHOICEDECIDESTHESTEPSTHATFOLLOWIT  The first option is picked until
+        %   another is; then the steps for it are in, those for the first out,
+        %   the paths after it filled in from it, and the window stays where
+        %   it is. The page is told the choice and the pick. A value the
+        %   choice does not offer goes back to the first.
+            tree = LabelTree();
+            tree.add('6_N400_preprocessed');
+            tour = testCase.openTour(choiceSteps(), struct('Workspace', FakeApp(struct('Tree', tree)), ...
+                'onSelectionChanged', @(~, ~) fprintf(''), 'onRibbonAction', @(~) fprintf('')));
+            tour.next();   % to the choice
+            testCase.verifyEqual(tour.Picks.filter, 'fir');
+            testCase.verifyEqual({tour.Tour.steps.title}, {'Welcome', 'Which filter?', 'Filter', 'Epochs'});
+            testCase.verifyEqual(tour.Tour.steps(4).does.node, {'Filter'});
+            testCase.verifyEqual(pageData(tour).choice.picked, 'fir');
+
+            tour.choose('filter', 'butterworth');
+
+            testCase.verifyEqual(tour.Index, 2, 'The window stays at the choice.');
+            testCase.verifyEqual({tour.Tour.steps.title}, ...
+                {'Welcome', 'Which filter?', 'Install', 'Butterworth', 'Epochs'});
+            testCase.verifyEqual(tour.Tour.steps(5).does.node, {'ButterworthFilter'});
+            testCase.verifyEqual(tour.Tour.steps(4).text, 'Filter with ButterworthFilter.');
+            data = pageData(tour);
+            testCase.verifyEqual(data.choice.picked, 'butterworth');
+            testCase.verifyEqual(data.count, 5);
+
+            tour.choose('filter', 'chebyshev');
+            testCase.verifyEqual(tour.Picks.filter, 'fir', 'Not an option: the first again.');
+        end
+
+        function everyWayThroughIsResolved(testCase)
+            [tours, picks] = AlakazamTour.variants(struct('title', 'T', 'steps', choiceSteps()));
+            testCase.verifyEqual(cellfun(@(p) p.filter, picks, 'UniformOutput', false), {'fir', 'butterworth'});
+            testCase.verifyEqual(cellfun(@(t) numel(t.steps), tours), [4 5]);
+            [tours, picks] = AlakazamTour.variants(struct('title', 'T', 'steps', threeSteps()));
+            testCase.verifyNumElements(tours, 1, 'A tour without a choice has one way through.');
+            testCase.verifyEmpty(fieldnames(picks{1}));
+        end
+
+        function installingAPluginOpensTheListOnIt(testCase)
+        %INSTALLINGAPLUGINOPENSTHELISTONIT  Next opens Install plugins on the
+        %   plugin, which waits for the user, not for the step: the arrow is
+        %   put on its Install once it is open, and the step is not taken for
+        %   one that made nothing.
+            asked = {};
+            list = [];
+            function manage(repo)
+                asked{end + 1} = repo;
+                list = uifigure('Name', 'Install plugins', 'Tag', 'PluginsDialog');
+                uibutton(list, 'Text', 'Install', 'Position', [40 40 90 22]);
+            end
+            function closeList()
+                if ~isempty(list) && isvalid(list)
+                    delete(list);
+                end
+            end
+            steps = [tourStep('Welcome', []), ...
+                     tourStep('Install', installPlugin('AlakazamNoSuchPlugin', 'NoSuchPluginStep.m'), 'Install')];
+            tour = testCase.openTour(steps, struct('Workspace', FakeApp(struct('Tree', LabelTree())), ...
+                'onSelectionChanged', @(~, ~) fprintf(''), 'onManagePlugins', @manage));
+            testCase.addTeardown(@closeList);
+
+            tour.next();
+
+            testCase.verifyEqual(asked, {'AlakazamNoSuchPlugin'});
+            testCase.verifyNumElements(findall(list, 'Type', 'uiimage'), 1, ...
+                'The list''s Install should have the arrow.');
+            testCase.verifyEmpty(tour.Status, 'The list waits for the user: nothing is missing yet.');
+        end
+
+        function aPluginInstalledAlreadyIsShownAsDone(testCase)
+        %APLUGININSTALLEDALREADYISSHOWNASDONE  Its transformation is on the
+        %   path (here a function that is, demoTours): the list is shown, and
+        %   the window says the step was done already.
+            asked = {};
+            steps = [tourStep('Welcome', []), ...
+                     tourStep('Install', installPlugin('AlakazamDemo', 'demoTours.m'), 'Install')];
+            tour = testCase.openTour(steps, struct('Workspace', FakeApp(struct('Tree', LabelTree())), ...
+                'onSelectionChanged', @(~, ~) fprintf(''), ...
+                'onManagePlugins', @(repo) noteRepo(repo)));
+            function noteRepo(repo)
+                asked{end + 1} = repo;
+            end
+
+            tour.next();
+
+            testCase.verifyEqual(asked, {'AlakazamDemo'});
+            testCase.verifySubstring(tour.Status, 'done this step already');
+        end
+
+        function aPluginsStepBeforeItIsInstalledSaysHowToInstallIt(testCase)
+        %APLUGINSSTEPBEFOREITISINSTALLEDSAYSHOWTOINSTALLIT  Its button is not
+        %   on the ribbon, so nothing is pressed, and the window names the
+        %   step to go Back to.
+            pressed = {};
+            tree = LabelTree();
+            tree.add('6_N400_preprocessed');
+            steps = [tourStep('Welcome', []), ...
+                     tourStep('Install', installPlugin('AlakazamNoSuchPlugin', 'NoSuchPluginStep.m')), ...
+                     tourStep('Use it', runStep({}, 'NoSuchPluginStep.m'))];
+            tour = testCase.openTour(steps, struct('Workspace', FakeApp(struct('Tree', tree)), ...
+                'onSelectionChanged', @(~, ~) fprintf(''), 'onManagePlugins', @(~) fprintf(''), ...
+                'onRibbonAction', @(id) notePress(id)));
+            function notePress(id)
+                pressed{end + 1} = id;
+            end
+
+            tour.next();   % the list, closed without installing
+            tour.next();
+
+            testCase.verifyEmpty(pressed);
+            testCase.verifySubstring(tour.Status, 'NoSuchPluginStep is a plugin, and it is not installed yet');
+            testCase.verifySubstring(tour.Status, 'go Back to step 1 and press Next');
+        end
+    end
+
     methods (Access = private)
         function [tour, main, app] = openTour(testCase, steps, members)
         %OPENTOUR  A tour of STEPS (a single step that does nothing when not
@@ -362,11 +480,42 @@ function s = tourStep(title, does, point)
         point = '';
     end
     s = struct('title', title, 'text', 'What the step is about.', 'highlight', '', ...
-        'does', {does}, 'point', point);
+        'does', {does}, 'point', point, 'choice', [], 'when', '');
 end
 
 function d = runStep(path, entry)
 %RUNSTEP  What demoTours' runStep makes, without a template.
     d = struct('kind', 'transform', 'node', {path}, 'entry', entry, 'template', '', ...
-        'templateNode', 0, 'button', '', 'channel', '');
+        'templateNode', 0, 'button', '', 'channel', '', 'plugin', '');
+end
+
+function d = installPlugin(repo, entry)
+%INSTALLPLUGIN  What demoTours' installPlugin makes.
+    d = struct('kind', 'installPlugin', 'node', {[]}, 'entry', entry, 'template', '', ...
+        'templateNode', 0, 'button', '', 'channel', '', 'plugin', repo);
+end
+
+function steps = choiceSteps()
+%CHOICESTEPS  A welcome, the choice of filter as demoTours makes it, the
+%   steps for each option, and one after both that works on the filter's
+%   node, {filter}.
+    filters = struct('name', 'filter', 'options', struct('value', {'fir', 'butterworth'}, ...
+        'label', {'Filter', 'Butterworth'}, ...
+        'tokens', {struct('filter', 'Filter'), struct('filter', 'ButterworthFilter')}));
+    steps = [tourStep('Welcome', []), ...
+             tourStep('Which filter?', []), ...
+             tourStep('Filter', runStep({}, 'Filter.m')), ...
+             tourStep('Install', installPlugin('AlakazamButterworth', 'ButterworthFilter.m')), ...
+             tourStep('Butterworth', runStep({}, 'ButterworthFilter.m')), ...
+             tourStep('Epochs', runStep({'{filter}'}, 'DefineBins.m'))];
+    steps(2).choice = filters;
+    [steps(3).when] = deal('filter=fir');
+    [steps(4:5).when] = deal('filter=butterworth');
+    steps(5).text = 'Filter with {filter}.';
+end
+
+function data = pageData(tour)
+%PAGEDATA  What the tour window's page was last sent.
+    page = findall(tour.Figure, 'Type', 'uihtml');
+    data = page(1).Data;
 end

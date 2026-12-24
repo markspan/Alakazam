@@ -196,6 +196,36 @@ assert.deepStrictEqual(sent, [])
 await wait(600)
 assert.deepStrictEqual(sent.map((e) => e.name), ['next'], 'Finish is the last Next.')
 
+// A step that offers a choice: its options as radio buttons below the text,
+// the one picked marked; a click on another marks it and tells MATLAB. No
+// choice, or an empty one as MATLAB sends [], shows none.
+const options = () => [...doc.querySelectorAll('#tourChoice button.tourOption')]
+const filters = {
+    name: 'filter',
+    picked: 'fir',
+    options: [{ value: 'fir', label: 'Filter: Alakazam\'s own' },
+              { value: 'butterworth', label: 'Butterworth: a plugin' }]
+}
+show({ index: 6, choice: filters })
+assert.ok($('tourChoice').classList.contains('shown'))
+assert.deepStrictEqual(options().map((b) => b.textContent), ['Filter: Alakazam\'s own', 'Butterworth: a plugin'])
+assert.deepStrictEqual(options().map((b) => b.getAttribute('aria-checked')), ['true', 'false'])
+sent.length = 0
+options()[0].click()
+assert.deepStrictEqual(sent, [], 'The option picked already: nothing to tell.')
+options()[1].click()
+assert.deepStrictEqual(options().map((b) => b.classList.contains('picked')), [false, true])
+assert.deepStrictEqual(JSON.parse(JSON.stringify(sent)),
+    [{ name: 'choose', payload: { name: 'filter', value: 'butterworth' } }])
+show({ index: 6, choice: Object.assign({}, filters, { picked: 'butterworth' }), busy: true })
+assert.deepStrictEqual(options().map((b) => b.getAttribute('aria-checked')), ['false', 'true'])
+assert.ok(options().every((b) => b.disabled), 'Not while a step runs.')
+show({ index: 6, choice: [] })
+assert.ok(!$('tourChoice').classList.contains('shown'))
+assert.strictEqual(options().length, 0)
+show({ index: 6 })
+assert.strictEqual(options().length, 0, 'A step without a choice.')
+
 // With no guide to see go, or the system asking for less motion, at once.
 show({ index: 6, guide: false })
 sent.length = 0

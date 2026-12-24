@@ -171,7 +171,7 @@ classdef Alakazam < handle
         onAbout(this)
         onUpdate(this)
         onInstallPlugin(this, source, repo, host)
-        onManagePlugins(this)
+        onManagePlugins(this, select)
         refreshRibbon(this)
         setPlotsViewMode(this, mode)
         refreshPlotsView(this)

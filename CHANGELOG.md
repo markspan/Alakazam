@@ -8,6 +8,16 @@ bar. Dates are those of the tag.
 
 ### Added
 
+- **The guided tours let you choose the filter.** Both tours ask, before the
+  high-pass, whether to filter with Alakazam's own **Filter** or with
+  **Butterworth**, ERPLAB's filter, the one the book uses. Butterworth is a
+  plugin: the tour opens **Install plugins** on it, with **Install** ready
+  and pointed at, and then filters with the preset Zhang, Garrett and Luck
+  (2024) recommend for the N400 as the tours measure it (0.2 to 10 Hz, 12 dB
+  per octave). The steps after it follow the choice, and so do the numbers
+  they quote; **Back** to the choice tries the other. Two new library
+  templates, the chapter 2 and 3 pipelines with that filter, are what the
+  tours apply. **Install plugins** can now open on one plugin.
 - **Spectral Measure has a Boxcar taper: no taper at all.** Hann counts the
   middle of each epoch most and its ends hardly at all, which over a long
   epoch changes what is measured: on GradCPT the RIFT difference between on-

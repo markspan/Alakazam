@@ -43,13 +43,22 @@ a file of its kind was last loaded from.
 | `dimigen-rift.alztemplate` | The RIFT study's pipeline, coherence with the photodiode through Spectral Measure | Dimigen et al. (2025) |
 | `dimigen-rift-simplified.alztemplate` | The same without resampling and ICA | Dimigen et al. (2025) |
 | `luck/ch02-N400-one-participant.alztemplate` | Luck chapter 2: N400, one participant | ERP CORE N400 |
+| `luck/ch02-N400-one-participant-butterworth.alztemplate` | Luck chapter 2, filtered with the Butterworth plugin at its N400 preset (0.2 to 10 Hz) | ERP CORE N400 |
 | `luck/ch03-N400-many-participants.alztemplate` | Luck chapter 3: N400, for Apply to All | ERP CORE N400 |
+| `luck/ch03-N400-many-participants-butterworth.alztemplate` | Luck chapter 3, filtered with the Butterworth plugin at its N400 preset | ERP CORE N400 |
 | `luck/ch06-P3b.alztemplate` | Luck chapter 6: P3b | ERP CORE P3 |
 | `luck/ch07-MMN.alztemplate` | Luck chapter 7: MMN | ERP CORE MMN |
 | `luck/ch08-N2pc.alztemplate` | Luck chapter 8: N2pc, with a derived PO8 - PO7 channel | ERP CORE N2pc |
 | `luck/ch09-MMN-with-ICA.alztemplate` | Luck chapter 9: MMN after ICA correction | ERP CORE MMN |
 | `luck/ch10-LRP.alztemplate` | Luck chapter 10: response-locked LRP, with a derived C4 - C3 channel | ERP CORE flankers |
 | `fieldtrip/preprocessing-erp.alztemplate` | FieldTrip's ERP tutorial: linked mastoids, bipolar EOG, 100 Hz low-pass, the tutorial's eight rejected trials, both tasks and their difference | FieldTrip's `s04` recording ([`Docs/fieldtrip.md`](../Docs/fieldtrip.md)) |
+
+The two `-butterworth` templates filter with the Butterworth plugin
+([AlakazamButterworth](https://github.com/markspan/AlakazamButterworth)) at the
+settings Zhang, Garrett and Luck (2024) recommend for the N400 as these
+templates measure it, a mean amplitude and a 50% area latency: 0.2 to 10 Hz, 12
+dB per octave. Applying one offers to install the plugin; the guided tours
+use them when Butterworth is chosen.
 
 The Luck templates were each replayed end to end on their chapter's data
 before they were shipped; see [`luck/README.md`](templates/luck/README.md)

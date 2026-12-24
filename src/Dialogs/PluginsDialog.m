@@ -25,6 +25,10 @@ function fig = PluginsDialog(parentFig, varargin)
 %     'UninstallFcn'  @(name) removes the plugin NAME (and the ribbon button)
 %     'Confirm'       @(message, title) asks before uninstalling (default:
 %                     uiconfirm on this dialog); the tests pass their own
+%     'Select'        a plugin's repository or name, whose row is selected
+%                     and scrolled to each time the list is filled, so that
+%                     its Install is ready to press (the guided tour's); ''
+%                     (the default) selects nothing
 %     'Visible'       default true, for the tests
 %
 %   See also PLUGINS, ALAKAZAM.ONMANAGEPLUGINS, ALAKAZAM.ONINSTALLPLUGIN.
@@ -34,6 +38,7 @@ function fig = PluginsDialog(parentFig, varargin)
     p.addParameter('UninstallFcn', @Plugins.uninstall, @(f) isa(f, 'function_handle'));
     p.addParameter('UpdateFcn', [], @(f) isempty(f) || isa(f, 'function_handle'));   % older name
     p.addParameter('Confirm', [], @(f) isempty(f) || isa(f, 'function_handle'));
+    p.addParameter('Select', '', @(s) ischar(s) || isstring(s));
     p.addParameter('Visible', true, @(x) islogical(x) || isnumeric(x));
     p.parse(varargin{:});
     o = p.Results;
@@ -134,6 +139,15 @@ function fig = PluginsDialog(parentFig, varargin)
             table.Data = [{rows.Plugin}', {rows.Installed}', {rows.Latest}', {rows.Status}'];
         end
         table.Selection = [];
+        asked = selectedRow(rows, o.Select);
+        if ~isempty(asked)
+            table.Selection = asked;
+            try
+                scroll(table, 'row', asked);
+            catch
+                % An older MATLAB has no scroll for tables: the row is selected all the same.
+            end
+        end
         updateButtons();
     end
 
@@ -223,6 +237,23 @@ function fig = PluginsDialog(parentFig, varargin)
 end
 
 % ----------------------------------------------------------------------- %
+function k = selectedRow(rows, select)
+%SELECTEDROW  The row of plugin SELECT, by its repository, its name or a
+%   name installed from it, or [] when SELECT is '' or in no row.
+    k = [];
+    select = char(select);
+    if isempty(select)
+        return;
+    end
+    for r = 1:numel(rows)
+        if strcmpi(rows(r).RepoName, select) || strcmpi(rows(r).Plugin, select) ...
+                || any(strcmpi(rows(r).Names, select))
+            k = r;
+            return;
+        end
+    end
+end
+
 function url = manualOf(row)
 %MANUALOF  Where a row's plugin keeps its manual: what the installed
 %   plugin's own manifest or install link says (manualAddress), else the

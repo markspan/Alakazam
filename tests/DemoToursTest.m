@@ -22,6 +22,7 @@ classdef DemoToursTest < matlab.unittest.TestCase
     properties (Access = private)
         Root    % the repository root
         Tours   % demoTours()
+        Ways    % every way through each tour: AlakazamTour.variants, its id saying which
     end
 
     methods (TestClassSetup)
@@ -31,6 +32,22 @@ classdef DemoToursTest < matlab.unittest.TestCase
                 testCase.applyFixture(matlab.unittest.fixtures.PathFixture(p{1}));
             end
             testCase.Tours = demoTours();
+            % A tour with a choice is followed one way or another (demoTours,
+            % A CHOICE): the checks of the steps are made on each way.
+            ways = {};
+            for tour = testCase.Tours
+                [resolved, picks] = AlakazamTour.variants(tour);
+                for k = 1:numel(resolved)
+                    way = resolved{k};
+                    names = fieldnames(picks{k});
+                    if ~isempty(names)
+                        way.id = sprintf('%s (%s)', tour.id, strjoin(cellfun(@(n) ...
+                            sprintf('%s=%s', n, picks{k}.(n)), names, 'UniformOutput', false), ', '));
+                    end
+                    ways{end + 1} = way; %#ok<AGROW>
+                end
+            end
+            testCase.Ways = [ways{:}];
         end
     end
 
@@ -44,7 +61,7 @@ classdef DemoToursTest < matlab.unittest.TestCase
         end
 
         function everyStepFitsTheWindow(testCase)
-            for tour = testCase.Tours
+            for tour = testCase.Ways
                 for k = 1:numel(tour.steps)
                     s = tour.steps(k);
                     where = sprintf('%s step %d', tour.id, k);
@@ -84,7 +101,7 @@ classdef DemoToursTest < matlab.unittest.TestCase
         %   the arrow on the node with nowhere to go.
             page = fileread(fullfile(testCase.Root, 'src', 'webtree', 'src', 'alakazam-tree.js'));
             kinds = {};
-            for tour = testCase.Tours
+            for tour = testCase.Ways
                 for k = 1:numel(tour.steps)
                     d = tour.steps(k).does;
                     if ~isempty(d)
@@ -107,7 +124,7 @@ classdef DemoToursTest < matlab.unittest.TestCase
         %   names a control: in bold. A point the text does not name would
         %   show the user a click nobody asked for.
             pointed = 0;
-            for tour = testCase.Tours
+            for tour = testCase.Ways
                 for k = 1:numel(tour.steps)
                     s = tour.steps(k);
                     if isempty(s.point)
@@ -127,7 +144,7 @@ classdef DemoToursTest < matlab.unittest.TestCase
         %   one paragraph. A mark left open would show as a stray star or
         %   backtick, or run the emphasis on to the paragraph's end. Titles
         %   and summaries are shown as plain text, so they carry no marks.
-            for tour = testCase.Tours
+            for tour = testCase.Ways
                 testCase.verifyFalse(contains(tour.summary, {'*', '`'}), [tour.id ' summary']);
                 for k = 1:numel(tour.steps)
                     s = tour.steps(k);
@@ -150,7 +167,7 @@ classdef DemoToursTest < matlab.unittest.TestCase
         function noTextUsesADash(testCase)
         %NOTEXTUSESADASH  The project writes no em dash, and no " -- "
         %   standing in for one, in anything a reader sees.
-            for tour = testCase.Tours
+            for tour = testCase.Ways
                 texts = [{tour.title, tour.summary}, {tour.steps.title}, {tour.steps.text}];
                 for t = texts
                     testCase.verifyFalse(contains(t{1}, char(8212)) || contains(t{1}, ' -- '), ...
@@ -160,12 +177,14 @@ classdef DemoToursTest < matlab.unittest.TestCase
         end
 
         function everyOutlinedButtonIsOnTheRibbon(testCase)
+        %EVERYOUTLINEDBUTTONISONTHERIBBON  Alakazam's own, or the button of a
+        %   plugin the tour has installed in a step before.
             buttons = testCase.ribbonButtons();
-            for tour = testCase.Tours
+            for tour = testCase.Ways
                 for k = 1:numel(tour.steps)
                     id = tour.steps(k).highlight;
                     if ~isempty(id)
-                        testCase.verifyTrue(ismember(id, buttons), ...
+                        testCase.verifyTrue(ismember(id, [buttons, pluginButtons(tour.steps(1:k - 1))]), ...
                             sprintf('%s step %d outlines "%s", which the ribbon does not have.', ...
                             tour.id, k, id));
                     end
@@ -176,7 +195,7 @@ classdef DemoToursTest < matlab.unittest.TestCase
         function everyPressedButtonIsOnTheRibbonAndRouted(testCase)
             buttons = testCase.ribbonButtons();
             routed = testCase.routedActions();
-            for tour = testCase.Tours
+            for tour = testCase.Ways
                 for k = 1:numel(tour.steps)
                     s = tour.steps(k).does;
                     if ~isempty(s) && strcmp(s.kind, 'ribbon')
@@ -197,8 +216,10 @@ classdef DemoToursTest < matlab.unittest.TestCase
         %EVERYSTEPRUNISATRANSFORMATIONWITHTHETEMPLATESSETTINGS  A step's
         %   button is a transformation's, and the template node its dialog is
         %   given is that transformation's: the node numbers are positions,
-        %   which a reordered template would shift.
-            for tour = testCase.Tours
+        %   which a reordered template would shift. A plugin's step comes
+        %   after the step that installs the plugin; its manifest is in the
+        %   plugin's own repository, not here.
+            for tour = testCase.Ways
                 for k = 1:numel(tour.steps)
                     s = tour.steps(k).does;
                     if isempty(s) || ~strcmp(s.kind, 'transform')
@@ -208,8 +229,14 @@ classdef DemoToursTest < matlab.unittest.TestCase
                     [~, transformId] = fileparts(s.entry);
                     manifest = fullfile(testCase.Root, 'src', 'Transformations', transformId, ...
                         [transformId '.json']);
-                    testCase.assertTrue(isfile(manifest), [where ': no such transformation.']);
-                    entry = jsondecode(fileread(manifest)).Entry;
+                    if isfile(manifest)
+                        entry = jsondecode(fileread(manifest)).Entry;
+                    else
+                        testCase.assertTrue(ismember(['transform:' s.entry], ...
+                            pluginButtons(tour.steps(1:k - 1))), ...
+                            [where ': no such transformation, and no plugin installed before it.']);
+                        entry = [transformId '.m'];
+                    end
                     testCase.verifyEqual(s.entry, entry, where);
                     testCase.verifyEqual(tour.steps(k).highlight, ['transform:' entry], ...
                         [where ': the step outlines another button than it presses.']);
@@ -227,7 +254,7 @@ classdef DemoToursTest < matlab.unittest.TestCase
         %EVERYNODEASTEPWORKSONISMADEBEFOREIT  Followed with Next from the
         %   start, no step finds its node missing: each is the recording, or
         %   made by a step before it, as the step's label predicts.
-            for tour = testCase.Tours
+            for tour = testCase.Ways
                 made = {{}};   % the recording
                 for k = 1:numel(tour.steps)
                     s = tour.steps(k).does;
@@ -250,7 +277,7 @@ classdef DemoToursTest < matlab.unittest.TestCase
         end
 
         function everyTemplateIsInTheLibrary(testCase)
-            for tour = testCase.Tours
+            for tour = testCase.Ways
                 for k = 1:numel(tour.steps)
                     s = tour.steps(k).does;
                     if ~isempty(s) && ~isempty(s.template)
@@ -259,6 +286,105 @@ classdef DemoToursTest < matlab.unittest.TestCase
                     end
                 end
             end
+        end
+
+        function everyChoiceComesBeforeTheStepsThatFollowIt(testCase)
+        %EVERYCHOICECOMESBEFORETHESTEPSTHATFOLLOWIT  A step 'when' an option
+        %   is picked names a choice made at a step before it, and an option
+        %   that choice offers; and every option of a choice gives the same
+        %   tokens, so that each way through fills in the same ones. The
+        %   window stays at the choice when another option is picked, which
+        %   holds only when no step before it depends on it.
+            choices = 0;
+            for tour = testCase.Tours
+                offered = struct();
+                for k = 1:numel(tour.steps)
+                    s = tour.steps(k);
+                    where = sprintf('%s step %d', tour.id, k);
+                    if ~isempty(s.when)
+                        parts = strsplit(s.when, '=');
+                        testCase.verifyNumElements(parts, 2, [where ': when is NAME=VALUE.']);
+                        testCase.verifyTrue(isfield(offered, parts{1}) && ...
+                            any(strcmp(offered.(parts{1}), parts{end})), ...
+                            sprintf('%s is for %s, which no step before it offers.', where, s.when));
+                    end
+                    if isempty(s.choice)
+                        continue;
+                    end
+                    choices = choices + 1;
+                    c = s.choice;
+                    values = {c.options.value};
+                    testCase.verifyGreaterThanOrEqual(numel(values), 2, [where ': a choice of one.']);
+                    testCase.verifyEqual(numel(unique(values)), numel(values), [where ': an option twice.']);
+                    testCase.verifyTrue(all(~cellfun(@isempty, {c.options.label})), [where ': an option without a label.']);
+                    tokens = arrayfun(@(o) sort(fieldnames(o.tokens))', c.options, 'UniformOutput', false);
+                    testCase.verifyTrue(all(cellfun(@(t) isequal(t, tokens{1}), tokens)), ...
+                        [where ': the options give different tokens.']);
+                    offered.(c.name) = values;
+                end
+            end
+            testCase.verifyGreaterThan(choices, 0, 'The tours offer a choice.');
+        end
+
+        function noTokenIsLeftToFillIn(testCase)
+        %NOTOKENISLEFTTOFILLIN  Followed any way, every {TOKEN} of a step is
+        %   filled in by a choice before it (AlakazamTour.resolve): one left
+        %   would show as {filter} in the window, or look for a node of that
+        %   name.
+            for tour = testCase.Ways
+                for k = 1:numel(tour.steps)
+                    s = tour.steps(k);
+                    parts = {s.text, s.highlight};
+                    if ~isempty(s.does)
+                        parts = [parts, {s.does.entry, s.does.template}]; %#ok<AGROW>
+                        if iscell(s.does.node)
+                            parts = [parts, s.does.node]; %#ok<AGROW>
+                        end
+                    end
+                    left = regexp(strjoin(parts, ' '), '\{\w+\}', 'match');
+                    testCase.verifyEmpty(left, sprintf('%s step %d leaves %s to fill in.', ...
+                        tour.id, k, strjoin(left, ', ')));
+                end
+            end
+        end
+
+        function theButterworthPresetIsForWhatTheTemplateMeasures(testCase)
+        %THEBUTTERWORTHPRESETISFORWHATTHETEMPLATEMEASURES  Where a way
+        %   through filters with the Butterworth plugin, its template's
+        %   filter has the preset Zhang, Garrett and Luck (2024) give for the
+        %   N400 measured as the template's first ERP Measure window measures
+        %   it, and the cutoffs and 12 dB per octave that preset stands for:
+        %   the plugin writes a preset's values into the settings on OK
+        %   (Butterworth.fromPreset), and a template replays those.
+            checked = 0;
+            for tour = testCase.Ways
+                for k = 1:numel(tour.steps)
+                    s = tour.steps(k).does;
+                    if isempty(s) || ~strcmp(s.kind, 'transform') || ~strcmp(s.entry, 'ButterworthFilter.m')
+                        continue;
+                    end
+                    where = sprintf('%s step %d', tour.id, k);
+                    nodes = readTemplateFile(fullfile(testCase.Root, s.template));
+                    filter = nodes(s.templateNode).params;
+                    measure = nodes(strcmp({nodes.transformId}, 'Measure')).params.windows;
+                    if iscell(measure)
+                        measure = measure{1};
+                    end
+                    measure = lower(measure(1).measure);
+                    % "N400, mean amplitude: 0.2 to 10 Hz", a condition in brackets
+                    % before the colon taken out first
+                    preset = regexp(regexprep(filter.Preset, ' \(.*\):', ':'), ...
+                        '^(\w+), (.+?): ([\d.]+) to ([\d.]+) Hz$', 'tokens', 'once');
+                    testCase.assertNotEmpty(preset, [where ': "' filter.Preset '" is not a preset''s label.']);
+                    testCase.verifyEqual(preset{1}, 'N400', [where ': the preset is for another component.']);
+                    testCase.verifyEqual(preset{2}, measure, [where ': the preset is for another measure.']);
+                    testCase.verifyEqual([filter.HighpassHz, filter.LowpassHz], str2double(preset(3:4)), where);
+                    testCase.verifyTrue(filter.Highpass && filter.Lowpass, where);
+                    testCase.verifyEqual(char(filter.Rolloff), '12', where);
+                    checked = checked + 1;
+                end
+            end
+            testCase.verifyGreaterThan(checked, 0, 'A way through filters with Butterworth.');
         end
 
         function everyTourSaysWhichRecordingsItNeeds(testCase)
@@ -311,6 +437,20 @@ classdef DemoToursTest < matlab.unittest.TestCase
                 end
                 paths{k} = [reshape(parentPath, 1, []), {nodes(k).transformId}];
             end
+        end
+    end
+end
+
+% ======================================================================= %
+function buttons = pluginButtons(steps)
+%PLUGINBUTTONS  The ribbon buttons of the plugins STEPS install
+%   ('transform:' and the entry of each installPlugin step): a step after
+%   them may outline and press them.
+    buttons = {};
+    for k = 1:numel(steps)
+        d = steps(k).does;
+        if ~isempty(d) && strcmp(d.kind, 'installPlugin')
+            buttons{end + 1} = ['transform:' d.entry]; %#ok<AGROW>
         end
     end
 end

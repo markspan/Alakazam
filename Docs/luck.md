@@ -1155,6 +1155,24 @@ Two of them use the composed lateral recipe described under chapter 10: the
 N2pc and the LRP are both contralateral-minus-ipsilateral differences, so both
 derive a lateral channel (`PO8 - PO7`, `C4 - C3`) and halve a bin difference.
 
+Chapters 2 and 3 also ship a `-butterworth` variant, which the guided tours use
+when Butterworth is chosen: the same chain, filtered instead with the
+Butterworth plugin ([AlakazamButterworth](https://github.com/markspan/AlakazamButterworth),
+ERPLAB's filter) at the preset Zhang, Garrett and Luck (2024) recommend for
+the N400 scored as these templates score it, a mean amplitude and a 50% area
+latency: 0.2 to 10 Hz, 12 dB per octave. Applying one offers to install the
+plugin. Replayed on the same subjects (`LibraryReplayTest`, where the plugin
+is installed):
+
+| File | Difference bin | Epochs rejected (Filter's) |
+|---|---|---|
+| `ch02-N400-one-participant-butterworth.alztemplate` | **-6.70 uV** (Filter: -7.05) | 85 of 231 (91) |
+| `ch03-N400-many-participants-butterworth.alztemplate` | **-3.51 uV** (Filter: -5.90) | 39 of 230 (70) |
+
+On chapter 3's first subject the change is large because the averages hold
+other trials: with this filter, 31 more epochs stay under the 100 uV
+threshold.
+
 The templates are tracked; **the data they run on is not**. `Data/` is
 gitignored, so a fresh clone has the seven templates but no recordings: run
 `downloadLuckData.m` first, then open that chapter's `.wksp`. Nothing in a
