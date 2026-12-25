@@ -133,6 +133,13 @@ bar. Dates are those of the tag.
 
 ### Fixed
 
+- **Installing on macOS or Linux no longer needs Java.** AutoGEDAI's GEDAI
+  install, EEGLAB's and the toolkits' installs found your home folder by
+  asking Java whenever `USERPROFILE` (Windows' name for it) was not set, so
+  on macOS and Linux, started with **Start without Java**, they stopped
+  with an error. They now read `HOME` first, as the plugins and a
+  workspace's home-relative folders already did, and all of them ask one
+  function, `userHomeFolder`.
 - **The data-quality report measures noise on the scalp channels.** The
   per-trial noise was the mean over every channel, and the noise map put
   every channel on one colour scale. A photodiode, whose units run to some

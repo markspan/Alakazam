@@ -324,11 +324,7 @@ function ok = askToInstall(version)
 end
 
 function root = defaultRoot()
-    home = getenv('USERPROFILE');
-    if isempty(home)
-        home = char(java.lang.System.getProperty('user.home'));
-    end
-    root = fullfile(home, 'Documents', 'MATLAB', 'GEDAI');
+    root = fullfile(userHomeFolder(), 'Documents', 'MATLAB', 'GEDAI');
 end
 
 % ======================================================================= %

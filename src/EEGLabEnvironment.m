@@ -75,10 +75,7 @@ classdef EEGLabEnvironment
         %   Only called from Alakazam.onUpdate, after an Alakazam update has
         %   been staged and the user has said yes to this as well. See
         %   checkForEEGLabUpdate for why EEGLAB is never updated on its own.
-            home = getenv('USERPROFILE');
-            if isempty(home)
-                home = char(java.lang.System.getProperty('user.home'));
-            end
+            home = userHomeFolder();
             root = fullfile(home, 'Documents', 'MATLAB', 'eeglab');
             if ~exist(root, 'dir')
                 mkdir(root);
@@ -183,10 +180,7 @@ classdef EEGLabEnvironment
         %   gated behind their own consent prompt such as Unfold's, to
         %   skip re-asking every session for something already agreed to.
             folder = '';
-            home = getenv('USERPROFILE');
-            if isempty(home)
-                home = char(java.lang.System.getProperty('user.home'));
-            end
+            home = userHomeFolder();
             target = fullfile(home, 'Documents', 'MATLAB', targetName);
             if nargin >= 3 && ~isempty(release)
                 target = fullfile(target, release);
@@ -226,10 +220,7 @@ classdef EEGLabEnvironment
                 return;
             end
 
-            home = getenv('USERPROFILE');
-            if isempty(home)
-                home = char(java.lang.System.getProperty('user.home'));
-            end
+            home = userHomeFolder();
             target = fullfile(home, 'Documents', 'MATLAB', targetName);
             if ~exist(target, 'dir')
                 mkdir(target);
@@ -326,10 +317,7 @@ classdef EEGLabEnvironment
         %   number in ASCII order) -- which would quietly pin Alakazam to
         %   the superseded copy the user just replaced.
             folder = '';
-            home = getenv('USERPROFILE');
-            if isempty(home)
-                home = char(java.lang.System.getProperty('user.home'));
-            end
+            home = userHomeFolder();
 
             % Two places worth looking. The first is where installFromZip
             % puts EEGLAB. The second is beside Alakazam itself: EEGLAB's

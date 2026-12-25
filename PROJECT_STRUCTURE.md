@@ -52,7 +52,7 @@ directly); the app adds the plain-function/class folders below explicitly.
 
 | Folder | Holds |
 |---|---|
-| `src/` (top level) | The core app singletons/classes: `AlakazamPlotter`, `AlakazamRibbon` (+`.html`), `AlakazamSettings`, `WorkSpaceTree` (+`.html`), `TransformSettings`, `EEGLabEnvironment`, `GrandAverage`. |
+| `src/` (top level) | The core app singletons/classes: `AlakazamPlotter`, `AlakazamRibbon` (+`.html`), `AlakazamSettings`, `WorkSpaceTree` (+`.html`), `TransformSettings`, `EEGLabEnvironment`, `GrandAverage`; and `userHomeFolder`, the one lookup of the home folder that every install folder and home-relative workspace path is under (here so that it is on the path as soon as `src/` is). |
 | `src/@Alakazam/`, `src/@WorkSpace/`, `src/@cursor/`, `src/@label/` | Class folders: the main app class and its methods, per-format loaders / `.wksp` persistence, and small plot-cursor/label helper classes. |
 | `src/Views/` | The plot **View** classes (`SignalView`, `EpochView`, `AverageView`, `FourierView`, `TimeFrequencyView`, `ScalpDistributionView`, `Brain3DView`, `SpectralMeasureView`, `CoherenceView`, `CoherenceTopographyView`), plus two small shared UI-component classes `ZoomSliders` (the x/y zoom sliders under FourierView's and SpectralMeasureView's plots; it was `ZoomPanButtons` while it also built a row of step and pan buttons) and `TimeScrubStrip` (ScalpDistributionView/Brain3DView's bin-dropdown/time-label/Play-button/slider scaffolding). |
 | `src/Dialogs/` | Hand-built `uifigure` dialogs (`TransformOptionsDialog`, `MeasureDialog`, `FilterDialog`, `ReRefDialog`, `SelectDataDialog`, `ChannelEditorDialog`, `RemoveComponentsDialog`, `SpectralMeasureDialog`, `GrandAverageDialog`, `SettingsDialog`). |

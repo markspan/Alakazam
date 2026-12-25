@@ -81,14 +81,7 @@ classdef Plugins
         %FOLDER  Where plugins are installed.
             root = getenv('ALAKAZAM_PLUGIN_FOLDER');
             if isempty(root)
-                home = getenv('USERPROFILE');
-                if isempty(home)
-                    home = getenv('HOME');
-                end
-                if isempty(home)
-                    home = char(java.lang.System.getProperty('user.home'));
-                end
-                root = fullfile(home, 'Documents', 'MATLAB', 'AlakazamPlugins');
+                root = fullfile(userHomeFolder(), 'Documents', 'MATLAB', 'AlakazamPlugins');
             end
             root = char(root);
         end
