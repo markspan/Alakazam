@@ -10,8 +10,10 @@ DrawBrainMap.m`).
   (Xia, Wang & He, 2013), `Data/SurfTemplate/BrainMesh_ICBM152.nv` in its
   GitHub mirror, <https://github.com/mingruixia/BrainNet-Viewer>. Fetched
   2026-08-18.
-- **Licence:** GPLv3 (see that repository's own `LICENSE`), the same
-  licence as Alakazam itself -- see the repository root `LICENSE`.
+- **Licence:** GPLv3 (see that repository's own `LICENSE`). This data
+  file keeps its own licence; it is not covered by Alakazam's
+  GPL-2.0-only `LICENSE` (the readme's Licence section lists the
+  exceptions).
 - **Format:** plain ASCII. One line with the vertex count, that many lines
   of `x y z` (mm), one line with the face count, that many lines of `i j k`
   (1-based vertex indices). See `ReadBrainMeshNV.m`'s own header comment.

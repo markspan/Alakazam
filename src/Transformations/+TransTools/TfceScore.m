@@ -14,7 +14,16 @@ function score = TfceScore(statmap, dim, edges, tfceE, tfceH, tail)
 %   (see SourceClusterStats), so reaching here without a kernel is a bug
 %   and not a machine without a compiler.
 %
+%   LICENCE EXCEPTION. Alakazam is licensed under the GPL version 2 only
+%   (LICENSE at the repository root). As a port of FieldTrip's
+%   GPL-3.0-or-later code, this file is one of the three exceptions
+%   (the others: TfceEdges.m and src/mex/alakazam_tfce.c) and stays under
+%   GPL-3.0-or-later, whose text is in LICENSES/GPL-3.0-or-later.txt.
+%
 %   See also TRANSTOOLS.ENSURETFCEMEX, TRANSTOOLS.TFCEEDGES.
+
+% SPDX-License-Identifier: GPL-3.0-or-later
+
     if ~TransTools.EnsureTfceMex()
         throw(MException('Alakazam:TfceScore:noKernel', ...
             'The compiled TFCE kernel is not available on this machine.'));

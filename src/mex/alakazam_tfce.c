@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
 /* ALAKAZAM_TFCE  Exact threshold-free cluster enhancement, in C.
  *
  *   SCORE = alakazam_tfce(VALS, EDGES, E, H)
@@ -20,6 +21,14 @@
  *   implementation of the eTFCE algorithm of Chen, Weeda, Nichols and
  *   Goeman (2026), arXiv:2603.03004. FieldTrip is free software under the
  *   GNU General Public License, version 3 or later, and so is this port.
+ *
+ *   LICENCE EXCEPTION. Alakazam is licensed under the GPL version 2 only
+ *   (LICENSE at the repository root). This file is one of the three
+ *   exceptions, together with +TransTools/TfceEdges.m and
+ *   +TransTools/TfceScore.m: as a port of FieldTrip's GPL-3.0-or-later
+ *   code it stays under GPL-3.0-or-later, whose text is in
+ *   LICENSES/GPL-3.0-or-later.txt. The readme's Licence section lists
+ *   every exception.
  *   README.md in this folder says where it is used, what it does and does
  *   not reproduce, and how its equivalence to FieldTrip is tested.
  *

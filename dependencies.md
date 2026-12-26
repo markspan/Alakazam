@@ -74,7 +74,7 @@ this pass). This listing was itself stale; corrected.
 
 | Asset | Location | Version | Source |
 |---|---|---|---|
-| BrainMesh_ICBM152.nv | `src/Meshes/` | unversioned, fetched 2026-08-18 | https://github.com/mingruixia/BrainNet-Viewer -- **GPLv3**, same licence as Alakazam itself; see `src/Meshes/README.md` for format/coordinate notes. Used by the `Brain3D` transformation/`Brain3DView` for the rotatable 3D scalp-topography-on-a-brain view. |
+| BrainMesh_ICBM152.nv | `src/Meshes/` | unversioned, fetched 2026-08-18 | https://github.com/mingruixia/BrainNet-Viewer -- **GPLv3**, a data file under its own licence, not Alakazam's (GPL-2.0-only); see `src/Meshes/README.md` for format/coordinate notes. Used by the `Brain3D` transformation/`Brain3DView` for the rotatable 3D scalp-topography-on-a-brain view. |
 
 ## Build-time only (not needed to run the app)
 

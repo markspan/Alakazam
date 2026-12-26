@@ -170,10 +170,27 @@ there is. The **About** box lists the papers and the version you ran.
 
 ## Licence
 
-Alakazam is free software under the GNU General Public License, version 3
-(see [`LICENSE`](LICENSE)). The toolboxes it installs on first use keep
-their own licences, listed in [`dependencies.md`](dependencies.md); note
-that GEDAI's allows noncommercial research use only.
+Alakazam is free software under the GNU General Public License, **version 2
+only** (GPL-2.0-only, see [`LICENSE`](LICENSE)), with these exceptions:
+
+- **The compiled TFCE kernel and its MATLAB companions** stay under the GNU
+  General Public License, version 3 or later (GPL-3.0-or-later, text in
+  [`LICENSES/GPL-3.0-or-later.txt`](LICENSES/GPL-3.0-or-later.txt)), because
+  they are ports of FieldTrip's GPL-3.0-or-later code (`private/tfcestat.m`):
+  [`src/mex/alakazam_tfce.c`](src/mex/alakazam_tfce.c),
+  [`src/Transformations/+TransTools/TfceEdges.m`](src/Transformations/+TransTools/TfceEdges.m) and
+  [`src/Transformations/+TransTools/TfceScore.m`](src/Transformations/+TransTools/TfceScore.m).
+  Each says so in its header (`SPDX-License-Identifier: GPL-3.0-or-later`);
+  [`src/mex/README.md`](src/mex/README.md) has the details.
+- **Bundled data files keep their own licences:** the brain-surface mesh
+  [`src/Meshes/BrainMesh_ICBM152.nv`](src/Meshes/BrainMesh_ICBM152.nv)
+  (BrainNet Viewer, GPLv3) and the 10-5 electrode template
+  [`src/Electrodes/standard_1005.elc`](src/Electrodes/standard_1005.elc)
+  (FieldTrip, GPLv3); see the README in each folder.
+
+The toolboxes it installs on first use keep their own licences, listed in
+[`dependencies.md`](dependencies.md); note that GEDAI's allows noncommercial
+research use only.
 
 Source, issues and contributions:
 [github.com/markspan/Alakazam](https://github.com/markspan/Alakazam).

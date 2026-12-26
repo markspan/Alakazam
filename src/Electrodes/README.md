@@ -41,8 +41,9 @@ The 10-5 system, 346 electrodes plus fiducials.
   (<https://github.com/fieldtrip/fieldtrip>), from the
   `fieldtrip-20260812` release installed under `Documents/MATLAB`. Copied
   byte-for-byte, verified with `cmp`, 2026-09-13.
-- **Licence:** GPLv3 (FieldTrip's own `COPYING`), the same licence as
-  Alakazam itself -- see the repository root `LICENSE`.
+- **Licence:** GPLv3 (FieldTrip's own `COPYING`). This data file keeps its
+  own licence; it is not covered by Alakazam's GPL-2.0-only `LICENSE` (the
+  readme's Licence section lists the exceptions).
 - **Also shipped by:** dipfit, as
   `plugins/dipfit/standard_BEM/elec/standard_1005.elc`, and by GEDAI as
   `auxiliaries/standard_1005.elc`. The dipfit and FieldTrip copies differ

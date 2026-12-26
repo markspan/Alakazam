@@ -18,7 +18,16 @@ function edges = TfceEdges(connmat, dim)
 %   Built once per analysis and passed to every permutation, since it
 %   depends only on the geometry and not on the data.
 %
+%   LICENCE EXCEPTION. Alakazam is licensed under the GPL version 2 only
+%   (LICENSE at the repository root). As a port of FieldTrip's
+%   GPL-3.0-or-later code, this file is one of the three exceptions
+%   (the others: TfceScore.m and src/mex/alakazam_tfce.c) and stays under
+%   GPL-3.0-or-later, whose text is in LICENSES/GPL-3.0-or-later.txt.
+%
 %   See also TRANSTOOLS.TFCESCORE, TRANSTOOLS.ENSURETFCEMEX.
+
+% SPDX-License-Identifier: GPL-3.0-or-later
+
     nSpace = dim(1);
     nTime  = dim(2);
     A = reshape(int32(1:prod(dim)), dim);

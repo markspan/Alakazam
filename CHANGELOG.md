@@ -6,6 +6,18 @@ bar. Dates are those of the tag.
 
 ## Unreleased
 
+### Licence
+
+- **Alakazam is now licensed under the GNU GPL, version 2 only**
+  (`LICENSE`), no longer version 3. Three files are the exception and stay
+  under GPL-3.0-or-later, as ports of FieldTrip's GPL-3.0-or-later
+  `private/tfcestat.m`: the compiled TFCE kernel `src/mex/alakazam_tfce.c`
+  and `TransTools.TfceEdges` / `TransTools.TfceScore`. Each says so in its
+  header, and the GPL v3 text they need is in
+  `LICENSES/GPL-3.0-or-later.txt`. The bundled brain mesh and the 10-5
+  electrode template keep their own licence (GPLv3). The readme's Licence
+  section lists every exception.
+
 ### Added
 
 - **The guided tours let you choose the filter.** Both tours ask, before the

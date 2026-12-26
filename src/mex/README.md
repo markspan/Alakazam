@@ -12,9 +12,13 @@ faster. The answer is FieldTrip's; only the speed differs.
 - **Algorithm:** exact TFCE (eTFCE) by Chen, Weeda, Nichols and Goeman
   (2026), arXiv:2603.03004, implemented in FieldTrip by Devon Yanitski.
   TFCE itself is Smith and Nichols (2009).
-- **Licence:** FieldTrip is free software under the GNU General Public
-  License, version 3 or later. This port is distributed under the same
-  terms, as part of Alakazam (see `LICENSE` at the repository root).
+- **Licence: an exception to Alakazam's GPL-2.0-only.** FieldTrip is free
+  software under the GNU General Public License, version 3 or later, so
+  this port, and the two MATLAB ports of the same FieldTrip file
+  (`TransTools.TfceEdges`, `TransTools.TfceScore`), stay under
+  GPL-3.0-or-later ([`LICENSES/GPL-3.0-or-later.txt`](../../LICENSES/GPL-3.0-or-later.txt)).
+  The rest of Alakazam is GPL-2.0-only ([`LICENSE`](../../LICENSE)); the
+  readme's Licence section lists every exception.
 
 ## Where it is used
 
