@@ -115,6 +115,8 @@ classdef QuartoReportTextContractTest < matlab.unittest.TestCase
             here = fileparts(mfilename('fullpath'));
             root = fileparts(here);
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
+                fullfile(root, 'src', 'Transformations')));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(root, 'src', 'Reports')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(root, 'src', 'Support')));
@@ -423,7 +425,7 @@ classdef QuartoReportTextContractTest < matlab.unittest.TestCase
         function designVocabularyMatchesSummaryFacets(testCase)
         %DESIGNVOCABULARYMATCHESSUMMARYFACETS  Cross-file coherence. Every
         %   section builder logs one row into `omnibus` carrying a design
-        %   literal, and closingText's own case_when reads those literals
+        %   literal, and the summary's own case_when reads those literals
         %   back to decide which effect-size facet each test belongs to.
         %   Rename a design in one +ReportSections file and the summary
         %   still renders -- the test just quietly falls through to the

@@ -47,8 +47,7 @@ function onRecalculateNode(this)
         try
             this.saveGrandAverage(spec, node);
         catch err
-            % LEGACY-JAVA-GUI: warndlg, see the note near onListEvents.
-            warndlg(err.message, 'Could not compute grand average');
+            infoDialog(err.message, 'Could not compute grand average', 'warning');
         end
         return;
     end

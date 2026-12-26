@@ -58,9 +58,7 @@ classdef SettingsDialog < handle
     methods (Access = private)
         function build(this)
             % Header bar + accent styling, matching every other dialog's
-            % own look (ReRefDialog, GrandAverageDialog, ...) -- this was
-            % previously the one dialog left unstyled, with no apparent
-            % reason to look different from its siblings.
+            % own look (ReRefDialog, GrandAverageDialog, ...).
             [accentColor, bgColor] = dialogChromeColors();
             this.Fig = uifigure('Name', 'Settings', 'Position', fitOnScreen([200 200 540 460]), 'Color', bgColor);
             root = uigridlayout(this.Fig, [2 1], 'RowHeight', {40, '1x'}, 'Padding', [0 0 0 0], 'RowSpacing', 0);

@@ -12,9 +12,9 @@ the reference implementation, and whether anything checks that it does.*
 
 ## The short answer
 
-Most of the hand-written code is either something no toolbox offers (the bin
-language, the photodiode check, RESS as its authors wrote it, autoreject in
-MATLAB) or a small computation already checked against the toolbox it
+Most of the hand-written code is either something no toolbox offers, or not in
+this form (the bin language, the photodiode check, RESS as its authors wrote
+it, autoreject in MATLAB) or a small computation already checked against the toolbox it
 replaces (Average and Measure against ERPLAB on Luck's data, Welch against
 `pwelch`, CrossCorrelation against `xcorr`, DCDetrend against `detrend`,
 the frame coherence against `newcrossf`). Replacing those would add a
@@ -71,7 +71,7 @@ longer epoch, as it is in either toolbox.
 | Fourier | calibrated FFT spectra (amplitude, power, PSD, complex) | `spectopo`; `ft_freqanalysis('mtmfft')` | Closed-form cases in `FourierTest`; the PSD against FieldTrip, to 1e-15 | Keep |
 | Welch | averaged periodogram, skipping segments with rejected samples | `pwelch` (cannot skip them) | Against `pwelch` in `WelchTest` | Keep |
 | CrossCorrelation | FFT-based per-lag Pearson r, averaged in Fisher-z | `xcorr` (a different normalisation) | Against an independent per-lag loop; `xcorr`'s normalised form divides by the whole signals' energies, a different quantity | Keep |
-| Covariance | channel covariance per bin | `cov` | Against `cov` | Keep |
+| Covariance | channel covariance per bin | `cov`; for the shrinkage `covarianceShrinkage`, in the Financial Toolbox, which Alakazam does not require | Against `cov`; the shrinkage against its formula, evaluated observation by observation | Keep |
 | DCDetrend | the fitting range and the report; the fits are `polyfit` and `robustfit` | `ft_preproc_polyremoval`, `detrend` | Against `ft_preprocessing` and `ft_preproc_polyremoval` on epochs, `detrend` over the whole epoch, and known drifts | Toolbox fits (below) |
 | Baseline | mean subtraction, on FieldTrip's window rule | `ft_preprocessing` demean, `ft_timelockbaseline`; `pop_rmbase`; ERPLAB's `blvalue2` | Against `ft_preprocessing` in `FieldTripReferenceTest`; identical to ERPLAB on Luck's data | Keep (below) |
 | Average | mean of the kept trials, standard error, aSME | `pop_averager` (ERPLAB) | Against Luck's `1_N400.erp` to 0.0004 uV, with its trial counts | Keep |
@@ -79,9 +79,9 @@ longer epoch, as it is in either toolbox.
 | CollapseHemispheres | contralateral and ipsilateral waveforms with their errors | ERPLAB's channel and bin operations, by hand | Against ERPLAB in its test | Keep |
 | RESS | generalised eigendecomposition spatial filters | Cohen and Gulbinaite's own script (no toolbox) | Their filters to ten decimals | Keep |
 | ArtefactDetect | ERPLAB's detectors, and flat lines | `pop_artmwppth` and the rest (ERPLAB) | Against ERPLAB on Luck's data | Keep |
-| AutoReject | local autoreject | none in MATLAB (a Python package) | Against a literal evaluation of its criterion | Keep |
-| Photodiode, DefineBins, EventEditor, DeriveChannels, Rectify | timing, bins, events, channel arithmetic, rectification | none equivalent, or ERPLAB's `pop_eegchanoperator` for the arithmetic | Their own tests | Keep |
-| ScalpDistribution, Brain3D | positions; the maps are EEGLAB's `topoplot` | | | Keep |
+| AutoReject | local autoreject | the authors' own, a Python package | Against a literal evaluation of its criterion | Keep |
+| Photodiode, DefineBins, EventEditor, DeriveChannels, Rectify | timing, bins, events, channel arithmetic, rectification | none equivalent, except ERPLAB's BINLISTER for the bins, its `pop_eegchanoperator` for the arithmetic, and `midcross` (Signal Processing Toolbox) for a photodiode's half-height crossings | Their own tests; the bins against BINLISTER on Luck's N2pc data | Keep |
+| ScalpDistribution, Brain3D | positions; the flat maps are a port of EEGLAB's `topoplot`, the scalp values on the brain are weighted by distance | | | Keep |
 
 Outside the transformations, the same question has three answers. The
 cluster statistics are FieldTrip's and the mixed models are R's `lme4`, so
@@ -191,7 +191,8 @@ Alakazam adopts it.
   Deconvolve's takes those from its start up to, but not including, its
   stop, as Unfold's `uf_plotParam` does. (Until 2026-10-09 Deconvolve took
   the stop sample too, while this note said it followed Unfold; see
-  `Docs/unfold-technical-note.md`.) `FieldTripReferenceTest` holds Baseline
+  [`docs/unfold-technical-note.md`](https://github.com/markspan/AlakazamDeconvolve/blob/main/docs/unfold-technical-note.md)
+  of the Deconvolve plugin.) `FieldTripReferenceTest` holds Baseline
   to `ft_preprocessing`'s demean.
 - **DC-Detrend's fits.** The robust fit is now `robustfit` with Huber weights.
   Least squares was meant to become FieldTrip's `ft_preproc_polyremoval`,

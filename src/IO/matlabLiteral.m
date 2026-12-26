@@ -243,7 +243,7 @@ function text = cellLiteral(value, indent, pad)
     % back as an Nx1 cell of rows instead of the 1xN it started as: a shape
     % change that evaluates cleanly and is invisible until something
     % downstream indexes it. (Inside struct(...) the same omission is a
-    % plain syntax error, which is how this was found.)
+    % plain syntax error.)
     inner = repmat(' ', 1, indent + 4);
     text = ['{ ...' newline inner strjoin(parts, [', ...' newline inner]) ' ...' newline pad '}'];
 end

@@ -150,12 +150,10 @@ EEG = input;
 % node (running CoherenceTopography on either's result is a normal thing to
 % do -- all three just need EPOCHED data, CoherenceMap/CoherenceTopography
 % also a reference channel). Left in place, a stale non-empty EEG.coherence
-% or EEG.ersp made AlakazamPlotter.plotEpoched's routing (both checked
+% or EEG.ersp would make AlakazamPlotter.plotEpoched's routing (both checked
 % BEFORE the CohTopoValues branch, since "or a grand average, renamed"
 % needs a field-presence fallback alongside the id check) pick CoherenceView
-% or TimeFrequencyView over CoherenceTopographyView for this node --
-% reported directly for the CoherenceMap case: CoherenceMap and
-% CoherenceTopography rendering identically. See
+% or TimeFrequencyView over CoherenceTopographyView for this node. See
 % TransTools.ClearForeignResultFields for the full field lists.
 EEG = TransTools.ClearForeignResultFields(EEG, 'CoherenceMap', 'TimeFrequency');
 EEG.CohTopoValues    = coh;                 % nChan x nKeptBins (all channels; NaN ref)

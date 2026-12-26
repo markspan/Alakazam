@@ -12,9 +12,10 @@ branch.
 `ScalpDistribution`*
 
 A scalp topography of an averaged ERP, one bin at a time, scrubbable through
-the epoch. The map is a spherical-spline interpolation [@perrin1989] of a
-port of EEGLAB's `topoplot` [@delorme2004]. Scalp has no options: it resolves
-each channel's position once, by label on the 10-5 template
+the epoch. The map is drawn by a port of EEGLAB's `topoplot`
+[@delorme2004]: the head is laid out flat, and the values between the
+electrodes come from a biharmonic spline [@sandwell1987]. Scalp has no
+options: it resolves each channel's position once, by label on the 10-5 template
 [@oostenveld2001], and fixes one symmetric colour scale over every channel,
 bin and instant, so that a quiet moment does not look as saturated as a loud
 one while scrubbing. Channels whose label is not a 10-5 name, such as EOG or
@@ -42,7 +43,7 @@ with a **Projection** menu that decides what is drawn.
 
 | Projection | What is drawn | Scale |
 |--------------------------|-------------------------------------------------------|-------------------|
-| **Scalp topography** (default) | The spherical-spline interpolation of the flat map, projected onto a brain-shaped surface for legibility. **Not a source estimate.** | µV, signed |
+| **Scalp topography** (default) | The scalp values, painted onto a brain-shaped surface for legibility: each point takes the mean of the electrodes, weighted by how near they are in direction from the centre of the head [inverse-distance weighting, @shepard1968]. **Not a source estimate.** | µV, signed |
 | **Source estimate (dSPM)** | Noise-normalised minimum-norm estimate [@dale2000]. | a statistic, not µV |
 | **eLORETA** | Exact low-resolution tomography [@pascualmarqui2007]: zero localisation error for a single source, but an amplitude rather than a normalised statistic. | its own |
 | **sLORETA** | Standardised low-resolution tomography [@pascualmarqui2002]. | its own |
@@ -65,8 +66,9 @@ perpendicular to the cortical sheet, which is why the normal is the usual
 orientation constraint for EEG.
 
 When the node carries a stored estimate from Source Estimate
-(@sec-tr-sourceestimate) that matches the view's settings and data, the
-view uses it and adopts the sheet it was computed on. What any of these
+(@sec-tr-sourceestimate) that matches the view's settings and data, and
+holds the whole epoch at the dataset's own sampling rate, the view uses it
+and adopts the sheet it was computed on (@tbl-source-reuse). What any of these
 estimates can and cannot show is set out in @sec-source-estimation; in
 short, this is a template-based approximation and not a localisation of an
 individual's generators.

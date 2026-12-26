@@ -5,18 +5,17 @@ function flat = lines(parts)
 %   element is a block of lines spliced in where it sits, to any depth.
 %
 %   WHY IT EXISTS. A section builder writes its document as a cell array of
-%   lines, and since ReportDoc.rscript returns a block of them, splicing
-%   one in would otherwise mean breaking the literal into
-%   [{...}, block, {...}] at every site. Wrapping the literal instead keeps
-%   the builders shaped the way they already are, and everything downstream
-%   still receives the same flat list of lines it always did.
+%   lines, and ReportDoc.template returns a block of them: splicing one in
+%   would otherwise mean breaking the literal into [{...}, block, {...}] at
+%   every site. With the literal wrapped instead, everything downstream
+%   receives one flat list of lines.
 %
-%   A string is accepted and converted, so a builder that has moved to
-%   string arrays does not have to convert at the call site. Anything else
-%   is refused by name, because a numeric line silently becomes a character
-%   in the report otherwise (sprintf is how a number belongs here).
+%   A string is accepted and converted, so a builder that uses string arrays
+%   does not have to convert at the call site. Anything else is refused by
+%   name, because a numeric line would otherwise become a character in the
+%   report (sprintf is how a number belongs here).
 %
-%   See also REPORTDOC.RSCRIPT.
+%   See also REPORTDOC.TEMPLATE.
     if ~iscell(parts)
         parts = {parts};
     end

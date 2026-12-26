@@ -3,16 +3,11 @@ function EEG = ensureEventEpochField(EEG)
 %   .epoch (which trial it belongs to) once EEG.trials > 1 -- eeg_checkset
 %   errors "the event info structure does not contain an 'epoch' field"
 %   otherwise, and pop_saveset calls eeg_checkset internally. Alakazam's
-%   own epoching (DefineBins/cutEpochs) never needed that field for
-%   anything it does itself, so it is derived here, at the one place that
-%   actually requires it, rather than trusted to already be there --
-%   correct for a dataset epoched before this was even discovered as a
-%   gap, not just one epoched after. Set explicitly rather than left to
-%   eeg_checkset's own 'eventconsistency' step to derive from an anchor's
-%   (by-then EEGLAB-correct) latency alone -- confirmed directly that it
-%   CAN do that once rewriteEpochedEventLatencies has run first, so this
-%   loop is defence in depth against a version/behaviour that cannot,
-%   documented explicitly rather than left implicit.
+%   own epoching (DefineBins/cutEpochs) never needs that field, so it is
+%   derived here, at the one place that does. It is set explicitly rather
+%   than left to eeg_checkset's own 'eventconsistency' step, which can derive
+%   it from an anchor's latency, but only once rewriteEpochedEventLatencies
+%   has run.
 %   EEG.epoch(k).event already names the one anchor event each trial k was
 %   cut around (see cutEpochs.m); every other event -- one that matched no
 %   bin, so belongs to no kept trial -- is left without a valid epoch

@@ -16,13 +16,11 @@ function lines = template(name)
 %   tokens are the interface between what MATLAB decides and what the
 %   template says.
 %
-%   WHY THE R LIVES IN FILES. It used to live in MATLAB string literals,
-%   about 960 lines of it, and that cost three things. Every quote in R had
-%   to be doubled for MATLAB, which is where the \" versus \\ confusion in
-%   this generator's history came from. No editor knew it was R, so nothing
-%   checked its syntax until a Quarto render, and only where R is
-%   installed. And an R user could not read it, which matters for code
-%   whose whole output is a statistical argument.
+%   WHY THE R LIVES IN FILES, and not in MATLAB string literals. In a literal
+%   every quote in R has to be doubled for MATLAB, no editor knows that it is
+%   R, so nothing checks its syntax before a Quarto render, and an R user
+%   cannot read it, which matters for code whose whole output is a statistical
+%   argument.
 %
 %   THE TEMPLATES ARE INLINED at generation, not sourced at render. The
 %   report stays one .qmd that reads its own sibling CSVs and nothing else,

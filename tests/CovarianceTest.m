@@ -99,6 +99,31 @@ classdef CovarianceTest < matlab.unittest.TestCase
                 'A well-sampled estimate should barely move (moved %.3f).', relative));
         end
 
+        function theShrinkageIsLedoitAndWolfs(testCase)
+        %THESHRINKAGEISLEDOITANDWOLFS  The intensity and the matrix, against
+        %   Ledoit and Wolf's (2004) formula evaluated observation by
+        %   observation. Covariance works the same sum out by a shortcut.
+            EEG = testCase.correlatedFixture(6, 40);
+            out = Covariance(EEG, testCase.opts('Covariance', 'Ledoit-Wolf'));
+
+            X = double(EEG.data) - mean(double(EEG.data), 2);
+            [p, n] = size(X);
+            S = X * X' / n;
+            target = trace(S) / p * eye(p);
+            spread = 0;
+            for k = 1:n
+                spread = spread + norm(X(:, k) * X(:, k)' - S, 'fro') ^ 2;
+            end
+            distance = norm(S - target, 'fro') ^ 2;
+            expected = min(spread / n ^ 2, distance) / distance;
+
+            testCase.assertGreaterThan(expected, 0.01, 'The case must shrink something.');
+            testCase.assertLessThan(expected, 0.99, 'And must not shrink everything.');
+            testCase.verifyEqual(out.covShrinkage(1), expected, 'RelTol', 1e-10);
+            testCase.verifyEqual(out.covariance(:, :, 1), ...
+                expected * target + (1 - expected) * S, 'AbsTol', 1e-10 * max(abs(S(:))));
+        end
+
         function shrinkageStaysWithinZeroAndOne(testCase)
             EEG = testCase.wideFixture(8, 9);
             out = Covariance(EEG, testCase.opts('Covariance', 'Ledoit-Wolf'));

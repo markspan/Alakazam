@@ -28,13 +28,12 @@ function html = aboutPageHtml(info, logoPath)
     end
 
     % A LINK IN A uihtml GOES NOWHERE ON ITS OWN. The component embeds a
-    % browser with no window of its own to open into, so target="_blank"
-    % (what this used to carry) does nothing at all when clicked: no new
-    % tab, no navigation, no error. The href is kept so the address still
-    % shows on hover and the markup stays sensible, but the click is handed
-    % to MATLAB over the same sendEventToMATLAB bridge the ribbon and the
-    % workspace tree already use, and Alakazam.onAbout opens it in the real
-    % browser from there.
+    % browser with no window of its own to open into, so target="_blank" does
+    % nothing at all when clicked: no new tab, no navigation, no error. The
+    % href is kept so the address still shows on hover and the markup stays
+    % sensible, but the click is handed to MATLAB over the same
+    % sendEventToMATLAB bridge the ribbon and the workspace tree use, and
+    % Alakazam.onAbout opens it in the real browser from there.
     link = @(url, text) sprintf( ...
         '<a href="%s" class="ext" data-url="%s">%s</a>', url, url, text);
 

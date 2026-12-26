@@ -73,6 +73,7 @@ classdef LibraryReplayTest < matlab.unittest.TestCase
     methods (TestClassSetup)
         function addSourceToPath(testCase)
             root = LibraryReplayTest.root();
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'src', 'IO')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'src')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(root, 'src', 'Transformations'), 'IncludeSubfolders', true));
@@ -314,18 +315,13 @@ classdef LibraryReplayTest < matlab.unittest.TestCase
         end
 
         function files = riftRecordings(testCase, subjects)
-        %RIFTRECORDINGS  ThriftyRIFT_<n>.set, under Data/RIFT as the capture
-        %   script has it, or data/rift as DimigenRiftTemplateTest has it.
+        %RIFTRECORDINGS  ThriftyRIFT_<n>.set, in RIFT/eeg_raw_set of the data
+        %   folder (FieldTripFixtures.dataFolder).
             files = arrayfun(@(n) sprintf('ThriftyRIFT_%d.set', n), subjects, 'UniformOutput', false);
-            for folder = {fullfile('Data', 'RIFT'), fullfile('data', 'rift')}
-                where = fullfile(LibraryReplayTest.root(), folder{1}, 'eeg_raw_set');
-                if all(cellfun(@(f) isfile(fullfile(where, f)), files))
-                    files = cellfun(@(f) fullfile(where, f), files, 'UniformOutput', false);
-                    return;
-                end
-            end
-            testCase.assumeFail(sprintf('The RIFT recordings %s are not under Data/RIFT/eeg_raw_set.', ...
-                strjoin(files, ', ')));
+            where = FieldTripFixtures.dataFolder(fullfile('RIFT', 'eeg_raw_set'), files);
+            testCase.assumeNotEmpty(where, sprintf( ...
+                'The RIFT recordings %s are not in RIFT/eeg_raw_set of the data folder.', strjoin(files, ', ')));
+            files = cellfun(@(f) fullfile(where, f), files, 'UniformOutput', false);
         end
 
         function file = dataFile(testCase, folder, name)

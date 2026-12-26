@@ -55,9 +55,9 @@ function summary = SourceClusterStats(sourceFiles, contrast, opts)
 %
 %   METHOD DELIBERATELY EXCLUDES eLORETA. A vertex-wise test compares
 %   vertices with each other, so they must be on comparable footing.
-%   dSPM and sLORETA are noise-normalized/standardized and correct the
+%   dSPM and sLORETA are noise-normalised or standardised and correct the
 %   depth bias that otherwise makes superficial vertices systematically
-%   larger; eLORETA returns an un-normalized amplitude and does not. It is
+%   larger; eLORETA returns an un-normalised amplitude and does not. It is
 %   an excellent localizer of a single source and the wrong input to a
 %   group test, so it is refused rather than quietly allowed.
 %
@@ -116,9 +116,9 @@ function summary = SourceClusterStats(sourceFiles, contrast, opts)
         loaded = load(sourceFiles{i}, 'EEG');
         % Tagged with its own path because nothing inside the dataset
         % identifies the subject: EEG.id is the node name ('Average') and is
-        % therefore identical for everyone, and setname is empty. Keying
-        % per-subject diagnostics on EEG.id collapsed all 18 subjects into
-        % one row before this was noticed.
+        % therefore identical for everyone, and setname is empty. Per-subject
+        % diagnostics keyed on EEG.id would collapse all subjects into one
+        % row.
         loaded.EEG.AlakazamSourceFile = sourceFiles{i};
         subjects{i} = loaded.EEG;
     end
@@ -164,6 +164,7 @@ function summary = SourceClusterStats(sourceFiles, contrast, opts)
 
     opts.numrandomization = ClusterStats.resolveNumRandomization( ...
         opts.numrandomization, contrast.mode, numel(subjects));
+    resolution = ClusterStats.permutationResolution(opts.numrandomization, contrast, numel(subjects), opts.tail);
 
     cfg = struct();
     cfg.method            = 'montecarlo';
@@ -211,11 +212,10 @@ function summary = SourceClusterStats(sourceFiles, contrast, opts)
         % reproducible would behave differently from the serial one for no
         % reason the user could see.
         cfg.randomseedBase = randi(2^31 - 1024);
-        workers = resolveWorkers(opts.Workers, numel(vertexLabels) * nTime, ...
-            permutationCount(opts.numrandomization, numel(subjects)));
+        workers = resolveWorkers(opts.Workers, numel(vertexLabels) * nTime, resolution.nRun);
     end
 
-    stat = ClusterStats.runMontecarlo(cfg, timelocks, workers);
+    stat = ClusterStats.includeObserved(ClusterStats.runMontecarlo(cfg, timelocks, workers), cfg, resolution);
     stat = restoreStatNaming(stat);
 
     summary = struct();
@@ -223,6 +223,7 @@ function summary = SourceClusterStats(sourceFiles, contrast, opts)
     summary.stat         = stat;
     summary.contrast     = contrast;
     summary.opts         = opts;
+    summary.resolution   = resolution;
     summary.nSubjects    = numel(subjects);
     summary.nRecordings  = nRecordings;   % more than nSubjects when people came twice
     summary.sourceFiles  = sourceFiles;
@@ -396,12 +397,11 @@ end
 function labels = sharedMontage(subjects)
 %SHAREDMONTAGE  The montage every subject is on, refusing anything else.
 %
-%   THIS USED TO INTERSECT SILENTLY, and that was the wrong kind of helpful.
-%   One subject with a rejected electrode quietly removed that channel from
-%   the forward model for the whole group: the analysis ran, the report said
-%   nothing, and the source space was not the one the user thought they
-%   had asked for. It was unstable too, since adding a subject could change
-%   the model, and so every result, with no setting having changed.
+%   NOT THE CHANNELS THEY SHARE. One subject with a rejected electrode would
+%   then quietly take that channel out of the forward model for the whole
+%   group, and the source space would not be the one the user thought they
+%   had asked for. It would be unstable too, since adding a subject could
+%   change the model, and so every result, with no setting having changed.
 %
 %   Which channels to drop is a scientific decision, so it belongs to the
 %   user rather than to an intersection buried inside a group test.
@@ -415,10 +415,9 @@ function labels = sharedMontage(subjects)
 %   the channels that match FieldTrip's 10-5 template and drops the rest, so
 %   two subjects differing only in a photodiode, an EOG or an ECG derivation
 %   produce the identical forward model. Comparing raw label lists would
-%   refuse those, and the first real pair this was run against differed in
-%   precisely that way: one subject carried a photodiode channel the other
-%   did not, with all 62 scalp electrodes in common. Refusing that would be
-%   the sort of strictness that teaches people to work around the check.
+%   refuse those: one subject with a photodiode channel the other does not
+%   have, say, and all 62 scalp electrodes in common. That would be the sort
+%   of strictness that teaches people to work around the check.
     elcFile = TransTools.Template1005File();
 
     reference = sourceChannels(subjects{1}, elcFile);
@@ -505,7 +504,7 @@ function validateOptions(opts, contrast)
              'vertex-wise test compares vertices with one another, so they have to be ' ...
              'on comparable footing: dSPM and sLORETA correct the depth bias that makes ' ...
              'superficial vertices systematically larger, and eLORETA, being an ' ...
-             'un-normalized amplitude, does not.'], string(opts.Method))));
+             'un-normalised amplitude, does not.'], string(opts.Method))));
     end
     if ~ismember(lower(opts.Orientation), {'normal', 'magnitude'})
         throw(MException('Alakazam:SourceClusterStats', ...
@@ -568,77 +567,21 @@ function n = resolveWorkers(requested, nodes, nPerm)
 %   Parallel Computing Toolbox is absent: asking for parallelism the
 %   machine cannot provide should cost speed, never results.
 %
-%   0 MEANS DECIDE FROM THE JOB, and it is the default because neither
-%   fixed answer is right. Starting a pool costs tens of seconds and a
-%   parallel run was measured at about 2.4x, so it is a clear loss on a
-%   short analysis and a clear win on a long one. The estimate below is
-%   calibrated against measured per-permutation times (0.643 s at 20484
-%   vertices by 41 latencies, scaling as nodes^1.1: predicted within ~20%
-%   from 0.8 to 78 minutes of real runs), which is far more precision than
-%   a yes/no decision needs.
+%   0 MEANS DECIDE FROM THE JOB (ClusterStats.autoWorkers), and it is the
+%   default because neither fixed answer is right. Starting a pool costs
+%   tens of seconds and a parallel run was measured at about 2.4x, so it is
+%   a clear loss on a short analysis and a clear win on a long one.
     n = double(requested);
     if isequal(n, 0)
-        n = autoWorkers(nodes, nPerm);
+        n = ClusterStats.autoWorkers(nodes, nPerm);
         return;
     end
-    if isempty(n) || ~isscalar(n) || n <= 1
-        n = 1;
-        return;
-    end
-    if isempty(ver('parallel')) || ~license('test', 'Distrib_Computing_Toolbox')
+    if isempty(n) || ~isscalar(n) || n <= 1 || isempty(ver('parallel')) ...
+            || ~license('test', 'Distrib_Computing_Toolbox')
         n = 1;
         return;
     end
     n = max(1, min(round(n), feature('numcores')));
-end
-
-function n = permutationCount(requested, nSubjects)
-%PERMUTATIONCOUNT  How many permutations will actually run.
-%
-%   FieldTrip's numrandomization accepts the string 'all', meaning every
-%   distinct relabelling, and that is what this pipeline asks for by
-%   default. A paired design permutes by flipping each subject's sign, so
-%   'all' is 2^nSubjects: for ten subjects that is the 1024 a real run
-%   reported, not a number anyone typed.
-%
-%   WORTH A NAMED FUNCTION because taking it for a number is a mistake that
-%   does not announce itself. Comparing the char 'all' against a threshold
-%   compares three characters elementwise and yields a three-element
-%   logical, which fails only later and somewhere else -- as it did here,
-%   inside the worker heuristic, in a stack that pointed nowhere near the
-%   option that caused it.
-    if isnumeric(requested) && isscalar(requested) && isfinite(requested)
-        n = double(requested);
-        return;
-    end
-    if nSubjects >= 1 && nSubjects <= 30
-        n = 2 ^ double(nSubjects);
-    else
-        n = 1e6;    % beyond 30 subjects FieldTrip caps it; treat as many
-    end
-end
-
-function n = autoWorkers(nodes, nPerm)
-%AUTOWORKERS  Parallel only when the job is long enough to repay a pool.
-%   Serial below the threshold, every core above it. The threshold is
-%   deliberately generous: being wrong costs a pool startup, while being
-%   too cautious costs more than half of a long run.
-    n = 1;
-    if ~isnumeric(nodes) || ~isscalar(nodes) || ~isnumeric(nPerm) || ~isscalar(nPerm)
-        return;     % not something to estimate from; stay serial
-    end
-    if nodes <= 0 || nPerm <= 0
-        return;
-    end
-    if isempty(ver('parallel')) || ~license('test', 'Distrib_Computing_Toolbox')
-        return;
-    end
-
-    perPermutation = 0.643 * (double(nodes) / 839844) ^ 1.1;
-    if double(nPerm) * perPermutation < 120
-        return;   % under two minutes serial: a pool would not pay for itself
-    end
-    n = max(1, feature('numcores'));
 end
 
 function name = datasetName(EEG)

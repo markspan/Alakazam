@@ -27,6 +27,8 @@ classdef ErplabBdfImportTest < matlab.unittest.TestCase
         function addSourceToPath(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
+                fullfile(root, 'src', 'Transformations')));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(root, 'src', 'IO')));
             % The parent of @DefineBinsEngine, not the class folder itself:
             % MATLAB resolves a class folder from the directory above it.

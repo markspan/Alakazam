@@ -12,15 +12,13 @@ function choice = chooseAction(fig, message, title, options, defaultOption, canc
 %     'Icon'    'question' (default), 'warning', 'info', ... as uiconfirm.
 %
 %   This is the general form of confirmAction, which is a yes/no question
-%   built on it. See confirmAction for why a uifigure dialog is used in
-%   preference to questdlg.
+%   built on it.
 %
 %   FIG may be anything. When it is not a uifigure (a startup path that runs
-%   before the window exists, or a transformation with no handle to it) this
-%   falls back to questdlg, which offers at most three buttons; more than
-%   three options is then an error rather than a silently truncated dialog.
+%   before the window exists, or a transformation with no handle to it) the
+%   question gets a window of its own, which answers to the same keys.
 %
-%   See also CONFIRMACTION, UICONFIRM, WORKSPACE/RAWCLEAR.
+%   See also CONFIRMACTION, INFODIALOG, UICONFIRM, WORKSPACE/RAWCLEAR.
     icon = 'question';
     for k = 1:2:numel(varargin)
         if strcmpi(varargin{k}, 'Icon')
@@ -40,21 +38,48 @@ function choice = chooseAction(fig, message, title, options, defaultOption, canc
             'CancelOption', cancelOption, ...
             'Icon', icon);
     else
-        if numel(options) > 3
-            throw(MException('Alakazam:chooseAction', ...
-                'I''m afraid questdlg offers at most three buttons, and %d were requested.', numel(options)));
-        end
-        choice = questdlg(message, title, options{:}, defaultOption);
+        choice = askInWindow(message, title, options, defaultOption, cancelOption, icon);
     end
 
-    % questdlg returns '' when the window is closed without a choice, and
-    % that must read as a cancel, not as an unrecognised answer.
+    % Anything that is not an answer must read as a cancel.
     if ~any(strcmp(choice, options))
         choice = cancelOption;
     end
 end
 
 % ======================================================================= %
+function choice = askInWindow(message, title, options, defaultOption, cancelOption, icon)
+%ASKINWINDOW  The question in a window of its own, for want of one to put it in.
+    choice = cancelOption;
+    movedOn = false;      % Tab was pressed, so Return belongs to the button it reached
+    [window, buttons] = messageWindow(message, title, options, icon);
+    window.WindowStyle = 'modal';
+    for k = 1:numel(options)
+        buttons(k).ButtonPushedFcn = @(~, ~) answer(options{k});
+    end
+    window.KeyPressFcn = @(~, event) onKey(event);
+    focus(buttons(strcmp(options, defaultOption)));
+    uiwait(window);
+
+    function answer(text)
+        choice = text;
+        delete(window);
+    end
+
+    function onKey(event)
+        switch event.Key
+            case 'escape'
+                answer(cancelOption);
+            case 'tab'
+                movedOn = true;
+            case 'return'
+                if ~movedOn
+                    answer(defaultOption);
+                end
+        end
+    end
+end
+
 function tf = isUiFigure(fig)
 %ISUIFIGURE  Whether FIG is a live uifigure, which is what uiconfirm needs.
 %   A uifigure has an empty Number, unlike a classic figure: the standard

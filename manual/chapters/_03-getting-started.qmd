@@ -55,7 +55,7 @@ measured as the tours measure it, a mean amplitude and a 50% area latency:
 0.2 to 10 Hz at 12 dB per octave, against the chapter's 0.1 Hz high-pass.
 The numbers the tour quotes change with it: the N400 at CPz is -6.70
 microvolts in the first tour and -3.51 in the second, where Alakazam's
-Filter gives -7.05 and -5.90, because fewer epochs then go past the artifact
+Filter gives -7.05 and -5.90, because fewer epochs then go past the artefact
 threshold.
 
 A tour opens a workspace of its own in a temporary folder, with copies of
@@ -197,7 +197,7 @@ into conditions and cuts epochs around them, **DefineBins**
 (@sec-tr-definebins), and **Average** (@sec-tr-average). Along the way you
 will usually apply a **Baseline** correction and some artefact handling,
 either threshold-based rejection with **ArtefactDetect** or one of the
-correction methods in **2. Artifact Rejection / Reduction**.
+correction methods in **2. Artefact Rejection / Reduction**.
 
 ![The epochs DefineBins cut from the filtered N400 recording, as an ERP image at CPz: one row per trial in recording order, with the average of all trials below.](images/definebins-result.jpg){#fig-first-epochs}
 

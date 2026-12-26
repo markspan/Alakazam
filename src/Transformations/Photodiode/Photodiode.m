@@ -26,10 +26,12 @@ function [EEG, options] = Photodiode(input, varargin)
 %   patches, where the right answer is nothing and that is what it gives.
 %
 %   TOOLBOX OR OWN CODE. EEGLAB's pop_chanevent turns a channel's threshold
-%   crossings into events, which is what 'events' does with more care; the
-%   rest (onsets at the foot or at half height, pairing each with the trigger
-%   that caused it, the delay and its spread, how separable the two light
-%   levels are) has no toolbox equivalent. Checked by PhotodiodeTest.
+%   crossings into events, which is what 'events' does with more care, and
+%   the Signal Processing Toolbox's midcross finds where a signal with two
+%   levels crosses half height. The rest (smoothing away the flicker, how
+%   separable the two light levels are, onsets at the foot, pairing each with
+%   the trigger that caused it, the delay and its spread) has no toolbox
+%   equivalent. Checked by PhotodiodeTest.
 %
 %   Signature (Alakazam transformation contract):
 %     [EEG, options] = Photodiode(input)        % interactive dialog
@@ -85,12 +87,9 @@ switch lower(mode)
             input.srate, options);
         EEG.event = appendOnsets(input.event, onsets, options, pairing.pairs);
 
-        % KEPT, NOT DISCARDED. This used to be emptied on the grounds that
-        % events mode produces events and measure mode produces a number,
-        % but the pairing is computed here either way and throwing it away
-        % makes the result unexaminable: asked later why a dataset has 30
-        % diode events for 31 triggers, the node itself could not say, and
-        % the lags had to be reconstructed from the event table.
+        % KEPT IN BOTH MODES, NOT DISCARDED. Asked later why a dataset has 30
+        % diode events for 31 triggers, the node itself has to be able to say,
+        % without the lags being reconstructed from the event table.
         EEG.DiodeReport = pairing;
     otherwise
         EEG.DiodeReport = diodeTriggerDelay(onsets, TransTools.FieldOr(input, 'event', []), input.srate, options);

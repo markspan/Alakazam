@@ -55,7 +55,7 @@ classdef InferDataFormatTest < matlab.unittest.TestCase
         %   unchanged (stale trial count and all) rather than clearing it.
             EEG = struct('data', zeros(4, 100), 'trials', 1, ...
                 'epoch', struct('event', {1}));
-            testCase.verifyEqual(inferDataFormat(EEG), 'AVERAGED');
+            testCase.verifyEqual(inferDataFormat(EEG), 'Averaged');
         end
 
         function squeezedMultiTrialEpochedDataIsStillEpoched(testCase)
@@ -72,7 +72,34 @@ classdef InferDataFormatTest < matlab.unittest.TestCase
         %   alone says epoched, but with no .trials field to count, the
         %   conservative reading (not "more than one trial") wins.
             EEG = struct('data', zeros(4, 100, 5));
-            testCase.verifyEqual(inferDataFormat(EEG), 'AVERAGED');
+            testCase.verifyEqual(inferDataFormat(EEG), 'Averaged');
+        end
+
+        function everyNameIsSpelledOneWay(testCase)
+        %EVERYNAMEISSPELLEDONEWAY  Each value of DataFormat and DataType has
+        %   one spelling in the source, the one that is stored, so a search
+        %   for it finds every place that writes it or asks for it.
+        %   Comparisons still ignore case: a file from an older version can
+        %   hold another one.
+            names = ["CONTINUOUS", "EPOCHED", "Averaged", "TIMEDOMAIN", "FrequencyDomain"];
+            src = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'src');
+            files = dir(fullfile(src, '**', '*.m'));
+            odd = strings(0);
+            for k = 1:numel(files)
+                file = fullfile(files(k).folder, files(k).name);
+                code = readlines(file);
+                asks = (contains(code, "strcmpi(") | contains(code, ["DataFormat = ", "DataType = "])) ...
+                    & ~contains(code, "strcmpi(s, {") & ~startsWith(strip(code), "%");
+                for line = reshape(find(asks), 1, [])
+                    quoted = regexp(char(code(line)), '[''"]([A-Za-z]+)[''"]', 'tokens');
+                    quoted = string([quoted{:}]);
+                    [known, which] = ismember(lower(quoted), lower(names));
+                    if any(quoted(known) ~= names(which(known)))
+                        odd(end + 1) = extractAfter(file, [src filesep]) + ":" + line; %#ok<AGROW>
+                    end
+                end
+            end
+            testCase.verifyEmpty(odd, strjoin(["Another spelling in:", odd], newline));
         end
     end
 end

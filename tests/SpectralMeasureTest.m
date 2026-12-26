@@ -214,6 +214,29 @@ classdef SpectralMeasureTest < matlab.unittest.TestCase
             end
         end
 
+        function anOffsetDoesNotLeakIntoARow(testCase)
+        %ANOFFSETDOESNOTLEAKINTOAROW  An epoch that was not baselined, 100 uV
+        %   off zero, read at a frequency that does not fit it a whole number
+        %   of times: the boxcar's sidelobes reach from 0 Hz to the row.
+            EEG = toneFixture(10, 2, zeros(1, 5), 5, 250, 250, 1);
+            shifted = EEG;
+            shifted.data = shifted.data + 100;
+            row = defaultRow();
+            row.freq = '10.5';
+            previous = warning('off', 'Alakazam:SpectralMeasure:boxcarOffGrid');
+            testCase.addTeardown(@() warning(previous));
+            for method = {'Boxcar', 'Hann', 'Multitaper'}
+                opts = spectralOpts({row}, '');
+                opts.method = method{1};
+                want = SpectralMeasure(EEG, opts);
+                got = SpectralMeasure(shifted, opts);
+                testCase.verifyEqual(got.spectralMeasures{1}.amplitude, want.spectralMeasures{1}.amplitude, ...
+                    'AbsTol', 1e-9, method{1});
+                testCase.verifyEqual(got.spectrum, want.spectrum, 'AbsTol', 1e-9, method{1});
+                testCase.verifyEqual(got.data, shifted.data, 'The data pass through as they are.');
+            end
+        end
+
         function rejectsNonEpochedData(testCase)
             EEG = toneFixture(10, 3, 0, 1);
             EEG.DataFormat = 'Averaged';

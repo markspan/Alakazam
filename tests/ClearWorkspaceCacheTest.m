@@ -173,14 +173,6 @@ classdef ClearWorkspaceCacheTest < matlab.unittest.TestCase
                 'Alakazam:chooseAction');
         end
 
-        function theClassicDialogFallbackOffersNoMoreThanThreeButtons(testCase)
-        %   questdlg takes three at most; a fourth would be dropped without
-        %   a word, so it is an error instead. With no uifigure the fallback
-        %   is the path taken, and the check comes before the dialog.
-            testCase.verifyError( ...
-                @() chooseAction([], 'm', 't', {'a', 'b', 'c', 'd'}, 'a', 'd'), ...
-                'Alakazam:chooseAction');
-        end
     end
 
     methods (Access = private)

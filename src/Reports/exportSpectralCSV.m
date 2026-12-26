@@ -89,5 +89,3 @@ end
 function writeRow(fid, prefix, measureType, value)
     fprintf(fid, '%s%s,%s\n', prefix, measureType, numField(value));
 end
-
-% csvBinLabel/csvField/numField (src/Support/) used to be duplicated locally here.

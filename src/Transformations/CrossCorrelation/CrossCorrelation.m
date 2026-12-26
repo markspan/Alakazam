@@ -25,8 +25,8 @@ function [EEG, options] = CrossCorrelation(input, varargin)
 %      over the WHOLE segment regardless of the lag, but at lag j only
 %      n-|j| sample pairs actually overlap. Normalising a short overlap by
 %      whole-segment statistics makes the value at large |lag| drift for a
-%      reason that has nothing to do with the data -- it is not a
-%      correlation coefficient any more, and it is not bounded by 1. Here
+%      reason that has nothing to do with the data -- it is then not a
+%      correlation coefficient, and it is not bounded by 1. Here
 %      each lag is normalised by the mean and SD of exactly the samples
 %      that contributed to it, so every value is a true Pearson r in
 %      [-1, 1] and lags are comparable with each other.
@@ -80,7 +80,7 @@ if ~isfield(input, 'srate') || isempty(input.srate) || input.srate <= 0
         'Problem in CrossCorrelation: this dataset has no usable sampling rate.'));
 end
 
-labels = channelLabels(input);
+labels = TransTools.ChannelLabels(input);
 if interactive
     stored = TransformSettings.get('CrossCorrelation');
     if isempty(stored) || ~isstruct(stored)
@@ -125,8 +125,8 @@ if isempty(chanIdx)
     chanIdx = 1:size(input.data, 1);
 end
 
-[lo, hi] = windowRange(input, TransTools.FieldOr(options, 'Start', 0), ...
-    TransTools.FieldOr(options, 'Stop', 0), size(input.data, 2));
+[lo, hi] = TransTools.WindowOrEpoch(input, TransTools.FieldOr(options, 'Start', 0), ...
+    TransTools.FieldOr(options, 'Stop', 0), 'Alakazam:CrossCorrelation');
 nSamp = hi - lo + 1;
 
 maxLagMs = TransTools.FieldOr(options, 'MaxLagMs', 200);
@@ -238,8 +238,8 @@ function r = laggedPearson(x, y, maxLag, minPairs)
     % value to clip. min/max ignore NaN in MATLAB (min(1, NaN) is 1, not
     % NaN), so clipping the whole array turns every refused lag into a
     % perfect correlation of 1: "too few sample pairs to say" would be
-    % reported as the strongest coupling in the dataset. Caught by
-    % aLagWithTooFewPairsIsNaNNotAConfidentNumber.
+    % reported as the strongest coupling in the dataset (see
+    % aLagWithTooFewPairsIsNaNNotAConfidentNumber).
     r(good) = max(-1, min(1, r(good)));
 end
 
@@ -307,29 +307,11 @@ function [sets, labels] = binning(input)
     end
 end
 
-function [lo, hi] = windowRange(EEG, startMs, stopMs, nSamp)
-    lo = 1; hi = nSamp;
-    if stopMs <= startMs || ~isfield(EEG, 'times') || isempty(EEG.times)
-        return;
-    end
-    % FieldTrip's rule for a latency range: the nearest sample at each end,
-    % and a window wholly outside the epoch refused (TransTools.WindowSamples).
-    [lo, hi] = TransTools.WindowSamples(EEG.times, startMs, stopMs, 'Alakazam:CrossCorrelation', 'window');
-end
-
 function ms = windowMs(EEG, lo, hi)
     if isfield(EEG, 'times') && numel(EEG.times) >= hi
         ms = [EEG.times(lo), EEG.times(hi)];
     else
         ms = [NaN, NaN];
-    end
-end
-
-function labels = channelLabels(EEG)
-    if isfield(EEG, 'chanlocs') && ~isempty(EEG.chanlocs) && isfield(EEG.chanlocs, 'labels')
-        labels = cellfun(@(s) char(string(s)), {EEG.chanlocs.labels}, 'UniformOutput', false);
-    else
-        labels = arrayfun(@(i) sprintf('ch%d', i), 1:size(EEG.data, 1), 'UniformOutput', false);
     end
 end
 

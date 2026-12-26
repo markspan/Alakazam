@@ -4,12 +4,10 @@ function EEG = rewriteEpochedEventLatencies(EEG)
 %   occupying [(k-1)*EEG.pnts, k*EEG.pnts) -- not the original continuous
 %   recording's own sample numbers DefineBins/cutEpochs leaves every
 %   event's .latency holding unchanged (Alakazam itself never reads
-%   EEG.event(i).latency again once epoched, so this was never a gap its
-%   own code could hit). Left as-is, eeg_checkset sees a trial anchor's
-%   latency as wildly out of bounds for the (much shorter) per-epoch
-%   sample count and PRUNES it outright -- confirmed directly: exporting a
-%   2-bin, 40-trial dataset lost 12 of its 40 trial-anchor events this
-%   way before this fix, corrupting the very EEG.epoch(k).event index
+%   EEG.event(i).latency again once epoched). Left as-is, eeg_checkset sees
+%   a trial anchor's latency as wildly out of bounds for the (much shorter)
+%   per-epoch sample count and PRUNES it outright (12 of the 40 anchors of a
+%   2-bin dataset), corrupting the very EEG.epoch(k).event index
 %   alakazamBinsToEventList/ensureEventEpochField (called right after
 %   this, in onExportSet.m) both rely on.
 %

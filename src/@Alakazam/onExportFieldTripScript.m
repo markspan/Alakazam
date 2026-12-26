@@ -37,15 +37,13 @@ function onExportFieldTripScript(this)
         [subjects, grandAverages] = this.collectFieldTripSubjects(setBusy);
     catch ME
         clear restoreBusy;
-        % LEGACY-JAVA-GUI: warndlg, see the note near onListEvents.
-        warndlg(sprintf('I wasn''t able to read the analysis: %s', ME.message), ...
-            'Could not export the analysis');
+        infoDialog(sprintf('I wasn''t able to read the analysis: %s', ME.message), ...
+            'Could not export the analysis', 'warning');
         return;
     end
     if isempty(subjects)
         clear restoreBusy;
-        % LEGACY-JAVA-GUI: msgbox, see the note near onListEvents.
-        msgbox(['There is no analysis to export yet: no recording in this workspace has ' ...
+        infoDialog(['There is no analysis to export yet: no recording in this workspace has ' ...
             'had a transformation run on it. Would you process at least one first?'], ...
             'Nothing to export');
         return;
@@ -57,9 +55,8 @@ function onExportFieldTripScript(this)
             'grandAverages', grandAverages, 'mode', mode));
     catch ME
         clear restoreBusy;
-        % LEGACY-JAVA-GUI: warndlg, see the note near onListEvents.
-        warndlg(sprintf('I wasn''t able to build the script: %s', ME.message), ...
-            'Could not export the analysis');
+        infoDialog(sprintf('I wasn''t able to build the script: %s', ME.message), ...
+            'Could not export the analysis', 'warning');
         return;
     end
 
@@ -78,7 +75,7 @@ function onExportFieldTripScript(this)
     try
         written = writeExportSidecars(pathName, [struct('name', fileName, 'content', code), sidecars]);
     catch ME
-        warndlg(ME.message, 'Could not save');
+        infoDialog(ME.message, 'Could not save', 'warning');
         return;
     end
     % MATLAB will not run a script that assigns a variable, or holds a
@@ -88,10 +85,9 @@ function onExportFieldTripScript(this)
     problems = checkcode(target, '-m2', '-struct');
     if ~isempty(problems)
         cellfun(@delete, written);
-        % LEGACY-JAVA-GUI: warndlg, see the note near onListEvents.
-        warndlg(sprintf(['I didn''t keep "%s": MATLAB could not run it under that name (%s). ' ...
+        infoDialog(sprintf(['I didn''t keep "%s": MATLAB could not run it under that name (%s). ' ...
             'Would you export it again under another name, such as the one offered?'], ...
-            fileName, problems(1).message), 'Choose another name');
+            fileName, problems(1).message), 'Choose another name', 'warning');
         return;
     end
 
@@ -101,8 +97,7 @@ function onExportFieldTripScript(this)
         note = sprintf(['\n\n%d step(s) have no FieldTrip counterpart and are marked NOT ' ...
             'TRANSLATED in it: from those on, its results differ from Alakazam''s.'], untranslated);
     end
-    % LEGACY-JAVA-GUI: msgbox, see the note near onListEvents.
-    msgbox(sprintf(['Wrote the analysis of %d recording(s) as a FieldTrip script to:\n\n%s\n\n' ...
+    infoDialog(sprintf(['Wrote the analysis of %d recording(s) as a FieldTrip script to:\n\n%s\n\n' ...
         'Its header says how faithful each step is. The files it reads (%d: tables of ' ...
         'trials, ICA decompositions) are beside it.%s'], numel(subjects), target, ...
         numel(sidecars), note), 'Analysis exported');

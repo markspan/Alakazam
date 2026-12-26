@@ -26,6 +26,12 @@ function [EEG, options] = ReRef(input, varargin)
 %   that trial NaN on all of them (19 of 19 in the test). That is the toolbox's
 %   behaviour and is kept; re-referencing before rejecting avoids it.
 %
+%   ON AN AVERAGE every bin is re-referenced (TransTools.OverBins). The
+%   standard error of a channel that changed is then not known (NaN): it is a
+%   mixture of channels, whose covariance over the trials an average no longer
+%   holds. The noise covariance, which it does hold, follows exactly. To keep
+%   the standard error, re-reference before Average.
+%
 %   Signature (Alakazam transformation contract):
 %     [EEG, options] = ReRef(input)        % interactive dialog
 %     [EEG, options] = ReRef(input, opts)  % replay a stored options struct
@@ -73,7 +79,11 @@ else
     extra = [extra, {'keepref', 'off'}];
 end
 
-EEG = pop_reref(input, refarg, extra{:});
+reref = @(E) pop_reref(E, refarg, extra{:});
+EEG = TransTools.OverBins(input, reref);
+if strcmpi(char(string(TransTools.FieldOr(input, 'DataFormat', ''))), 'Averaged')
+    EEG = errorsAfter(EEG, input, reref);
+end
 
 % A nicety, not a requirement: positioning the reconstructed channel (for
 % scalp maps, interpolation, ...) if its label matches the standard
@@ -85,6 +95,48 @@ if ~isempty(implicitRef)
     catch
     end
 end
+end
+
+% ======================================================================= %
+function EEG = errorsAfter(EEG, input, reref)
+%ERRORSAFTER  An average's error estimates after RE-REFERENCING it, which
+%   turned the channels of INPUT into those of EEG.
+%
+%   Re-referencing multiplies the channels by one matrix, and that matrix is
+%   what it makes of the identity: one sample per channel, that channel 1 and
+%   the others 0. A channel whose row is still a row of the identity was not
+%   changed and keeps its error; any other is a mixture.
+    nChan = size(input.data, 1);
+    probe = input;
+    probe.data = eye(nChan);
+    probe.times = 0:nChan - 1;
+    probe.pnts = nChan;
+    probe.stErr = [];
+    probe.aSME = [];
+    probe.noiseCov = [];
+    probe = TransTools.OverBins(probe, reref);
+    matrix = double(probe.data);
+
+    before = lower(string({input.chanlocs.labels}));
+    after = lower(string({EEG.chanlocs.labels}));
+    [~, from] = ismember(after, before);
+    identity = eye(nChan);
+    mixed = any(abs(matrix - identity(from, :)) > 1e-6, 2);
+
+    for name = {'stErr', 'aSME'}
+        if isfield(input, name{1}) && size(input.(name{1}), 1) == nChan
+            EEG.(name{1}) = input.(name{1})(from, :, :);
+        end
+    end
+    EEG = TransTools.ForgetErrors(EEG, find(mixed));
+
+    if isfield(input, 'noiseCov') && size(input.noiseCov, 1) == nChan
+        covariance = nan(numel(after), numel(after), size(input.noiseCov, 3));
+        for b = 1:size(input.noiseCov, 3)
+            covariance(:, :, b) = matrix * double(input.noiseCov(:, :, b)) * matrix';
+        end
+        EEG.noiseCov = covariance;
+    end
 end
 
 % ======================================================================= %
@@ -146,6 +198,22 @@ function EEG = addImplicitReferenceChannel(EEG, label)
     EEG.data = cat(1, EEG.data(1:at, :, :), flat, EEG.data(at + 1:end, :, :));
     EEG.chanlocs = [EEG.chanlocs(1:at), newChan, EEG.chanlocs(at + 1:end)];
     EEG.nbchan = numel(EEG.chanlocs);
+
+    % On an average, its error is known as well: a channel that is always
+    % zero has none, and varies with no other.
+    for name = {'stErr', 'aSME'}
+        if isfield(EEG, name{1}) && size(EEG.(name{1}), 1) == numel(EEG.chanlocs) - 1
+            old = EEG.(name{1});
+            none = zeros(1, size(old, 2), size(old, 3), 'like', old);
+            EEG.(name{1}) = cat(1, old(1:at, :, :), none, old(at + 1:end, :, :));
+        end
+    end
+    if isfield(EEG, 'noiseCov') && size(EEG.noiseCov, 1) == numel(EEG.chanlocs) - 1
+        old = [1:at, at + 2:numel(EEG.chanlocs)];
+        covariance = zeros(numel(EEG.chanlocs), numel(EEG.chanlocs), size(EEG.noiseCov, 3));
+        covariance(old, old, :) = EEG.noiseCov;
+        EEG.noiseCov = covariance;
+    end
 
     % An ICA decomposition keeps naming the same channels: the ones after the
     % insertion point have moved down by one.

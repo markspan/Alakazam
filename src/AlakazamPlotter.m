@@ -1,25 +1,18 @@
 classdef AlakazamPlotter < handle
 %ALAKAZAMPLOTTER  Renders EEG datasets into tabs for an Alakazam app.
 %
-%   AlakazamPlotter owns the plotting responsibility that used to live inside
-%   the main Alakazam class. It is constructed with a handle to the owning
-%   application and reaches back through it for the current dataset
-%   (App.Workspace.EEG) and the tabgroup plots live in (App.PlotsTabGroup).
+%   AlakazamPlotter is constructed with a handle to the owning application and
+%   reaches back through it for the current dataset (App.Workspace.EEG) and
+%   the tabgroup plots live in (App.PlotsTabGroup).
 %
 %   Plots are uitabs inside App.PlotsTabGroup, a single uitabgroup owned by
 %   Alakazam's one main uifigure (see migration.md and Alakazam.setupMainWindow
-%   for the full history): docking plots via the undocumented
-%   matlab.ui.container.internal.AppContainer + matlab.ui.internal.
-%   FigureDocument was tried first, but confirmed broken (both classic axes
-%   and uiaxes content render as literal "undefined" text inside a
-%   FigureDocument, reproducibly across MATLAB 2025a/2025b/2026a). Docking
-%   plain classic figure() windows via MATLAB R2025a+'s built-in Tabbed
-%   Figure Container worked, but opened a second, separate OS window from
-%   Alakazam's own toolstrip+tree window, which was rejected. Managing our
-%   own uitabgroup inside one shared uifigure avoids both problems: uiaxes
-%   content is completely at home in a genuine uifigure (never involves
-%   AppContainer/FigureDocument at all), and every tab lives in the same
-%   window as the tree and toolbar.
+%   for the full history), so uiaxes content sits in a genuine uifigure and
+%   every tab lives in the same window as the tree and toolbar. MATLAB's own
+%   docking offers neither: axes render as literal "undefined" text in the
+%   undocumented matlab.ui.container.internal.AppContainer with
+%   matlab.ui.internal.FigureDocument (2025a, 2025b and 2026a), and the Tabbed
+%   Figure Container of R2025a+ opens a second, separate OS window.
 %
 %   The public entry point is plotCurrent; the remaining methods are private
 %   helpers that select and draw the correct view for a dataset.
@@ -203,7 +196,7 @@ classdef AlakazamPlotter < handle
         %   TimeFrequency's result is still DataFormat "EPOCHED" with
         %   multiple trials (so it would otherwise land in EpochView,
         %   which cannot draw an ERSP heatmap), and ScalpDistribution's
-        %   result is still DataFormat "AVERAGED" with trials==1 (so it
+        %   result is still DataFormat "Averaged" with trials==1 (so it
         %   would otherwise land in AverageView, which cannot draw a
         %   scalp topography).
         %
@@ -213,68 +206,50 @@ classdef AlakazamPlotter < handle
         %   which still carries the .ersp / .coherence map to draw.
             viewClass = '';
             format = fieldText(eeg, 'DataFormat');
-            if ~strcmpi(format, 'EPOCHED') && ~strcmpi(format, 'AVERAGED')
+            if ~strcmpi(format, 'EPOCHED') && ~strcmpi(format, 'Averaged')
                 return;   % continuous: plotContinuous's business
             end
+
+            % The first row that fits: the result's id, or the field it carries.
+            results = { ...
+                'Report',              '',              'ReportView'; ...              % a rendered report, not a dataset (persistReportNode)
+                'TimeFrequency',       'ersp',          'TimeFrequencyView'; ...
+                'ScalpDistribution',   '',              'ScalpDistributionView'; ...
+                'Brain3D',             '',              'Brain3DView'; ...
+                'SpectralMeasure',     '',              'SpectralMeasureView'; ...
+                'CoherenceMap',        'coherence',     'CoherenceView'; ...
+                'CoherenceTopography', 'CohTopoValues', 'CoherenceTopographyView'; ...
+                'CrossCorrelation',    'xcorr',         'CrossCorrelationView'; ...
+                'Beamformer',          'beamformer',    'BeamformerView'; ...
+                'DipoleFit',           'dipoleFit',     'DipoleView'; ...
+                'Covariance',          'covariance',    'CovarianceView'};
             id = fieldText(eeg, 'id');
-            if strcmpi(id, 'Report')
-                % A rendered Quarto/R statistics report (see
-                % Alakazam.persistReportNode), not a dataset at all -- its
-                % DataFormat is set to "EPOCHED" purely to route here (see
-                % persistReportNode's own comment), so this check must come
-                % before every DataFormat/DataType-based branch below.
-                viewClass = 'ReportView';
-            elseif strcmpi(id, 'TimeFrequency') || hasContent(eeg, 'ersp')
-                viewClass = 'TimeFrequencyView';
-            elseif strcmpi(id, 'ScalpDistribution')
-                viewClass = 'ScalpDistributionView';
-            elseif strcmpi(id, 'Brain3D')
-                % Also DataFormat "AVERAGED" with trials==1, same as
-                % ScalpDistribution's own result (see TransTools.
-                % ResolveScalpDistribution, shared by both) -- projected
-                % onto a rotatable 3D brain mesh instead of a flat topoplot.
-                viewClass = 'Brain3DView';
-            elseif strcmpi(id, 'SpectralMeasure')
-                % Still DataFormat "EPOCHED" with multiple trials (so it would
-                % otherwise land in EpochView), but it carries EEG.spectrum /
-                % .spectralMeasures for a per-channel tagged-spectrum view.
-                viewClass = 'SpectralMeasureView';
-            elseif strcmpi(id, 'CoherenceMap') || hasContent(eeg, 'coherence')
-                % Also EPOCHED, but carries EEG.coherence for a per-channel
-                % time x frequency coherence-to-reference heatmap (or a grand
-                % average of such maps, renamed -- see the TimeFrequency note).
-                viewClass = 'CoherenceView';
-            elseif strcmpi(id, 'CoherenceTopography') || hasContent(eeg, 'CohTopoValues')
-                % Also EPOCHED, but carries EEG.CohTopoValues for a per-bin
-                % scalp head-map of coherence to a reference at a single
-                % (auto-detected) frequency.
-                viewClass = 'CoherenceTopographyView';
-            elseif strcmpi(id, 'CrossCorrelation') || hasContent(eeg, 'xcorr')
-                % Passes the data through but carries EEG.xcorr: r against
-                % lag per channel per bin, drawn as a line with an SE band.
-                viewClass = 'CrossCorrelationView';
-            elseif strcmpi(id, 'Beamformer') || hasContent(eeg, 'beamformer')
-                % The average, carrying EEG.beamformer: the map of relative
-                % power change, on the cortex or on slices of the template MRI.
-                viewClass = 'BeamformerView';
-            elseif strcmpi(id, 'DipoleFit') || hasContent(eeg, 'dipoleFit')
-                % Passes the data through but carries EEG.dipoleFit: the
-                % fitted dipoles on a see-through brain, with their numbers.
-                viewClass = 'DipoleView';
-            elseif strcmpi(id, 'Covariance') || hasContent(eeg, 'covariance')
-                % Passes the data through but carries EEG.covariance: a
-                % channel x channel matrix per bin, drawn as a heatmap.
-                viewClass = 'CovarianceView';
-            elseif strcmpi(fieldText(eeg, 'DataType'), 'TIMEDOMAIN')
-                if isfield(eeg, 'nbchan') && eeg.nbchan > 1 && isfield(eeg, 'trials')
-                    if eeg.trials > 1
-                        viewClass = 'EpochView';     % channels x time x trials
-                    elseif eeg.trials == 1
-                        viewClass = 'AverageView';   % a trial average, with its SE
-                    end
+            for row = 1:size(results, 1)
+                if strcmpi(id, results{row, 1}) || hasContent(eeg, results{row, 2})
+                    viewClass = results{row, 3};
+                    return;
                 end
-            elseif strcmpi(fieldText(eeg, 'DataType'), 'FREQUENCYDOMAIN')
-                viewClass = 'FourierView';
+            end
+
+            switch upper(fieldText(eeg, 'DataType'))
+                case 'TIMEDOMAIN'
+                    viewClass = AlakazamPlotter.timeDomainView(eeg);
+                case 'FREQUENCYDOMAIN'
+                    viewClass = 'FourierView';
+            end
+        end
+
+        function viewClass = timeDomainView(eeg)
+        %TIMEDOMAINVIEW  EpochView for single trials, AverageView for an average
+        %   with its standard error, '' for a single channel.
+            viewClass = '';
+            if ~isfield(eeg, 'nbchan') || eeg.nbchan <= 1 || ~isfield(eeg, 'trials')
+                return;
+            end
+            if eeg.trials > 1
+                viewClass = 'EpochView';
+            elseif eeg.trials == 1
+                viewClass = 'AverageView';
             end
         end
     end
@@ -305,9 +280,9 @@ classdef AlakazamPlotter < handle
         function tf = isEpoched(~, eeg)
         %ISEPOCHED  True for epoched or averaged datasets.
         %   TF = ISEPOCHED(~, EEG) returns true when EEG.DataFormat is either
-        %   "EPOCHED" or "AVERAGED", and false for continuous data.
+        %   "EPOCHED" or "Averaged", and false for continuous data.
             tf = strcmpi(eeg.DataFormat, "EPOCHED") || ...
-                 strcmpi(eeg.DataFormat, "AVERAGED");
+                 strcmpi(eeg.DataFormat, "Averaged");
         end
 
         function plotEpoched(this, eeg, tab)
@@ -383,6 +358,6 @@ function text = fieldText(eeg, name)
 end
 
 function tf = hasContent(eeg, name)
-%HASCONTENT  Whether EEG carries a non-empty field NAME.
-    tf = isfield(eeg, name) && ~isempty(eeg.(name));
+%HASCONTENT  Whether EEG carries a non-empty field NAME ('' for none to look for).
+    tf = ~isempty(name) && isfield(eeg, name) && ~isempty(eeg.(name));
 end

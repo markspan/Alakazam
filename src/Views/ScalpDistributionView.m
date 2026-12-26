@@ -6,12 +6,10 @@ classdef ScalpDistributionView < AlakazamView
 %   counterpart): both draw a ScalpDistribution-family result (see
 %   TransTools.ResolveScalpDistribution/TransTools.TickedScalpBins, shared
 %   between them) with the identical single-plot-plus-bin-dropdown
-%   interface -- this used to draw a whole grid of per-bin tiles at once
-%   (up to 3 per row); one topography plus a dropdown reads far more
-%   clearly once there are more than a couple of bins, and keeps the two
-%   sibling views consistent with each other. The dropdown/time-label/
-%   Play-button/slider scaffolding itself is also shared -- see
-%   TimeScrubStrip.
+%   interface. One topography plus a dropdown reads far more clearly than a
+%   grid of per-bin tiles once there are more than a couple of bins. The
+%   dropdown/time-label/Play-button/slider scaffolding itself is also shared
+%   -- see TimeScrubStrip.
 %
 %   Drawn via TransTools.DrawScalpMap (a uiaxes-compatible port of
 %   EEGLAB's topoplot(), see its own header comment for why a port was
@@ -26,11 +24,9 @@ classdef ScalpDistributionView < AlakazamView
 %   plot (its AverageView tickboxes), if that tab happens to be open -- see
 %   TransTools.TickedScalpBins. Falls back to every bin if that tab is not
 %   open, its bin count no longer matches this dataset, or every bin
-%   happens to be unticked (a softer fallback than the previous pure-plot
-%   version's own hard error for the "every bin unticked" case: this
-%   result is now a real, persisted tree node that can be reopened at any
-%   time, including after every bin has since been unticked elsewhere, so
-%   showing everything is friendlier than refusing to open at all).
+%   happens to be unticked: the result is a persisted tree node that can be
+%   reopened at any time, so showing everything is friendlier than refusing
+%   to open at all.
 %
 %   Style follows the project standard.
 %
@@ -103,8 +99,7 @@ classdef ScalpDistributionView < AlakazamView
             % forces axis(ax,'square'), so narrowing it to fit a colorbar
             % would also shrink its height to preserve that aspect). Built
             % AFTER the first redraw() above -- see Brain3DView's own
-            % constructor comment for why (a real reported regression when
-            % this order was briefly swapped for cross-file consistency).
+            % constructor comment for why.
             TransTools.AddSharedColorbar(this.Grid, axRow, 2, TransTools.DivergingColormap(), ...
                 [-eeg.ScalpMapLimit, eeg.ScalpMapLimit], "Amplitude (\muV)");
         end

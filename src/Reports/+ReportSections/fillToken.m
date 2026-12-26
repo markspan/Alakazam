@@ -2,11 +2,10 @@
 % sprintf -- R's own pipe operator (%>%) is full of literal '%' characters
 % that sprintf would misread as format specifiers, so every section is
 % built by substituting __TOKEN__ placeholders into a literal template
-% instead. Every label needs TWO escaped forms, since it can appear in two
-% different contexts: __X_MD__ (mdLit-escaped) for Quarto markdown
-% prose/headings, __X_R__ (rLit-escaped) for inside an R string literal in
-% a code chunk, and __X_MDR__ for the third case that used to be missing --
-% markdown prose EMITTED FROM a chunk, by cat() or sprintf().
+% instead. Every label needs THREE escaped forms, one for each context it can
+% appear in: __X_MD__ (mdLit-escaped) for Quarto markdown prose/headings,
+% __X_R__ (rLit-escaped) for inside an R string literal in a code chunk, and
+% __X_MDR__ for markdown prose EMITTED FROM a chunk, by cat() or sprintf().
 %
 % That third form is not a nicety. An ordinary condition name like
 % 'targ_left' mdLit-escapes to 'targ\_left', and splicing that into an R

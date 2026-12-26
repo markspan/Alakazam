@@ -9,6 +9,7 @@ classdef FakeTree < handle
         Added = {}          % one {label, parentId, icon, file, opts} per addNode
         Removed = {}        % the id of each removeNode, in order
         Renamed = {}        % one {id, label} per renameNode
+        SelectedNodes = []  % what was selected last, as the user would see it
     end
 
     methods

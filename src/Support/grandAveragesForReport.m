@@ -10,9 +10,9 @@ function nodes = grandAveragesForReport(gaNodes, measuredFiles)
 %   that was itself measured is kept too.
 %
 %   WHY. ERP & Report draws the grand averages' waveforms beside the
-%   measurements, as the waveforms the numbers came from. It used to draw
-%   every grand average in the tree, so a report on one pipeline could show
-%   the waveforms of another, made from branches deleted since.
+%   measurements, as the waveforms the numbers came from. Another grand
+%   average in the tree can belong to another pipeline, or be made from
+%   branches deleted since.
 %
 %   See also GRANDAVERAGERECORD, ONEXPORTMEASUREMENTS.
     nodes = gaNodes([]);

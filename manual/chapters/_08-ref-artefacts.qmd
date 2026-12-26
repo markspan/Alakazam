@@ -1,6 +1,6 @@
 # Reference: artefact rejection and correction {#sec-ref-artefacts}
 
-The transformations of **Tools > 2. Artifact Rejection / Reduction** deal
+The transformations of **Tools > 2. Artefact Rejection / Reduction** deal
 with signal that is not brain activity: blinks and eye movements, muscle,
 drifts, bad electrodes. They fall into two families. **Rejection** removes
 the contaminated data, by trial or by channel within a trial
@@ -34,7 +34,7 @@ per-trial measures and single-trial models relate a trial to its neighbours.
 
 ## ArtefactDetect {#sec-tr-artefactdetect}
 
-*Tools > 2. Artifact Rejection / Reduction > ArtefactDetect · epoched →
+*Tools > 2. Artefact Rejection / Reduction > ArtefactDetect · epoched →
 epoched · `ArtefactDetect`*
 
 Flags epochs with five detectors that match, and extend, ERPLAB's
@@ -142,7 +142,7 @@ artefact ERPLAB misses.
 
 ## AutoReject {#sec-tr-autoreject}
 
-*Tools > 2. Artifact Rejection / Reduction > AutoReject · epoched →
+*Tools > 2. Artefact Rejection / Reduction > AutoReject · epoched →
 epoched · `AutoReject`*
 
 Learns the rejection thresholds from the data, by the local autoreject
@@ -196,13 +196,13 @@ scored from the thresholded channels alone, where autoreject's
 cross-validation carries one candidate's interpolations into the next. Both
 are the algorithm as the paper states it.
 
-**Toolbox or own code.** Autoreject exists only as a Python package, so it
-is implemented in Alakazam, with the differences described above; its
-repairs use EEGLAB's interpolation.
+**Toolbox or own code.** The authors of autoreject publish it as a Python
+package, so it is implemented in Alakazam, with the differences described
+above; its repairs use EEGLAB's interpolation.
 
 ## ManualReject {#sec-tr-manualreject}
 
-*Tools > 2. Artifact Rejection / Reduction > ManualReject · epoched →
+*Tools > 2. Artefact Rejection / Reduction > ManualReject · epoched →
 epoched · `ManualReject`*
 
 The manual counterpart of ArtefactDetect: a browser that shows every channel
@@ -229,7 +229,7 @@ since recomputing its input leaves the trials where they were.
 
 ## AutoICA {#sec-tr-autoeyeica}
 
-*Tools > 2. Artifact Rejection / Reduction > AutoICA · continuous or epoched
+*Tools > 2. Artefact Rejection / Reduction > AutoICA · continuous or epoched
 → the same · `AutoEyeICA`*
 
 Decomposes the data with independent component analysis (ICA), classifies
@@ -277,13 +277,15 @@ channel another, and an ICA asked for more components than the data have
 returns meaningless ones. The rank found is printed when it is smaller than
 the number of channels, and kept with the result.
 
-**Reproducibility.** ICA starts from a random point, so two runs on the same
-data give slightly different components. The decomposition and the
-classification do not depend on the threshold, so they are kept with the
-node: changing the threshold with **Edit/Recalculate** re-prunes the components
-already found instead of decomposing again, and rerunning on unchanged data
-reuses the earlier decomposition. A new decomposition can be forced by
-setting `Redecompose` to true in the stored options.
+**Reproducibility.** ICA starts from random numbers. Alakazam draws them from
+a fixed seed, which is kept with the result, so the same data give the same
+components in every run, on another computer with the same versions, and in an
+exported script. A decomposition made by a version before the seed was fixed
+cannot be made again, but it is kept with its node. The decomposition and the
+classification do not depend on the threshold, so changing the threshold with
+**Edit/Recalculate** prunes the components already found instead of
+decomposing again. Setting `Redecompose` to true in the stored options starts
+from another seed, which shows how far the components depend on it.
 
 **Preparing the data.** ICA finds better-separated components on data
 high-pass filtered at 1 to 2 Hz [@winkler2015], a cutoff too high for most
@@ -300,7 +302,7 @@ neither of these for you: it decomposes the data as they come.
 
 ## ICA {#sec-tr-removecomponents}
 
-*Tools > 2. Artifact Rejection / Reduction > ICA · continuous or epoched →
+*Tools > 2. Artefact Rejection / Reduction > ICA · continuous or epoched →
 the same · `RemoveComponents`*
 
 The manual counterpart of AutoICA: a table of every component with the class
@@ -315,19 +317,23 @@ say); otherwise ICA is run first, as in AutoICA.
 The per-class probabilities are shown because a component labelled "Brain
 53%" against a close runner-up is a different proposition from one labelled
 "Brain 99%". Sorting by a class's column brings all the eye or muscle
-components together. When dipole fitting is available, a **Dipole RV**
-column gives the share of the component's scalp map that a single equivalent
-dipole cannot explain. Components of cortical origin tend to be close to
-dipolar [@delorme2012]; the dialog treats a residual variance above about 15%
-as a sign that a component is not one compact cortical source, and "no fit"
-as a stronger sign still.
+components together. When FieldTrip is installed, a **Dipole RV** column gives
+the share of the component's scalp map that a single equivalent dipole cannot
+explain, with the electrodes placed on FieldTrip's template head by name.
+Components of cortical origin tend to be close to dipolar [@delorme2012]; the
+dialog treats a residual variance above about 15% as a sign that a component
+is not one compact cortical source. A low value does not make it brain: one
+dipole also explains a bad channel or a blink well. "No fit" means that the
+search for the dipole stopped with an error, which says nothing about the
+component. The column is blank without FieldTrip, or with fewer than eight
+channels that have a 10-5 position, and the dialog then says why.
 
 Not recalculable: component numbers belong to one decomposition, and a new
 decomposition numbers its components differently.
 
 ## AutoGEDAI {#sec-tr-autogedai}
 
-*Tools > 2. Artifact Rejection / Reduction > AutoGEDAI · continuous or
+*Tools > 2. Artefact Rejection / Reduction > AutoGEDAI · continuous or
 epoched → the same · `AutoGEDAI`*
 
 Denoises with GEDAI [@ros2025], which separates brain signal from artefacts
@@ -387,7 +393,7 @@ processing only on a GPU; the problem has been reported to its authors.
 
 ## PREP {#sec-tr-prep}
 
-*Tools > 2. Artifact Rejection / Reduction > PREP · continuous → continuous ·
+*Tools > 2. Artefact Rejection / Reduction > PREP · continuous → continuous ·
 `PREP`*
 
 Runs the PREP pipeline [@bigdelyshamlo2015], the standardised early stage of
@@ -429,7 +435,7 @@ downloaded on first use, after consent (@tbl-toolboxes).
 
 ## ASR {#sec-tr-asr}
 
-*Tools > 2. Artifact Rejection / Reduction > ASR · a plugin · `ASR`*
+*Tools > 2. Artefact Rejection / Reduction > ASR · a plugin · `ASR`*
 
 Artifact Subspace Reconstruction, from EEGLAB's clean_rawdata plugin: channels that are flat or poorly predicted by their neighbours are interpolated, and bursts of artefact are repaired, or rejected, against a clean stretch of the recording itself.
 

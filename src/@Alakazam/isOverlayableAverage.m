@@ -9,13 +9,12 @@ function tf = isOverlayableAverage(~, targetEEG, sourceEEG)
 %   (AlakazamPlotter.viewClassFor): as ERP waveforms (AverageView) or as
 %   spectra (FourierView, an averaged spectrum), so a scalp map or a
 %   time-frequency result is never taken for one, and an ERP is never
-%   overlaid on a spectrum. Whether
-%   the two can then share the axes (a channel and a time range in common)
-%   is not decided here: overlayAverage asks datasetOverlayProblem and tells the
-%   user when they cannot, instead of quietly replaying Average onto an
-%   average, which could only fail. It used to require equal array sizes,
-%   which refused a resampled average and let two montages of equal size
-%   in different orders through.
+%   overlaid on a spectrum. Whether the two can then share the axes (a
+%   channel and a time range in common) is not decided here: overlayAverage
+%   asks datasetOverlayProblem and tells the user when they cannot, instead of
+%   quietly replaying Average onto an average, which could only fail. Nor are
+%   equal array sizes asked for: a resampled average can be overlaid, and two
+%   montages of equal size may hold their channels in different orders.
 %
 %   Being drawn as an ERP is not enough on its own: a downstream analysis
 %   step that merely REQUIRES Averaged input (Measure, for one) leaves

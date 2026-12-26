@@ -63,6 +63,8 @@ classdef QuartoReportCsvContractTest < matlab.unittest.TestCase
             here = fileparts(mfilename('fullpath'));
             root = fileparts(here);
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
+                fullfile(root, 'src', 'Transformations')));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(root, 'src', 'Reports')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(root, 'src', 'Support')));
@@ -110,7 +112,7 @@ classdef QuartoReportCsvContractTest < matlab.unittest.TestCase
         %   exportSpectralCSV's own, different twelve-column header and a
         %   Spectral report.
         %
-        %   frequency_label is the consumed one here (preambleText renames
+        %   frequency_label is the consumed one here (the preamble renames
         %   it to 'window' immediately after read_csv, so every section
         %   builder can go on hardcoding 'window =='), while frequency_hz
         %   and reference are written for a researcher's own use and never
@@ -152,7 +154,7 @@ classdef QuartoReportCsvContractTest < matlab.unittest.TestCase
         %   their columns are dat's columns.
         %
         %   'window' is allowed on top of the exporter's own header
-        %   because preambleText renames frequency_label to it for a
+        %   because the preamble renames frequency_label to it for a
         %   Spectral report.
             folder = testCase.temporaryFolder();
             for id = [erpCensusIds(), spectralCensusIds()]
@@ -186,7 +188,7 @@ classdef QuartoReportCsvContractTest < matlab.unittest.TestCase
         %   The spectral reference-channel branch is the live case where
         %   the two lists are conditionally different: coherence and
         %   phaselag exist on both sides only when the frequency was
-        %   measured against a reference channel, and spectralBlocks
+        %   measured against a reference channel, and reportContents
         %   (report) and exportSpectralCSV's own writeEntry (CSV) decide
         %   that independently of each other.
             folder = testCase.temporaryFolder();

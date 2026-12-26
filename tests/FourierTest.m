@@ -1,17 +1,9 @@
 classdef FourierTest < matlab.unittest.TestCase
 %FOURIERTEST  Unit tests for src/Transformations/Fourier/Fourier.m.
 %
-%   Fourier's windowing/normalization pipeline (fullwin, the vunw/vwin
-%   "norm" correction) makes an exact expected FFT magnitude hard to
-%   hand-derive safely without running the code, so most tests here check
-%   ROBUST RELATIONSHIPS instead (Power == Volt.^2, FullSpectrum exactly
-%   doubles Volt, etc.), which hold regardless of that pipeline's exact
-%   numeric behaviour, plus one exact test (peakLandsAtInputFrequency)
-%   deliberately constructed to sidestep it entirely: Window='No' makes
-%   the taper (and hence its normalization) a no-op (see the test's own
-%   comment for the reasoning), and both the segment length and the
-%   injected sine frequency are chosen so there is no zero-padding and no
-%   spectral leakage at all.
+%   Two kinds: relationships between the outputs (Power is Volt squared,
+%   FullSpectrum doubles Volt), and values worked out by hand for a sine that
+%   falls on a bin of the transform, where nothing leaks.
 %
 %   Fourier takes INPUT as varargin{1}, not a named first parameter (see
 %   TransTools.InitGuard's own header comment for why) -- called here the
@@ -33,12 +25,8 @@ classdef FourierTest < matlab.unittest.TestCase
         function peakLandsAtInputFrequency(testCase)
         %PEAKLANDSATINPUTFREQUENCY  A single-channel, single-segment,
         %   exactly-256-sample sine at a frequency exactly aligned to the
-        %   256-point FFT's own bin grid: Window='No' makes fullwin
-        %   all-ones, which makes vwin == vunw exactly (norm == 1), so the
-        %   whole windowing/normalisation pipeline is a no-op here -- a
-        %   plain FFT magnitude of a clean, bin-aligned, zero-padding-free
-        %   sinusoid, whose peak should land exactly at the input
-        %   frequency's own bin.
+        %   256-point FFT's own bin grid, with no taper: its peak should land
+        %   exactly at the input frequency's own bin.
             srate = 250;
             nsamp = 256; % a power of 2: Resolution='Max' -> NFFT == nsamp exactly, no zero-padding
             freq  = 20 * srate / nsamp; % bin-aligned: 20*250/256 = 19.53125 Hz
@@ -244,6 +232,39 @@ classdef FourierTest < matlab.unittest.TestCase
             end
         end
 
+        function theTaperCorrectionKeepsTheTotalVariance(testCase)
+        %THETAPERCORRECTIONKEEPSTHETOTALVARIANCE  Analyzer's rule (its manual,
+        %   "Brief description of how the data window works"): the factor
+        %   belongs to the window, and makes the variance after it match the
+        %   variance before. A sinusoid of amplitude 1 then reads
+        %   mean(w) / rms(w), .816 under a full Hanning and 1 with no taper.
+            nsamp = 256;
+            t = (0:nsamp - 1) / 256;
+            EEG = struct('data', sin(2 * pi * 20 * t), 'srate', 256);
+            opts = struct('Output', 'Volt', 'FullSpectrum', true, 'Window', 'Hanning', ...
+                'Window_Length', 100, 'Resolution', 'Max', 'ResVal', 1);
+            r = Fourier(EEG, opts);
+            testCase.verifyEqual(max(r.data), sqrt(2 / 3), 'AbsTol', 0.005);
+            opts.Window = 'No';
+            r = Fourier(EEG, opts);
+            testCase.verifyEqual(max(r.data), 1, 'AbsTol', 1e-10);
+        end
+
+        function aChannelsSpectrumDoesNotDependOnTheOthers(testCase)
+            rng(11, 'twister');
+            t = (0:255) / 256;
+            alone = sin(2 * pi * 20 * t);
+            burst = zeros(1, 256);
+            burst(120:136) = 50;
+            opts = struct('Output', 'Volt', 'FullSpectrum', true, 'Window', 'Hanning', ...
+                'Window_Length', 100, 'Resolution', 'Max', 'ResVal', 1);
+            expected = Fourier(struct('data', alone, 'srate', 256), opts);
+            for other = {randn(1, 256), burst, 1000 * alone}
+                r = Fourier(struct('data', [alone; other{1}], 'srate', 256), opts);
+                testCase.verifyEqual(r.data(1, :), expected.data, 'AbsTol', 1e-12);
+            end
+        end
+
         function averagingComplexSpectraEqualsTransformingTheAverage(testCase)
         %AVERAGINGCOMPLEXSPECTRAEQUALSTRANSFORMINGTHEAVERAGE  The reason
         %   the option exists.
@@ -253,13 +274,8 @@ classdef FourierTest < matlab.unittest.TestCase
         %   is unavailable from the magnitude outputs, where abs() has
         %   already discarded the phase the cancellation needs.
         %
-        %   WINDOW='NO' IS LOAD-BEARING HERE, not incidental. Fourier's
-        %   window correction divides by var(unwindowed)/var(windowed)
-        %   computed from each segment's OWN data, so with a taper the
-        %   per-trial and averaged runs apply different effective windows
-        %   and the identity fails by ~15% on real data. Untapered, norm is
-        %   1 and the two agree to machine precision, which is what this
-        %   pins down.
+        %   It holds under a taper too, since the taper's correction is
+        %   the same for every segment.
             nTrials = 5;
             rng(42);
             trials = zeros(1, 128, nTrials);
@@ -267,19 +283,21 @@ classdef FourierTest < matlab.unittest.TestCase
                 trials(1, :, k) = testSignal() + 0.3 * randn(1, 128);
             end
 
-            base = struct('Output', 'Complex', 'FullSpectrum', true, ...
-                'Window', 'No', 'Window_Length', 100, ...
-                'Resolution', 'Max', 'ResVal', 1);
+            for taper = {'No', 'Hanning'}
+                base = struct('Output', 'Complex', 'FullSpectrum', true, ...
+                    'Window', taper{1}, 'Window_Length', 100, ...
+                    'Resolution', 'Max', 'ResVal', 1);
 
-            perTrial = struct('data', trials, 'srate', 250);
-            [C, ~] = Fourier(perTrial, base);
-            coherent = mean(C.data, 3);
+                perTrial = struct('data', trials, 'srate', 250);
+                [C, ~] = Fourier(perTrial, base);
+                coherent = mean(C.data, 3);
 
-            averaged = struct('data', mean(trials, 3), 'srate', 250);
-            [B, ~] = Fourier(averaged, base);
+                averaged = struct('data', mean(trials, 3), 'srate', 250);
+                [B, ~] = Fourier(averaged, base);
 
-            testCase.verifyEqual(coherent, B.data, 'AbsTol', 1e-10, ...
-                'mean(Fourier) and Fourier(mean) must agree for complex output.');
+                testCase.verifyEqual(coherent, B.data, 'AbsTol', 1e-10, ...
+                    ['mean(Fourier) and Fourier(mean) must agree for complex output: ' taper{1}]);
+            end
         end
 
         function magnitudeAveragingIsNotTheSameThing(testCase)

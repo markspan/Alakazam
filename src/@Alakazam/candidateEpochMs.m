@@ -11,11 +11,9 @@ function epochMs = candidateEpochMs(this, candidateFiles) %#ok<INUSL>
 %   the narrowest epoch in the set. Offering the union would default to a
 %   window some subject cannot supply.
 %
-%   This exists because the alternative was a hard-coded default. The source
-%   cluster dialog previously defaulted to 0 to 500 ms regardless of the
-%   data, which on a -200 to 800 ms epoch silently dropped both the baseline
-%   and the last 300 ms from the analysis, and showed up only as an
-%   unexplained axis range in the report.
+%   The source cluster dialog starts from it. A fixed default (0 to 500 ms,
+%   say) would leave the baseline and the last part of a longer epoch out of
+%   the analysis, and show up only as an unexplained axis range in the report.
     epochMs = [];
     starts = []; stops = [];
     for i = 1:numel(candidateFiles)

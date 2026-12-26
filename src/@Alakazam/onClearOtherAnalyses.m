@@ -23,8 +23,7 @@ function onClearOtherAnalyses(this)
     roots = this.Workspace.Tree.allNodes();
     roots = roots([roots.IsRoot]);
     if isempty(roots)
-        % LEGACY-JAVA-GUI: msgbox, see the note near onListEvents.
-        msgbox('This workspace has no subjects yet.', 'Clear Other');
+        infoDialog('This workspace has no subjects yet.', 'Clear Other');
         return;
     end
 
@@ -41,7 +40,7 @@ function onClearOtherAnalyses(this)
 
     others = roots(~strcmp({roots.Id}, keepId));
     if isempty(others)
-        msgbox(sprintf('"%s" is the only subject in this workspace -- nothing to clear.', keepName), ...
+        infoDialog(sprintf('"%s" is the only subject in this workspace -- nothing to clear.', keepName), ...
             'Clear Other');
         return;
     end
@@ -72,7 +71,7 @@ function onClearOtherAnalyses(this)
     end
 
     if isempty(victims)
-        msgbox(sprintf('Every other subject is already unprocessed -- nothing to clear (kept: "%s").', keepName), ...
+        infoDialog(sprintf('Every other subject is already unprocessed -- nothing to clear (kept: "%s").', keepName), ...
             'Clear Other');
         return;
     end

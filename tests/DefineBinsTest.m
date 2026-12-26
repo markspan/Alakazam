@@ -23,12 +23,12 @@ classdef DefineBinsTest < matlab.unittest.TestCase
     methods (TestClassSetup)
         function addSourceToPath(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
-                fullfile(root, 'src', 'Transformations', 'DefineBins')));
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
-                fullfile(root, 'src', 'Transformations')));
-            testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
-                fullfile(root, 'tests', 'fixtures')));
+            for p = {fullfile('src', 'Transformations', 'Average'), ...
+                     'src', fullfile('src', 'Support'), fullfile('src', 'Dialogs'), fullfile('src', 'IO'), ...
+                     fullfile('src', 'Transformations'), ...
+                     fullfile('src', 'Transformations', 'DefineBins'), fullfile('tests', 'fixtures')}
+                testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, p{1})));
+            end
         end
     end
 
@@ -151,6 +151,53 @@ classdef DefineBinsTest < matlab.unittest.TestCase
                 testCase.verifyEqual(err.identifier, 'Alakazam:DefineBins');
                 testCase.verifySubstring(err.message, 'nothing after it');
             end
+        end
+
+        function anEpochAcrossABreakIsLeftEmpty(testCase)
+        %   -40..76 ms at 250 Hz is samples -10 to 19 around the anchor: the
+        %   epoch around 150 is 140 to 169.
+            testCase.assumeTrue(~isempty(which('eeg_emptyset')), 'EEGLAB is not on the path.');
+            EEG = recordingWithBreaks([145.5, 169.5, 239.5, 340]);
+            opts = struct('script', ['epoch [-40, 80] ms' newline 'bin 1 "A" "112"']);
+            [printed, result] = evalc('DefineBins(EEG, opts)');
+
+            broken = squeeze(all(isnan(result.data), [1 2]))';
+            % 145.5 is inside the first epoch; 239.5 lies between the sample
+            % before the second and its first, so that epoch is whole; 340 is
+            % the first sample of the third.
+            testCase.verifyEqual(find(broken), [1 3]);
+            testCase.verifyEqual(find(result.etc.alz.epochSpansBreak), [1 3]);
+            testCase.verifyFalse(any(isnan(result.data(:, :, ~broken)), 'all'));
+            testCase.verifyEqual(result.trials, 18, 'The trials stay, empty, as rejected ones do.');
+            testCase.verifySubstring(printed, '2 of 18 epochs cross a break');
+
+            [~, average] = evalc('Average(result, struct())');
+            testCase.verifyEqual(average.bindesc(1).n, 16, 'An empty trial is not averaged.');
+        end
+
+        function theBreakRuleIsEeglabsOwn(testCase)
+        %THEBREAKRULEISEEGLABSOWN  The same epochs as pop_epoch keeps, for
+        %   breaks at every kind of place: on a sample, between two, at an
+        %   epoch's first and last sample and just outside them.
+            testCase.assumeTrue(exist('pop_epoch', 'file') == 2, 'EEGLAB is not on the path.');
+            script = ['epoch [-40, 80] ms' newline 'bin 1 "A" "112"'];
+            for shift = [-10.5, -10, -9.5, 0, 0.5, 19, 19.5, 20, 20.5]
+                EEG = recordingWithBreaks([350, 950] + shift);
+                [~, ours] = evalc('DefineBins(EEG, struct(''script'', script))');
+                [~, theirs] = evalc('pop_epoch(EEG, {''112''}, [-0.04, 0.08])');
+                kept = ours.data(:, :, ~ours.etc.alz.epochSpansBreak);
+                testCase.verifyEqual(double(kept), double(theirs.data), ...
+                    sprintf('A break %g samples from the event.', shift));
+            end
+        end
+
+        function aRecordingWithoutBreaksLosesNoEpoch(testCase)
+            testCase.assumeTrue(~isempty(which('eeg_emptyset')), 'EEGLAB is not on the path.');
+            opts = struct('script', ['epoch [-40, 80] ms' newline 'bin 1 "A" "112"']);
+            [printed, result] = evalc('DefineBins(recordingWithBreaks([]), opts)');
+            testCase.verifyFalse(any(isnan(result.data), 'all'));
+            testCase.verifyFalse(any(result.etc.alz.epochSpansBreak));
+            testCase.verifyEmpty(strfind(printed, 'break'));
         end
 
         function duplicateAliasNameIsRejected(testCase)
@@ -608,22 +655,25 @@ classdef DefineBinsTest < matlab.unittest.TestCase
         %   nothing shown. DefineBins threw instead, so backing out of the
         %   dialog raised an error that then had to be dismissed -- a second
         %   click to undo a decision already made.
-        %
-        %   Checked at the source, because the cancel path is interactive and
-        %   MATLAB's -batch refuses blocking dialogs. Weaker than driving it,
-        %   but it does catch the throw coming back.
+            try
+                delete(uifigure('Visible', 'off'));
+            catch err
+                testCase.assumeFail(['A uifigure could not be created here: ' err.message]);
+            end
             root = fileparts(fileparts(mfilename('fullpath')));
-            src = fileread(fullfile(root, 'src', 'Transformations', ...
-                'DefineBins', 'DefineBins.m'));
+            for folder = {'Support', 'Dialogs'}
+                testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'src', folder{1})));
+            end
+            cancel = timer('ExecutionMode', 'fixedSpacing', 'Period', 0.5, 'StartDelay', 2, ...
+                'TasksToExecute', 60, 'TimerFcn', @(~, ~) press('Cancel'));
+            testCase.addTeardown(@() delete(cancel));
+            start(cancel);
 
-            start = strfind(src, 'result = DefineBinsDialog(');
-            testCase.assertNotEmpty(start, 'The interactive branch has moved.');
-            branch = src(start(1):min(start(1) + 800, numel(src)));
+            [EEG, options] = DefineBins(epochFixture());
 
-            testCase.verifySubstring(branch, 'EEG = [];');
-            testCase.verifySubstring(branch, 'options = [];');
-            testCase.verifyEmpty(strfind(branch, 'throw(MException'), ...
-                'Cancelling DefineBins raises an error again.'); %#ok<STREMP>
+            stop(cancel);
+            testCase.verifyEmpty(EEG);
+            testCase.verifyEmpty(options);
         end
 
         % ---- the s-prefix rule ---------------------------------------------
@@ -1245,6 +1295,24 @@ function EEG = heartbeats(ibis)
     end
 end
 
+function EEG = recordingWithBreaks(breaks)
+%RECORDINGWITHBREAKS  2000 samples that hold their own number, a "112" every
+%   100 samples from 150, and a boundary event at each latency in BREAKS.
+    EEG = eeg_emptyset();
+    EEG.srate = 250;
+    EEG.data = repmat(1:2000, 2, 1);
+    EEG.nbchan = 2;
+    EEG.pnts = 2000;
+    EEG.trials = 1;
+    EEG.xmin = 0;
+    EEG.xmax = 1999 / 250;
+    EEG.DataFormat = 'CONTINUOUS';
+    latency = [150:100:1850, breaks];
+    type = [repmat({'112'}, 1, numel(latency) - numel(breaks)), repmat({'boundary'}, 1, numel(breaks))];
+    [latency, order] = sort(latency);
+    EEG.event = struct('type', type(order), 'latency', num2cell(latency), 'duration', 0);
+end
+
 function EEG = epochFixture()
 %EPOCHFIXTURE  Two 112 events and a 122 on 500 samples of 2-channel data,
 %   long enough for an 80 ms window at 250 Hz around each.
@@ -1272,4 +1340,12 @@ function EEG = inBoundsUnmatchedFixture()
     EEG.times = (0:size(EEG.data, 2) - 1) / srate;
     EEG.event = struct('type', {'999', '112', '112'}, ...
         'latency', {20, 100, 300});
+end
+
+function press(label)
+%PRESS  Push the button LABEL of whichever window has one.
+    button = findall(groot, 'Type', 'uibutton', 'Text', label);
+    if ~isempty(button)
+        button(1).ButtonPushedFcn(button(1), []);
+    end
 end

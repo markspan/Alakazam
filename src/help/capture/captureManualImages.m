@@ -313,70 +313,25 @@ function configureView(ctx, view, s)
         settle(4);
     end
     if ~isempty(s.sort) && isprop(view, 'SortDropdown')
-        dropdown = view.SortDropdown;
-        hit = find(startsWith(dropdown.Items, s.sort), 1);
-        if isempty(hit)
-            warning('captureManualImages:sort', 'No sort "%s": %s', s.sort, strjoin(dropdown.Items, ' | '));
-        else
-            dropdown.Value = dropdown.ItemsData(hit);
-            dropdown.ValueChangedFcn(dropdown, []);
+        items = view.SortDropdown.Items;
+        if ~choose(view.SortDropdown, startsWith(items, s.sort))
+            warning('captureManualImages:sort', 'No sort "%s": %s', s.sort, strjoin(items, ' | '));
         end
     end
     if ~isempty(s.only) && isprop(view, 'CheckboxGrid')
-        for pass = 1:60
-            boxes = findall(view.CheckboxGrid, 'Type', 'uicheckbox');
-            changed = false;
-            for k = 1:numel(boxes)
-                keep = any(contains(boxes(k).Text, cellstr(s.only)));
-                if boxes(k).Value ~= keep
-                    boxes(k).Value = keep;
-                    boxes(k).ValueChangedFcn(boxes(k), []);
-                    changed = true;
-                    break;   % a toggle rebuilds the boxes: find them again
-                end
-            end
-            if ~changed; break; end
-            drawnow;
-        end
+        showOnly(view.CheckboxGrid, cellstr(s.only));
     end
     if isprop(view, 'Strip') && ~isempty(view.Strip)
-        strip = view.Strip;
-        if ~isempty(s.bin) && ~isempty(strip.BinDropdown)
-            dd = strip.BinDropdown;
-            hit = find(strcmp(dd.Items, s.bin), 1);
-            if ~isempty(hit)
-                if isempty(dd.ItemsData); dd.Value = dd.Items{hit}; else; dd.Value = dd.ItemsData(hit); end
-                dd.ValueChangedFcn(dd, []);
-                settle(3);
-            end
-        end
-        if ~isempty(s.time)
-            strip.Slider.Value = s.time;
-            strip.Slider.ValueChangedFcn(strip.Slider, struct('Value', s.time));
-        end
+        setStrip(view.Strip, s);
     end
     if ~isempty(s.projection)
-        for dd = reshape(findall(ctx.app.PlotsTabGroup.SelectedTab, 'Type', 'uidropdown'), 1, [])
-            hit = find(contains(dd.Items, s.projection), 1);
-            if ~isempty(hit)
-                if isempty(dd.ItemsData); dd.Value = dd.Items{hit}; else; dd.Value = dd.ItemsData(hit); end
-                if ~isempty(dd.ValueChangedFcn); dd.ValueChangedFcn(dd, []); end
-                break;
-            end
+        for dropdown = reshape(findall(ctx.app.PlotsTabGroup.SelectedTab, 'Type', 'uidropdown'), 1, [])
+            if choose(dropdown, contains(dropdown.Items, s.projection)); break; end
         end
     end
     if ~isempty(s.bin) && isprop(view, 'CurrentBin') && isprop(view, 'EEG') ...
             && ismethod(view, 'onKey') && isfield(view.EEG, 'bindesc')
-        % A spectral view takes the channel from the focus but not the bin,
-        % so step to the bin with its own arrow key, as a user would.
-        labels = cellfun(@(l) char(string(l)), {view.EEG.bindesc.label}, 'UniformOutput', false);
-        target = find(strcmp(labels, s.bin), 1);
-        for step = 1:numel(labels)
-            if isempty(target) || view.CurrentBin == target; break; end
-            if view.CurrentBin < target; key = 'rightarrow'; else; key = 'leftarrow'; end
-            view.onKey(struct('Key', key));
-        end
-        settle(3);
+        stepToBin(view, s.bin);
     end
     if ~isempty(s.xlim)
         % A spectrum's x range, for a result whose interesting part is a
@@ -389,6 +344,60 @@ function configureView(ctx, view, s)
         end
     end
     settle(6);
+end
+
+function chosen = choose(dropdown, hits)
+%CHOOSE  Pick the first item of DROPDOWN for which HITS is true, and run its
+%   callback; CHOSEN is false when there is none.
+    hit = find(hits, 1);
+    chosen = ~isempty(hit);
+    if ~chosen; return; end
+    if isempty(dropdown.ItemsData)
+        dropdown.Value = dropdown.Items{hit};
+    else
+        dropdown.Value = dropdown.ItemsData(hit);
+    end
+    if ~isempty(dropdown.ValueChangedFcn)
+        dropdown.ValueChangedFcn(dropdown, []);
+    end
+end
+
+function showOnly(grid, names)
+%SHOWONLY  Tick the boxes in GRID whose text has one of NAMES, untick the rest.
+    for pass = 1:60
+        boxes = findall(grid, 'Type', 'uicheckbox');
+        keep = arrayfun(@(box) any(contains(box.Text, names)), boxes);
+        wrong = find([boxes.Value]' ~= keep(:), 1);
+        if isempty(wrong); return; end
+        boxes(wrong).Value = keep(wrong);
+        boxes(wrong).ValueChangedFcn(boxes(wrong), []);   % rebuilds the boxes: find them again
+        drawnow;
+    end
+end
+
+function setStrip(strip, s)
+%SETSTRIP  The bin and the time of a view with a control strip.
+    if ~isempty(s.bin) && ~isempty(strip.BinDropdown) ...
+            && choose(strip.BinDropdown, strcmp(strip.BinDropdown.Items, s.bin))
+        settle(3);
+    end
+    if ~isempty(s.time)
+        strip.Slider.Value = s.time;
+        strip.Slider.ValueChangedFcn(strip.Slider, struct('Value', s.time));
+    end
+end
+
+function stepToBin(view, label)
+%STEPTOBIN  A spectral view takes the channel from the focus but not the bin, so
+%   step to the bin with its own arrow key, as a user would.
+    labels = cellfun(@(l) char(string(l)), {view.EEG.bindesc.label}, 'UniformOutput', false);
+    target = find(strcmp(labels, label), 1);
+    for step = 1:numel(labels)
+        if isempty(target) || view.CurrentBin == target; break; end
+        if view.CurrentBin < target; key = 'rightarrow'; else; key = 'leftarrow'; end
+        view.onKey(struct('Key', key));
+    end
+    settle(3);
 end
 
 function view = viewOf(app)

@@ -36,17 +36,13 @@ function colorbarWrap = AddSharedColorbar(grid, rowSpec, col, cmap, climRange, l
 %   scale matching what is actually drawn. CLIMRANGE is a [lo, hi] pair.
 %   LABELTEXT is the colorbar's own axis label (e.g. "Amplitude (\muV)").
 %
-%   Previously reimplemented, identically apart from these six parameters,
-%   in EpochView.m, TimeFrequencyView.m, CoherenceView.m,
-%   ScalpDistributionView.m, Brain3DView.m and CoherenceTopographyView.m
-%   (which had already drifted to a differently-named local variable, `cax`
-%   instead of `colorbarAxes`) -- consolidated here so the six copies
-%   cannot drift further out of sync with each other. Note the OUTER
-%   column width is still each caller's own concern, not this helper's --
-%   use TransTools.ColorbarColumnWidth for that (see its own header
-%   comment: a too-narrow column clips the colorbar's own Label, silently,
-%   since a grid cell just crops whatever overflows it rather than
-%   erroring).
+%   Shared by EpochView, TimeFrequencyView, CoherenceView,
+%   ScalpDistributionView, Brain3DView and CoherenceTopographyView, which
+%   differ in these six parameters only. Note the OUTER column width is each
+%   caller's own concern, not this helper's -- use
+%   TransTools.ColorbarColumnWidth for that (see its own header comment: a
+%   too-narrow column clips the colorbar's own Label, silently, since a grid
+%   cell just crops whatever overflows it rather than erroring).
     InnerColorbarPx = 120;   % wide enough for the bar + tick numbers + the (FontSize 12) label; centred within the caller's own, wider reserved column
 
     colorbarWrap = uigridlayout(grid, [1, 3], ...

@@ -26,10 +26,8 @@ function spec = parseSpecInner(script)
             '    bin 1 "Targets" 112']);
     end
 
-    % NOTHING BEFORE THE FIRST STATEMENT. Tokens there used to be dropped
-    % without a word, which is how "epoch [-200,800] ms" was silently ignored
-    % before it was a statement: text a reader believes is doing something
-    % must either do it or say that it does not.
+    % NOTHING BEFORE THE FIRST STATEMENT. Text a reader believes is doing
+    % something must either do it or say that it does not.
     if starts(1) > 1
         DefineBinsEngine.throwParseError(toks(1).pos, [ ...
             'I''m afraid I don''t recognise this: a script is a series of statements, ' ...
@@ -86,7 +84,6 @@ function spec = parseSpecInner(script)
             % ONE NUMBER, ONE BIN. A bin's number is how the tagged events, the
             % averages and a combination such as "bin 3 = bin 1 - bin 2" refer
             % to it, so two bins with the same number cannot be told apart.
-            % They used to be accepted without a word.
             if any([bins.index] == bin.index)
                 DefineBinsEngine.throwParseError(stmts{s}(1).pos, sprintf([ ...
                     'Bin %d is defined twice in this script, I''m afraid; each bin ' ...

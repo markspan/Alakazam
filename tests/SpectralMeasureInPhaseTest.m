@@ -1,8 +1,8 @@
 classdef SpectralMeasureInPhaseTest < matlab.unittest.TestCase
 %SPECTRALMEASUREINPHASETEST  Spectral Measure's in-phase amplitude: each
 %   trial's coefficient turned by the reference's phase in that trial and
-%   projected onto the channel's own lag behind the reference, averaged over
-%   the bin's trials (the 'ipa' of gcpt_5_extract_DVs).
+%   projected onto the channel's own lag behind the reference, read from the
+%   other trials, averaged over the bin's trials.
 %
 %   The recordings are cosines at 10 Hz, one second each, a whole number of
 %   cycles: a channel at A uV with phase theta + lag beside a reference at
@@ -46,10 +46,12 @@ classdef SpectralMeasureInPhaseTest < matlab.unittest.TestCase
             m = measure(EEG, 'C1', 'Bin1');
             testCase.verifyEqual(m.inPhaseAmplitude, [3, 3 * cos(pi / 3)], 'RelTol', 1e-3);
 
-            % From every trial, the lag lies between the two, pi/6 from each.
+            % From every trial, the lag lies between the two, pi/6 from each;
+            % the other 15 show a trial 7 of its own lag and 8 of the other.
             m = measure(EEG, 'C1', '');
             testCase.verifyEqual(m.inPhaseLag, pi / 6, 'AbsTol', 1e-3);
-            testCase.verifyEqual(m.inPhaseAmplitude, 3 * cos(pi / 6) * [1 1], 'RelTol', 1e-3);
+            drift = angle(7 + 8 * exp(1i * pi / 3));
+            testCase.verifyEqual(m.inPhaseAmplitude, 3 * cos(drift) * [1 1], 'RelTol', 1e-3);
         end
 
         function noiseAveragesToZeroWhereCoherenceDoesNot(testCase)
@@ -73,6 +75,57 @@ classdef SpectralMeasureInPhaseTest < matlab.unittest.TestCase
                 'Noise beside the flicker should average to zero, not to a value that grows as the trials fall.');
             testCase.verifyGreaterThan(mean(m.coherence(2:end)), 0.2, ...
                 'The comparison this rests on: three trials of noise read a coherence near 1/3.');
+        end
+
+        function noiseReadsZeroWhereverTheLagIsRead(testCase)
+        %NOISEREADSZEROWHEREVERTHELAGISREAD  400 channels of noise beside the
+        %   flicker, 20 trials in each of two bins. Projected onto one lag read
+        %   from all the trials, itself included, a channel reads 1.25 standard
+        %   errors high, 22 standard errors over the 400 of them.
+            rng(11);
+            nChannels = 400;
+            EEG = noiseFixture(nChannels, 2 * pi * rand(1, 40), [ones(1, 20), 2 * ones(1, 20)], {'A', 'B'});
+            for lagBins = {'', 'A'}
+                m = measure(EEG, '', lagBins{1});
+                values = m.inPhaseAmplitude(1:nChannels, :);
+                error = std(values) / sqrt(nChannels);
+                testCase.verifyLessThan(abs(mean(values)), 4 * error, ...
+                    sprintf('Noise reads as a response with the lag from "%s".', lagBins{1}));
+                difference = values(:, 1) - values(:, 2);
+                testCase.verifyLessThan(abs(mean(difference)), 4 * std(difference) / sqrt(nChannels), ...
+                    sprintf('The bins differ with the lag from "%s", in noise.', lagBins{1}));
+            end
+        end
+
+        function overlappingEpochsDoNotLendEachOtherTheirNoise(testCase)
+        %OVERLAPPINGEPOCHSDONOTLENDEACHOTHERTHEIRNOISE  Epochs of one second
+        %   cut every quarter of a second from one recording of noise: three
+        %   quarters of each is also in its neighbour.
+            rng(12);
+            nChannels = 400; nT = 24; srate = 250; step = 60;
+            t = (0:srate + nT * step - 1) / srate;
+            recording = [randn(nChannels, numel(t)); cos(2 * pi * 10 * t + 1)];
+            starts = 1 + (0:nT - 1) * step;
+            EEG = noiseFixture(nChannels, zeros(1, nT), ones(1, nT), {'A'});
+            for k = 1:nT
+                EEG.data(:, :, k) = recording(:, starts(k):starts(k) + srate - 1);
+            end
+            readAsSeparate = measure(EEG, '', '').inPhaseAmplitude(1:nChannels);
+            EEG.etc.alz.epochStart = starts;
+            values = measure(EEG, '', '').inPhaseAmplitude(1:nChannels);
+
+            standardError = @(v) std(v) / sqrt(nChannels);
+            testCase.verifyLessThan(abs(mean(values)), 4 * standardError(values));
+            testCase.verifyGreaterThan(mean(readAsSeparate), 4 * standardError(readAsSeparate), ...
+                'What this rests on: taken as separate trials, overlapping epochs share their noise.');
+        end
+
+        function aTrialNeedsAnotherToReadItsLagFrom(testCase)
+            theta = 2 * pi * (0:3) / 4;
+            EEG = fixture(3, theta, theta, [1 2 2 2], {'One', 'Three'});
+            [printed, m] = evalc('measure(EEG, ''C1'', ''One'')');
+            testCase.verifyEqual(m.inPhaseAmplitude, [NaN 3], 'RelTol', 1e-3);
+            testCase.verifySubstring(printed, 'is to be read from one trial');
         end
 
         function aPoolIsTheMeanOfItsMembersEachByItsOwnLag(testCase)
@@ -114,12 +167,13 @@ classdef SpectralMeasureInPhaseTest < matlab.unittest.TestCase
                 'Alakazam:SpectralMeasure');
         end
 
-        function withTheBoxcarItIsTheScriptsInPhaseAmplitude(testCase)
-        %WITHTHEBOXCARITISTHESCRIPTSINPHASEAMPLITUDE  gcpt_5_extract_DVs's
-        %   fourier60 and riftValue written out: no taper, 2/n scaling, each
-        %   trial turned by the reference's phase and projected onto the mean
-        %   lag. The response is there only in the last quarter of each epoch,
-        %   in noise, so a taper that weighs the middle reads it otherwise.
+        function withTheBoxcarItIsTheDefinitionWrittenOut(testCase)
+        %WITHTHEBOXCARITISTHEDEFINITIONWRITTENOUT  No taper, 2/n scaling, each
+        %   trial turned by the reference's phase (gcpt_5_extract_DVs's
+        %   fourier60) and projected onto the lag of the other 39. That script
+        %   projects onto the lag of all 40, which reads a little higher. The
+        %   response is there only in the last quarter of each epoch, in
+        %   noise, so a taper that weighs the middle reads it otherwise.
             rng(3);
             srate = 250; n = 250; nT = 40;
             t = (0:n - 1) / srate;
@@ -138,7 +192,12 @@ classdef SpectralMeasureInPhaseTest < matlab.unittest.TestCase
             P = squeeze(data(2, :, :)).' * w;
             z = X .* conj(P) ./ abs(P);
             phi = angle(mean(z));
-            expected = [mean(real(z(1:20) * exp(-1i * phi))), mean(real(z(21:40) * exp(-1i * phi)))];
+            turned = zeros(1, nT);
+            for k = 1:nT
+                turned(k) = real(z(k) * exp(-1i * angle(mean(z([1:k - 1, k + 1:nT])))));
+            end
+            expected = [mean(turned(1:20)), mean(turned(21:40))];
+            script = mean(real(z * exp(-1i * phi)));
 
             opts = options('C1', 'PD', '');
             opts.method = 'Boxcar';
@@ -146,6 +205,9 @@ classdef SpectralMeasureInPhaseTest < matlab.unittest.TestCase
             m = result.spectralMeasures{1};
             testCase.verifyEqual(m.inPhaseAmplitude, expected, 'RelTol', 1e-9);
             testCase.verifyEqual(m.inPhaseLag, phi, 'AbsTol', 1e-9);
+            testCase.verifyEqual(mean(m.inPhaseAmplitude), script, 'RelTol', 0.01, ...
+                'On a clear response the two are nearly the same.');
+            testCase.verifyLessThan(mean(m.inPhaseAmplitude), script);
 
             opts.method = 'Hann';
             result = SpectralMeasure(EEG, opts);
@@ -182,6 +244,23 @@ classdef SpectralMeasureInPhaseTest < matlab.unittest.TestCase
             testCase.verifySubstring(ReportSections.inPhaseMethodText(entry(hann)), 'with a Hann taper');
             testCase.verifySubstring(ReportSections.inPhaseMethodText([entry(hann), entry(box)]), ...
                 'did not use the same taper');
+        end
+
+        function theReportSaysWhenALagWasSharedWithTheTrial(testCase)
+        %THEREPORTSAYSWHENALAGWASSHAREDWITHTHETRIAL  A node made before the lag
+        %   was read from the other trials holds other values, and has no
+        %   record of it.
+            theta = 2 * pi * (0:7) / 8;
+            EEG = fixture(3, theta + 0.7, theta, ones(1, 8), {'Bin1'});
+            result = SpectralMeasure(EEG, options('C1', 'PD', ''));
+            entry = struct('subject', 'S1', 'datasetType', 'subject', 'group', '', ...
+                'person', 'S1', 'session', '', 'EEG', result);
+            older = entry;
+            older.subject = 'S2';
+            older.EEG.etc.alz.spectralMeasure = rmfield(result.etc.alz.spectralMeasure, 'inPhaseLagFrom');
+            testCase.verifySubstring(ReportSections.inPhaseMethodText(entry), 'read from the other trials only');
+            testCase.verifyEmpty(strfind(ReportSections.inPhaseMethodText(entry), 'does not hold'));
+            testCase.verifySubstring(ReportSections.inPhaseMethodText([entry, older]), 'does not hold for S2');
         end
 
         function withoutAReferenceThereIsNone(testCase)
@@ -238,6 +317,15 @@ function EEG = fixture(amp, phases, refPhases, binOf, binLabels, channels)
     end
     EEG = struct('DataFormat', 'EPOCHED', 'srate', srate, ...
         'chanlocs', struct('labels', [channels, {'PD'}]), 'data', data, 'bindesc', bindesc);
+end
+
+function EEG = noiseFixture(nChannels, refPhases, binOf, binLabels)
+%NOISEFIXTURE  NCHANNELS channels of white noise (SD 1 uV) beside a reference
+%   at phase REFPHASES.
+    nT = numel(refPhases);
+    EEG = fixture(0, zeros(nChannels, nT), refPhases, binOf, binLabels, ...
+        arrayfun(@(c) sprintf('N%d', c), 1:nChannels, 'UniformOutput', false));
+    EEG.data(1:nChannels, :, :) = randn(nChannels, size(EEG.data, 2), nT);
 end
 
 function opts = options(channels, ref, lagBins)

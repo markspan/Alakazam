@@ -31,7 +31,7 @@ function [leadfield, sourcemodel, resolvedLabels, elec, headmodel] = BuildSource
 %   guaranteed to match the order LABELS (or a caller's own EEG.data rows)
 %   came in. A caller MUST reorder its own per-channel data to
 %   RESOLVEDLABELS' order before passing it to
-%   TransTools.ComputeSourceEstimate -- feeding it rows in the wrong
+%   TransTools.InverseSolution -- feeding it rows in the wrong
 %   order would silently scramble which amplitude gets attributed to
 %   which electrode position, with no error to catch it.
 %
@@ -40,35 +40,28 @@ function [leadfield, sourcemodel, resolvedLabels, elec, headmodel] = BuildSource
 %   alongside it and returned only because FieldTrip's own ft_inverse_*
 %   functions take them as required positional arguments, even when handed
 %   a precomputed leadfield they will not recompute (see
-%   TransTools.InverseSolution). Nothing else needs them; the hand-rolled
-%   TransTools.ComputeSourceEstimate path ignores them entirely, and the
-%   three-output call it uses stays valid.
+%   TransTools.InverseSolution).
 %
 %   COORDINATE CHOICE: electrode positions come from
 %   TransTools.Template1005File, the single accessor every part of the
-%   application now reads its 10-5 template through. It returns FieldTrip's
+%   application reads its 10-5 template through. It returns FieldTrip's
 %   own copy here, which keeps the electrodes self-consistent with the BEM
 %   head model and cortical sheet FieldTrip ships and tests alongside them
 %   for exactly this "no digitised positions, no per-subject MRI" case.
 %
-%   An earlier version of this comment warned that dipfit's copy of the
-%   same template was "not independently verified here to be numerically
-%   identical" and avoided it on that basis. It has since been measured:
-%   the two files carry the same 346 labels in the same order with a
-%   maximum displacement of 0 mm, and Template1005Test now asserts it. The
-%   caution was reasonable and the answer turned out to be that they agree
-%   (no FieldTrip installation was available while writing this).
+%   dipfit's copy of the same template would do as well: the two files carry
+%   the same 346 labels in the same order with a maximum displacement of
+%   0 mm, which Template1005Test asserts.
 %
 %   CACHING: this is expensive (a leadfield over several thousand cortical
 %   points x N electrodes), measured at 18.0 s for 29 channels on the 20484
 %   sheet and 4.4 s on 5124, so the result is kept in a small in-memory LRU
 %   keyed by mesh + sorted label list.
 %
-%   FOUR ENTRIES RATHER THAN ONE. One is right for the case this was written
-%   for, Brain3DView redrawing a fixed montage, and wrong for every other:
-%   alternating between two meshes, or two channel sets, evicted the other
-%   on every call and rebuilt it, measured at 16.1 s per switch for a model
-%   computed seconds earlier.
+%   FOUR ENTRIES RATHER THAN ONE. One is right for Brain3DView redrawing a
+%   fixed montage, and wrong for every other case: alternating between two
+%   meshes, or two channel sets, would evict the other on every call and
+%   rebuild it, 16.1 s per switch for a model computed seconds earlier.
 %
 %   MODE 'cachedonly' ASKS WITHOUT PAYING. The default, 'build', is the
 %   behaviour above: return the cached model or compute it. 'cachedonly'
@@ -90,33 +83,17 @@ function [leadfield, sourcemodel, resolvedLabels, elec, headmodel] = BuildSource
 %   SourceClusterStats therefore records the montage it passed in
 %   provenance.montage so a later step can ask with it.
 %
-%   SESSION ONLY, no disk layer, and that is a deliberate reversal. One was
-%   written, then removed once source analyses came to require every subject
-%   in the study to be on the same montage (SourceClusterStats' own
-%   sharedMontage): with one montage per study the leadfield is built once
-%   per session and reused throughout, so persisting it bought a single
-%   startup's 18 s in exchange for unbounded growth in prefdir, a second
-%   invalidation rule of its own (the FieldTrip version), and cached state
-%   the user could neither see nor clear. The tree already holds what is
-%   worth keeping between sessions, which is the source estimates
-%   themselves, on their own node.
+%   SESSION ONLY, AND NO DISK LAYER, deliberately. A source analysis requires
+%   every subject in the study to be on the same montage (SourceClusterStats'
+%   own sharedMontage), so the leadfield is built once per session and reused
+%   throughout. Keeping it on disk would save a single startup's 18 s, in
+%   exchange for unbounded growth in prefdir, a second invalidation rule of
+%   its own (the FieldTrip version), and cached state the user could neither
+%   see nor clear. The tree already holds what is worth keeping between
+%   sessions, which is the source estimates themselves, on their own node.
 %
-%   NOTE: this pipeline was originally written without a FieldTrip
-%   installation available to test against (see TransTools.ensureFieldTrip),
-%   so some template file names/formats were guesses from documented
-%   convention rather than a real install. The sourcemodel file has since
-%   been confirmed directly against a real install (fieldtrip-20260812):
-%   template/sourcemodel/cortex_20484.surf.gii (GIfTI, not .mat as first
-%   guessed -- fixed). The headmodel (standard_bem.mat, assumed variable
-%   name read defensively via loadSoleVariable) and electrode template
-%   (template/electrode/standard_1005.elc, read with ft_read_sens) are
-%   still UNCONFIRMED against a real install as of this note. Treat the
-%   first real run through ft_prepare_leadfield as a validation pass, not
-%   a trusted result, until checked against a known FieldTrip tutorial
-%   output.
-%
-%   See also TRANSTOOLS.COMPUTESOURCEESTIMATE, TRANSTOOLS.DRAWSOURCEMAP,
-%   TRANSTOOLS.ENSUREFIELDTRIP.
+%   See also TRANSTOOLS.INVERSESOLUTION, TRANSTOOLS.DRAWSOURCEMAP,
+%   TRANSTOOLS.TEMPLATEHEAD, TRANSTOOLS.ENSUREFIELDTRIP.
     persistent cache
     if isempty(cache)
         cache = emptyCacheEntry();
@@ -164,52 +141,23 @@ function [leadfield, sourcemodel, resolvedLabels, elec, headmodel] = BuildSource
         return;
     end
 
-    ftRoot = fileparts(which('ft_defaults'));
-
-    % Template electrodes: FieldTrip's own 10-5 set, not Alakazam's dipfit
-    % copy -- see the header comment for why.
-    elec = ft_read_sens(TransTools.Template1005File('Alakazam:BuildSourceForwardModel'));
-    elec = ft_convert_units(elec, 'mm');
-
-    keep = ismember(lower(elec.label), lower(labelsCell));
-    if ~any(keep)
-        throw(MException('Alakazam:BuildSourceForwardModel', ...
-            ['I''m afraid none of this dataset''s channels match FieldTrip''s own 10-5 ' ...
-             'electrode template, so there is no forward model I can build.']));
-    end
-    elec.label    = elec.label(keep);
-    elec.elecpos  = elec.elecpos(keep, :);
-    elec.chanpos  = elec.chanpos(keep, :);
+    [elec, headmodel] = TransTools.TemplateHead(labelsCell, 'Alakazam:BuildSourceForwardModel');
     resolvedLabels = elec.label; % the actual channel order LEADFIELD's rows will follow
-
-    % Template head model: a precomputed 3-shell BEM (scalp/skull/brain),
-    % the same "no per-subject MRI" template approach the scalp-projection
-    % mode's own BrainMesh_ICBM152.nv uses, here for the forward
-    % computation instead of just a display surface. Loaded into a struct
-    % (not workspace variables) and read back by field name rather than an
-    % assumed variable name (e.g. "vol"), defensively, since the exact
-    % saved variable name could not be confirmed without FieldTrip
-    % installed to inspect it directly.
-    headmodelFile = fullfile(ftRoot, 'template', 'headmodel', 'standard_bem.mat');
-    headmodel = loadSoleVariable(headmodelFile);
-    headmodel = ft_convert_units(headmodel, 'mm');
 
     % Template cortical-sheet source model (surface, not a volumetric
     % grid -- template/sourcemodel/ also has volumetric standard_
     % sourcemodel3d*mm.mat grids, deliberately not used here): cortex_20484
     % is FieldTrip's higher-resolution template sheet, a reasonable
     % balance of anatomical detail against leadfield/inverse compute cost
-    % for an interactive view. Shipped as GIfTI (.surf.gii, confirmed
-    % directly against a real FieldTrip install -- .mat was an incorrect
-    % guess in an earlier version of this file), read with
+    % for an interactive view. Shipped as GIfTI (.surf.gii), read with
     % ft_read_headshape (FieldTrip's own general surface-file reader,
     % handling GIfTI/FreeSurfer/etc. uniformly), which returns .pos/.tri
-    % directly -- no need for loadSoleVariable's own defensive variable-
-    % name guessing here. Every vertex of a cortical SHEET is usable by
+    % directly. Every vertex of a cortical SHEET is usable by
     % construction (unlike a volumetric grid, where ft_prepare_leadfield
     % itself marks some points outside the head), so .inside is set
     % explicitly rather than left to ft_read_headshape, which does not set
     % it for a plain surface file.
+    ftRoot = fileparts(which('ft_defaults'));
     sourcemodelFile = fullfile(ftRoot, 'template', 'sourcemodel', ...
         sprintf('cortex_%d.surf.gii', sourceSpace));
 
@@ -246,22 +194,6 @@ function [leadfield, sourcemodel, resolvedLabels, elec, headmodel] = BuildSource
     leadfield = ft_prepare_leadfield(cfg);
 
     cache = remember(cache, key, leadfield, sourcemodel, resolvedLabels, elec, headmodel);
-end
-
-function v = loadSoleVariable(matFile)
-%LOADSOLEVARIABLE  The one variable saved in MATFILE, whatever it is
-%   named -- FieldTrip's own template .mat files each save exactly one
-%   struct (headmodel/vol, sourcemodel/...), under a name that was not
-%   possible to confirm without a FieldTrip installation to inspect
-%   directly; reading it back by field name instead of an assumed name
-%   avoids hard-coding a guess.
-    s = load(matFile);
-    f = fieldnames(s);
-    if numel(f) ~= 1
-        throw(MException('Alakazam:BuildSourceForwardModel', ...
-            'I expected to find exactly one variable in %s, but found %d instead.', matFile, numel(f)));
-    end
-    v = s.(f{1});
 end
 
 function m = validateMode(mode)

@@ -41,30 +41,24 @@ classdef AlakazamRibbon < handle
 %                           MainFigure at startup if it would otherwise be
 %                           narrower than this -- see ContentWidthMeasuredFcn.
 %
-%   Overflow groups (more items than fit in one row) used to unfold in
-%   place, which meant growing the whole ribbon row height (and pushing
-%   everything below it down) whenever any group unfolded. That is gone:
-%   a group now opens as a small floating popup positioned directly under
-%   it, drawn over the plots area rather than resizing anything (see
-%   PopupComponent below and showPopup/hidePopup). uihtml itself clips to
-%   its own box like an iframe -- CSS alone can't make content spill past
-%   AlakazamRibbon.html's own rectangle -- so the popup is a second uihtml
-%   component, parented directly to the figure (not to Grid/the ribbon's
-%   own uigridlayout cell) so it floats free of the grid and can be
-%   positioned/sized in figure pixel coordinates on demand.
+%   An overflow group (more items than fit in one row) opens as a small
+%   floating popup positioned directly under it, drawn over the plots area
+%   rather than resizing anything (see PopupComponent below and
+%   showPopup/hidePopup). uihtml itself clips to its own box like an iframe
+%   -- CSS alone can't make content spill past AlakazamRibbon.html's own
+%   rectangle -- so the popup is a second uihtml component, parented directly
+%   to the figure (not to Grid/the ribbon's own uigridlayout cell) so it
+%   floats free of the grid and can be positioned/sized in figure pixel
+%   coordinates on demand.
 %
 %   Click-away-to-dismiss (the standard "click anywhere else closes the
 %   dropdown" behaviour) is done via a temporary MainFigure.
 %   WindowButtonDownFcn hook while the popup is open (see showPopup/
 %   hidePopup/onFigureClickAway), the same figure-level Window*Fcn
 %   pattern Alakazam's own splitter dragging already uses (see
-%   beginTreeResize/beginTreesSplitResize). An earlier version used an
-%   opaque full-figure "scrim" uipanel instead; that had to be
-%   uistack(...,'top')'d above everything (the ribbon is built before
-%   TreeGrid/PlotsTabGroup exist, see setupMainWindow) to reliably catch
-%   the click, which meant it also visually covered the trees and plots
-%   the moment any popup opened. A WindowButtonDownFcn hook needs no
-%   visible element at all, so nothing gets hidden.
+%   beginTreeResize/beginTreesSplitResize). It needs no visible element: an
+%   opaque panel over the whole figure would catch the click too, but hide the
+%   trees and plots while a popup is open.
 %
 %   See also WORKSPACETREE, ALAKAZAM.
 
@@ -482,10 +476,8 @@ classdef AlakazamRibbon < handle
         %   session. Hand-drawn SVG read from src/Icons/ (encodeSvgFile),
         %   matching viewItems' style (fill="none", #4a7fc9 stroke) rather
         %   than the encodeIcon(pngPath) MathWorks toolstrip icons used
-        %   elsewhere in this file -- Open/Save previously borrowed
-        %   mismatched mpcdesigner icons, and Edit/Clear both incorrectly
-        %   reused the Save icon (there was no distinct pair available in
-        %   the bundled sets); one clean, consistent icon per action now.
+        %   elsewhere in this file, which have no distinct pair for Edit and
+        %   Clear.
             items = { ...
                 struct('id', 'openWorkspace', 'label', 'Open WorkSpace', ...
                     'tooltip', 'Open a Workspace', ...
@@ -621,15 +613,13 @@ classdef AlakazamRibbon < handle
         function items = grandAverageItems(this, iconsDir)
         %GRANDAVERAGEITEMS  "Define Grand Average..." launcher and "Export
         %   Grand Averages..." exporter. Hand-drawn SVGs read from
-        %   src/Icons/ (see workspaceItems for why: matches the rest of the
-        %   ribbon's own icon set instead of a borrowed, mismatched
-        %   MathWorks toolstrip icon -- Define Grand Average used to reuse
-        %   control_app_24.png, an unrelated generic "app" icon). Define
-        %   Grand Average's icon: three thin mini-waveforms (individual
-        %   subjects' averages) converge into one bold waveform (the grand
-        %   average), the same visual idea the feature itself implements.
-        %   Export's icon: a small data table with an arrow breaking out of
-        %   it, matching the tabular CSV format it writes.
+        %   src/Icons/, matching the rest of the ribbon's own icon set (see
+        %   workspaceItems). Define Grand Average's icon: three thin
+        %   mini-waveforms (individual subjects' averages) converge into one
+        %   bold waveform (the grand average), the same visual idea the
+        %   feature itself implements. Export's icon: a small data table with
+        %   an arrow breaking out of it, matching the tabular CSV format it
+        %   writes.
             defineIcon = this.encodeSvgFile(fullfile(iconsDir, 'GrandAverage.svg'));
             exportIcon = this.encodeSvgFile(fullfile(iconsDir, 'ExportGrandAverages.svg'));
             items = {struct('id', 'defineGrandAverage', 'label', 'Define Grand Average...', ...
@@ -822,13 +812,10 @@ classdef AlakazamRibbon < handle
         %SCANTRANSFORMATIONS  The manifests found under TRANSROOTS (one folder,
         %   or several in order of precedence), each with .Folder and .Root.
         %
-        %   A TEST SEAM, and the reason it exists is worth stating. Deciding
-        %   which folders are transformations is a pure function of a
-        %   directory, but it used to be reachable only by constructing the
-        %   whole ribbon, which needs a figure. So it was never tested, and
-        %   when it broke it broke at startup: the exception was thrown
-        %   before the main window existed, so the app did not open at all.
-        %   Anything that runs that early should be testable without a UI.
+        %   A TEST SEAM. Deciding which folders are transformations is a pure
+        %   function of a directory, and an error in it stops the app before
+        %   its main window exists. Here it can be tested without a ribbon,
+        %   which needs a figure.
             transInfo = getTransInfos(transRoots);
         end
     end
@@ -888,6 +875,8 @@ function info = getIndividualTransInfos(transformName, transRoot)
             info.(field{1}) = char(string(value));
         end
     end
+    % A plugin from before the spelling changed joins the same group.
+    info.Section = strrep(info.Section, 'Artifact Rejection', 'Artefact Rejection');
     info.Folder = transformName;
     info.Root = char(transRoot);
 end
@@ -918,11 +907,9 @@ function [transInfo, seen] = getRootTransInfos(transRoot, seen)
     folderNames = {entries([entries.isdir]).name};
     % EXCLUDED BY SHAPE, NOT BY NAME. A folder beginning with + or @ is a
     % MATLAB package or class, never a transformation, so it can never carry
-    % a manifest. This used to exclude '+TransTools' by name, which meant the
-    % first new package added under Transformations was scanned as a
-    % transformation, found no manifest, and took down app startup before the
-    % window appeared. Naming the rule instead of the instance means the next
-    % package cannot do it again.
+    % a manifest. A list of names would miss the next package added, which
+    % would then be scanned, found without a manifest, and stop the app from
+    % starting.
     isReserved = startsWith(folderNames, '+') | startsWith(folderNames, '@');
     folderNames = folderNames(~isReserved & ~ismember(folderNames, {'.', '..'}));
 

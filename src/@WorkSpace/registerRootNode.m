@@ -6,8 +6,7 @@ function tn = registerRootNode(this, id, matfilename, kind)
 %   an already-averaged erpset (the same badge a per-subject Average
 %   result gets -- see loadERPFile).
 %
-%   Previously duplicated identically (module the KIND literal) at the
-%   end of loadBVAFile.m, loadSETFile.m, loadMATFile.m and loadERPFile.m.
+%   Shared by loadBVAFile, loadSETFile, loadMATFile and loadERPFile.
     opts = WorkSpaceTree.optsFor(this.EEG);
     opts.isRoot = true;
     tn = this.Tree.addNode(id, '', kind, matfilename, opts);

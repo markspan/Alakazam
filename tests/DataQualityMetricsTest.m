@@ -60,6 +60,52 @@ classdef DataQualityMetricsTest < matlab.unittest.TestCase
             testCase.verifyEqual(a.source, 'VEOG');
         end
 
+        function anEogThatWasCorrectedIsNamed(testCase)
+        %   A blink that a correction took out of the EOG is not counted, so
+        %   the rows say which of the EOG's channels a correction changed.
+            EEG = DataQualityMetricsTest.withEye({'Fz', 'Fp2', 'VEOG-lower'}, 3, 1, 11);
+            corrected = @(EEG) dataQualityMetrics(EEG).blinks(1).corrected;
+            testCase.verifyEqual(corrected(EEG), '');
+
+            scalpOnly = EEG;
+            scalpOnly.etc.alz.eyeICA = struct('nRemoved', 1, 'nComponents', 2, 'channels', {{'Fz', 'Fp2'}});
+            testCase.verifyEqual(corrected(scalpOnly), 'Fp2', 'The channel above the eye is a scalp channel.');
+
+            both = EEG;
+            both.etc.alz.eyeICA = struct('nRemoved', 1, 'nComponents', 3, 'channels', {{'Fz', 'Fp2', 'VEOG-lower'}});
+            testCase.verifyEqual(corrected(both), 'Fp2, VEOG-lower');
+
+            nothingRemoved = both;
+            nothingRemoved.etc.alz.eyeICA.nRemoved = 0;
+            testCase.verifyEqual(corrected(nothingRemoved), '');
+
+            byHand = EEG;
+            byHand.etc.alz.manualICA = struct('nRemoved', 1, 'nComponents', 3, 'removed', 1, ...
+                'decomposition', struct('icachansind', [1 3]));
+            testCase.verifyEqual(corrected(byHand), 'VEOG-lower');
+
+            gedai = EEG;
+            gedai.etc.GEDAI = struct('channelIndices', [1 2], 'excludedChannels', {{'VEOG-lower'}});
+            testCase.verifyEqual(corrected(gedai), 'Fp2');
+        end
+
+        function epochsAcrossABreakAreCounted(testCase)
+            EEG = makeTestEEG('nbchan', 2, 'trials', 10);
+            EEG.data(:, :, [2 5 6]) = NaN;
+            EEG.etc.alz.epochSpansBreak = ismember(1:10, [2 5]);
+            q = dataQualityMetrics(EEG);
+            testCase.verifyEqual([q.subject.n_trials_rejected, q.subject.n_trials_break], [3 2]);
+            q = dataQualityMetrics(makeTestEEG('nbchan', 2, 'trials', 10));
+            testCase.verifyEqual(q.subject.n_trials_break, 0);
+        end
+
+        function noiseWithoutAPrestimulusPeriodIsMarked(testCase)
+            EEG = makeTestEEG('nbchan', 2, 'trials', 10);
+            testCase.verifyTrue(dataQualityMetrics(EEG).subject.noise_prestimulus);
+            EEG.times = EEG.times - EEG.times(1);
+            testCase.verifyFalse(dataQualityMetrics(EEG).subject.noise_prestimulus);
+        end
+
         function theAverageVeogIsTheMeanOfTheAveragedTrials(testCase)
             EEG = DataQualityMetricsTest.withEye({'Fz', 'Cz', 'VEOG'}, 3, [1 2], 11);
             EEG.data(:, :, 3) = NaN;

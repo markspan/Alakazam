@@ -1,7 +1,7 @@
 function attached = AttachToNode(nodeFile, estimates, maxBytes)
 %ATTACHTONODE  Store source estimates on a cached node.
 %
-%   ATTACHED = AttachSourceEstimateToNode(NODEFILE, ESTIMATES, MAXBYTES)
+%   ATTACHED = SourceCache.AttachToNode(NODEFILE, ESTIMATES, MAXBYTES)
 %   merges ESTIMATES into whatever NODEFILE already carries and re-saves it.
 %   Returns whether anything was written.
 %
@@ -27,8 +27,7 @@ function attached = AttachToNode(nodeFile, estimates, maxBytes)
 %   turns running a report into writing a gigabyte of cache nobody asked
 %   for. Pass Inf to store regardless.
 %
-%   See also TRANSTOOLS.ATTACHSOURCEESTIMATE, TRANSTOOLS.STOREDSOURCEESTIMATE,
-%   SAVEEEGCACHE.
+%   See also SOURCECACHE.ATTACH, SOURCECACHE.LOOKUP, SAVEEEGCACHE.
     attached = false;
     if isempty(estimates) || isempty(nodeFile) || exist(nodeFile, 'file') ~= 2
         return;

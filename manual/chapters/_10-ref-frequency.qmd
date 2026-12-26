@@ -114,8 +114,13 @@ tapered at its ends, in one of six units.
 : Fourier's options. {#tbl-fourier}
 
 **Which unit.** The first four are magnitudes: the absolute value is taken
-per segment, so the phase is discarded. **Volt** gives a sinusoid of
-amplitude *A* a peak of *A*, matching BrainVision Analyzer. **Complex** keeps
+per segment, so the phase is discarded. Untapered, **Volt** gives a sinusoid
+of amplitude *A* a peak of *A*. A taper weakens the signal, and as in
+BrainVision Analyzer it is corrected by one factor per taper that gives the
+data back its total variance. That is a correction of the power, not of the
+height of a peak, so under a full Hanning taper the same sinusoid reads
+.816 *A*; for the amplitude at one frequency, use Spectral Measure
+(@sec-tr-spectralmeasure). **Complex** keeps
 the coefficients, so the phase survives. The view's **P** key shows it,
 wrapped to the range -π to π and drawn as points. The phase is measured from
 time zero, the event in an epoch, as in Spectral Measure and FieldTrip, so a
@@ -149,11 +154,12 @@ segment is always transformed and such a value gives the same spectrum as
 ![The PSD of the N400 epochs at Oz, averaged per bin, with the frequency bands of @sec-settings shaded beneath it and the alpha peak near 10 Hz.](images/fourier-result.jpg){#fig-fourier-result}
 
 **Toolbox or own code.** The transform is MATLAB's `fft` with the Signal
-Processing Toolbox's windows. The amplitude outputs reproduce BrainVision
-Analyzer's, and the complex output lets Average form an evoked spectrum,
-neither of which EEGLAB's `spectopo` or FieldTrip offers. The calibrated
-**PSD** is the quantity FieldTrip's `ft_freqanalysis` computes, and matches
-it to 1e-15.
+Processing Toolbox's windows. The amplitude outputs follow BrainVision
+Analyzer's documented scale, which neither EEGLAB's `spectopo` nor FieldTrip
+uses. The complex output, from which Average forms an evoked spectrum, has its
+counterpart in FieldTrip's `ft_freqanalysis` with `cfg.output = 'fourier'`.
+The calibrated **PSD** is the power that `ft_freqanalysis` computes, per hertz
+instead of per frequency bin, and matches it to 1e-15.
 
 ## Welch PSD {#sec-tr-welch}
 
@@ -249,8 +255,9 @@ two standard deviations above the residual noise of the flattened spectrum,
 so a bump in the noise is not taken for a peak. **Without such a peak, the
 middle of the range is used**, 10 Hz for `peak(7, 13, …)`, so that subject
 gets the canonical band, and a warning names them. `cog(from, to, channels)`
-is the centre of gravity of the flattened spectrum in the range instead,
-with no threshold [@corcoran2018].
+is the centre of gravity of the flattened spectrum in the range instead
+[@corcoran2018]. It asks for no height, but where nothing in the range stands
+out of the noise it uses the middle of the range and warns, as `peak` does.
 
 **From which trials.** By default the spectrum is that of every trial of the
 dataset, all bins together, since a person's alpha frequency is theirs, not a
@@ -334,21 +341,35 @@ amplitude is the mean over a bin's trials of the real part of $z$ turned back
 by that lag, scaled as the amplitude is, so that a sinusoid of $A$ µV that
 follows the reference reads $A$. Activity that does not follow the reference
 has no preferred phase, so it averages to zero instead of adding to the
-value, whatever the number of trials, and a single epoch has a value of its
-own. A response that keeps its lag counts in full; one that drifts from it
-counts by the cosine of the drift.
+value, whatever the number of trials. A response that keeps its lag counts in
+full; one that drifts from it counts by the cosine of the drift.
 
-The lag is a property of the channel, not of a condition, and the same lag is
-used in every bin. By default it is read from every trial of the dataset;
+The lag a trial is turned by is read from the *other* trials, without that
+trial and without any epoch that overlaps it in the recording. A lag points in
+part the way its own trials' noise happens to point, so a trial projected onto
+a lag it helped to set reads above zero without any response: over 20 trials
+by 1.25 times the standard error, and more in a bin the lag was read from than
+in the others. Read from the others, noise averages to zero in every bin. What
+remains is a small loss: where the response is too weak for its lag to be
+known, the in-phase amplitude reads low, by the same factor in every bin. A
+trial needs at least one other lag trial, so a dataset of one epoch has no
+in-phase amplitude.
+
+The lag is a property of the channel, not of a condition, so it is read from
+the same trials whichever bin is measured. By default it is read from every trial of the dataset;
 **In-phase lag from bins** reads it from the bins named, such as the task's
 images, where the response is clear. A pool's in-phase amplitude is the mean
 of its members', each turned by its own lag: electrodes a few centimetres
 apart can be well out of phase at 60 Hz, and their mean waveform would cancel.
-**Equalise trials** does not apply, as there is no bias to even out. This is
-the in-phase amplitude of the GradCPT analysis scripts (`MEASURE = 'ipa'`).
-It uses the row's taper, as the amplitude does; those scripts use none, so
-with the Boxcar taper, and the lag read from the same trials, the two agree to
-rounding. The report says where each recording's lag was read from.
+**Equalise trials** does not apply, as there is no bias to even out. It uses
+the row's taper, as the amplitude does. The report says where each recording's
+lag was read from.
+
+This is the in-phase amplitude of the GradCPT analysis scripts
+(`MEASURE = 'ipa'`), which use no taper (Boxcar here), with one difference:
+those scripts turn every trial by the one lag that all the trials give, the
+trial itself included. The two agree on a clear response with many trials;
+with few trials or a weak response the scripts read a little higher.
 
 **The taper.** A taper weighs the samples of the epoch. Hann counts the middle
 of the epoch most and its ends hardly at all; Boxcar counts every sample the
@@ -361,7 +382,9 @@ half as large with Hann as with the boxcar (0.012 against 0.022 µV, p = .136
 against .010, 26 participants), Hann giving the seconds nearest the probe
 little weight. A frequency that does not fit the epoch a whole number of times
 leaks through a boxcar from its neighbours, and Spectral Measure warns about
-such a row; for a band, such as alpha, keep Hann.
+such a row; for a band, such as alpha, keep Hann. Each epoch's own mean is
+taken out before the taper, so that the offset of an epoch that was not
+baselined does not leak into a row.
 
 The report states which estimator was used. **Spectral & Report** on the
 **Export/Report** tab collects every Spectral Measure result into a CSV and
@@ -488,8 +511,10 @@ window rarely has them: the small eigenvalues come out too small or zero,
 which breaks anything that later inverts the matrix. Ledoit-Wolf shrinkage
 towards a scaled identity is the closed-form optimum, needs no tuning
 parameter, and is always positive definite [@ledoit2004]; the condition
-number before and after is reported. A correlation matrix is derived from
-the shrunk covariance, in that order.
+number before and after is reported. The formula counts every sample in time as
+an independent observation. Neighbouring EEG samples are not independent, so it
+shrinks less than would be best [@bartz2014]. A correlation matrix is derived
+from the shrunk covariance, in that order.
 
 Rejected samples are handled by dropping every time point at which any
 selected channel was rejected, rather than pairwise: pairwise deletion
@@ -499,10 +524,13 @@ shown with each matrix.
 
 ![The correlation matrix of the N400 epochs of one bin, with the number of observations used and dropped in the title. The EOG channels, at the bottom right, correlate little with the rest.](images/covariance-result.jpg){#fig-covariance-result}
 
-**Toolbox or own code.** MATLAB's `cov` and `corrcoef` give the raw
-estimate, which Covariance matches on clean data. The shrinkage, which no
-MATLAB, EEGLAB or FieldTrip function offers, and the handling of rejected
-samples are Alakazam's.
+**Toolbox or own code.** MATLAB's `cov(X, 1)`, which divides by the number of
+observations, and `corrcoef` give the raw estimate, which Covariance matches
+on clean data. MATLAB has the same shrinkage only in its Financial Toolbox
+(`covarianceShrinkage`), which Alakazam does not need you to have, and EEGLAB
+and FieldTrip do not have it. It is therefore written out here, and the test
+suite holds it to the published formula. The handling of rejected samples is
+Alakazam's.
 
 ## Cross Correlation {#sec-tr-crosscorrelation}
 

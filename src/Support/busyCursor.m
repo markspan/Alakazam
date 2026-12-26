@@ -14,10 +14,6 @@ function restoreFcn = busyCursor(fig, busy)
 %
 %       restoreCursor = busyCursor(this.MainFigure); %#ok<NASGU>
 %
-%   Before this, only the tree a branch was dropped on showed the busy
-%   cursor (its page sets one itself at the drop), and the rest of the
-%   window kept the arrow while the branch was applied.
-%
 %   A FIG that is empty or deleted is ignored, so a cleanup that outlives
 %   its window does no harm.
 %

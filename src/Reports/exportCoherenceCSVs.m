@@ -154,7 +154,7 @@ function chosen = writeEntry(traceFid, mapFid, referenceFid, entry, maxChannels,
         refPower = double(EEG.cohRefPower);
     end
 
-    labels = channelLabels(EEG, nChan);
+    labels = TransTools.ChannelLabels(EEG, nChan);
     pool = channelPool(labels, only);
     fields = {csvField(entry.subject), csvField(entry.datasetType), ...
         csvField(entry.group), csvField(entry.person), csvField(entry.session)};
@@ -340,16 +340,4 @@ function idx = pickChannels(peak, labels, maxChannels, wanted)
     peak(~isfinite(peak)) = -Inf;
     [~, order] = sort(peak, 'descend');
     idx = sort(order(1:min(maxChannels, numel(order))))';
-end
-
-function labels = channelLabels(EEG, nChan)
-    labels = arrayfun(@(k) sprintf('ch%d', k), 1:nChan, 'UniformOutput', false);
-    if isfield(EEG, 'chanlocs') && numel(EEG.chanlocs) >= nChan
-        for c = 1:nChan
-            name = EEG.chanlocs(c).labels;
-            if ~isempty(name)
-                labels{c} = char(string(name));
-            end
-        end
-    end
 end

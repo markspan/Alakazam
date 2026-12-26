@@ -65,8 +65,8 @@ function EEG = GrandAverage(sourceFiles, weighted)
                 '"%s" is a %s result but "%s" is a %s result, I''m afraid. A grand average ' ...
                 'combines datasets of one kind -- all ERPs, all time-frequency ' ...
                 'maps, or all coherence maps -- not a mix.'], ...
-                displayNameFor(sourceFiles{s}, subjects{s}), kindName(grandAverageKind(subjects{s})), ...
-                displayNameFor(sourceFiles{1}, subjects{1}), kindName(kind))));
+                TransTools.SubjectName(sourceFiles{s}, subjects{s}), kindName(grandAverageKind(subjects{s})), ...
+                TransTools.SubjectName(sourceFiles{1}, subjects{1}), kindName(kind))));
         end
     end
 
@@ -182,7 +182,7 @@ function EEG = combineMaps(subjects, sourceFiles, kind)
     referenceLabels = {subjects{1}.bindesc.label};
     nSubjects = numel(subjects);
     nBins     = numel(referenceLabels);
-    sz        = size(subjects{1}.(field));            % chan x freq x time x bins
+    sz        = size(subjects{1}.(field), 1:4);       % chan x freq x time x bins, one bin included
     stacked   = nan([sz, nSubjects]);
 
     for s = 1:nSubjects
@@ -225,14 +225,14 @@ function validateMapCompatibility(subjects, sourceFiles, field)
 %VALIDATEMAPCOMPATIBILITY  Every subject's map must match in channels, frequency
 %   axis and time axis, and carry the same set of bin labels.
     reference     = subjects{1};
-    referenceName = displayNameFor(sourceFiles{1}, reference);
-    refSize       = size(reference.(field));
+    referenceName = TransTools.SubjectName(sourceFiles{1}, reference);
+    refSize       = size(reference.(field), 1:4);
     referenceLabels = sort(string({reference.bindesc.label}));
 
     for i = 2:numel(subjects)
         subject     = subjects{i};
-        subjectName = displayNameFor(sourceFiles{i}, subject);
-        subSize     = size(subject.(field));
+        subjectName = TransTools.SubjectName(sourceFiles{i}, subject);
+        subSize     = size(subject.(field), 1:4);
 
         if ~isequal(subSize(1:3), refSize(1:3))
             throw(MException('Alakazam:GrandAverage', sprintf([ ...
@@ -260,9 +260,8 @@ end
 function rows = channelRows(subject, reference, subjectName, referenceName)
 %CHANNELROWS  Where each of REFERENCE's channels is in SUBJECT, by label.
 %   BY LABEL, NOT BY POSITION. Two datasets can hold the same channels in
-%   different orders, and a mean by position then averages Fz with Pz in silence:
-%   this used to return 2 for a channel that read 1 in both subjects. Refuses
-%   channels that differ, when told the names to say so with.
+%   different orders, and a mean by position would average Fz with Pz in
+%   silence. Refuses channels that differ, when told the names to say so with.
     want = lower(cellfun(@(l) char(string(l)), {reference.chanlocs.labels}, 'UniformOutput', false));
     have = lower(cellfun(@(l) char(string(l)), {subject.chanlocs.labels}, 'UniformOutput', false));
     [found, rows] = ismember(want, have);
@@ -306,7 +305,7 @@ function refuseEmptyBins(data, labels, subjects, sourceFiles)
             if any(empty)
                 warning('Alakazam:GrandAverage:emptyChannel', ...
                     '"%s" has no data on channel(s) %s in bin "%s", so the grand average of them is blank.', ...
-                    displayNameFor(sourceFiles{s}, subjects{s}), ...
+                    TransTools.SubjectName(sourceFiles{s}, subjects{s}), ...
                     strjoin({subjects{1}.chanlocs(empty).labels}, ', '), labels{b});
             end
         end
@@ -317,7 +316,7 @@ function refuseEmptyBin(file, subject, label)
     throw(MException('Alakazam:GrandAverage', sprintf([ ...
         'I''m afraid "%s" has no data in bin "%s": every trial of it was rejected, or it has ' ...
         'none. Including it would leave that bin of the grand average empty. Please leave this ' ...
-        'subject out, or revisit its artefact rejection.'], displayNameFor(file, subject), label)));
+        'subject out, or revisit its artefact rejection.'], TransTools.SubjectName(file, subject), label)));
 end
 
 function [grandMean, grandSEM, weights] = combineSubjects(data, trialCount, weighted)
@@ -387,17 +386,17 @@ function validateCompatibility(subjects, sourceFiles)
                 'empty too. Please either leave this subject out, or revisit its artefact ' ...
                 'rejection -- if every single trial failed, the thresholds are usually the ' ...
                 'reason rather than the recording.'], ...
-                displayNameFor(sourceFiles{i}, subjects{i}))));
+                TransTools.SubjectName(sourceFiles{i}, subjects{i}))));
         end
     end
 
     reference     = subjects{1};
-    referenceName = displayNameFor(sourceFiles{1}, reference);
+    referenceName = TransTools.SubjectName(sourceFiles{1}, reference);
     referenceLabels = sort(string({reference.bindesc.label}));
 
     for i = 2:numel(subjects)
         subject     = subjects{i};
-        subjectName = displayNameFor(sourceFiles{i}, subject);
+        subjectName = TransTools.SubjectName(sourceFiles{i}, subject);
 
         if size(subject.data, 1) ~= size(reference.data, 1)
             throw(MException('Alakazam:GrandAverage', sprintf([ ...
@@ -424,59 +423,6 @@ function validateCompatibility(subjects, sourceFiles)
                 'same (or a compatible) DefineBins script?'], ...
                 subjectName, strjoin(subjectLabels, ', '), ...
                 referenceName, strjoin(referenceLabels, ', '))));
-        end
-    end
-end
-
-function name = displayNameFor(file, subject)
-%DISPLAYNAMEFOR  How a subject is named in the compatibility errors above.
-%
-%   The cache file stem alone is useless to the user: every subject's
-%   average is called "Average" plus a timestamp, so a mismatch reported
-%   between "Average25225213" and "Average27224649" names two files nobody
-%   can tell apart, in a workspace where they may not even be from the same
-%   study. The recording each one came from is what identifies it, and it is
-%   carried on the dataset itself as EEG.setname, so the two are reported
-%   together as "12_N400_preprocessed / Average25225213".
-%
-%   SUBJECT may be omitted, and setname may be absent or blank on a dataset
-%   built before it was set (or imported from a format that never had one),
-%   so this degrades to the bare file stem rather than failing to produce a
-%   name for an error message.
-    [~, stem, ~] = fileparts(file);
-    name = stem;
-    if nargin < 2 || ~isstruct(subject)
-        return;
-    end
-    root = firstNonBlank({fieldText(subject, 'setname'), ...
-                          stripExtension(fieldText(subject, 'filename'))});
-    if ~isempty(root)
-        name = sprintf('%s / %s', root, stem);
-    end
-end
-
-function text = fieldText(s, name)
-%FIELDTEXT  S.(NAME) as trimmed char, or '' when absent or not text.
-    text = '';
-    if isfield(s, name) && (ischar(s.(name)) || isstring(s.(name)))
-        text = strtrim(char(string(s.(name))));
-    end
-end
-
-function stem = stripExtension(fileName)
-    if isempty(fileName)
-        stem = '';
-    else
-        [~, stem, ~] = fileparts(fileName);
-    end
-end
-
-function value = firstNonBlank(candidates)
-    value = '';
-    for i = 1:numel(candidates)
-        if ~isempty(candidates{i})
-            value = candidates{i};
-            return;
         end
     end
 end

@@ -26,6 +26,8 @@ classdef ReportDocTest < matlab.unittest.TestCase
             here = fileparts(mfilename('fullpath'));
             root = fileparts(here);
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
+                fullfile(root, 'src', 'Transformations')));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(root, 'src', 'Reports')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(root, 'src', 'Support')));
@@ -156,15 +158,12 @@ classdef ReportDocTest < matlab.unittest.TestCase
         %NOGENERATORCARRIESITSOWNCOPY  The reason this file exists. Each of
         %   these markers used to appear once per generator; all three must
         %   now come from ReportDoc alone.
-            root = fileparts(fileparts(mfilename('fullpath')));
             markers = {'apa_p <- function', 'apa_num <- function', ...
                 'apa_gt <- function', 'self-contained: true', ...
                 'install.packages(missing'};
 
             for g = ReportDocTest.Generators
-                % Templates included: a generator carrying its own copy in a
-                % template file would otherwise pass this unnoticed.
-                source = ReportFixtures.sourceWithTemplates([g{1} '.m']);
+                source = sourceOf(g{1});
                 for m = markers
                     testCase.verifyEmpty(strfind(source, m{1}), ...
                         sprintf(['%s defines "%s" itself again. That is how apa_gt came ' ...
@@ -190,9 +189,8 @@ classdef ReportDocTest < matlab.unittest.TestCase
             testCase.verifySubstring(txt, 'pkgs <- c("tidyverse"');
             testCase.verifySubstring(txt, 'decimals = 3');
 
-            root = fileparts(fileparts(mfilename('fullpath')));
             for g = ReportDocTest.Generators
-                source = fileread(fullfile(root, 'src', 'Reports', [g{1} '.m']));
+                source = sourceOf(g{1});
                 for call = {'ReportDoc.yamlHeader(', 'ReportDoc.packageBootstrap(', ...
                         'ReportDoc.apaHelpers('}
                     testCase.verifySubstring(source, call{1}, ...
@@ -213,6 +211,19 @@ classdef ReportDocTest < matlab.unittest.TestCase
 
         function anUnknownSymbolIsRefused(testCase)
             testCase.verifyError(@() ReportDoc.symbol('omega'), 'Alakazam:ReportDoc:unknownSymbol');
+        end
+    end
+end
+
+function source = sourceOf(generator)
+%SOURCEOF  A generator's source with its templates, since a copy in a template
+%   file would otherwise go unnoticed, and with the parts of it that are files
+%   of their own.
+    source = ReportFixtures.sourceWithTemplates([generator '.m']);
+    if strcmp(generator, 'generateQuartoReport')
+        for part = {'preamble', 'readersGuide', 'summarySection'}
+            source = [source ReportFixtures.sourceWithTemplates( ...
+                fullfile('+ReportSections', [part{1} '.m']))]; %#ok<AGROW>
         end
     end
 end

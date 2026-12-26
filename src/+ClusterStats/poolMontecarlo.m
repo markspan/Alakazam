@@ -73,8 +73,6 @@ function n = countLessThan(dist, x)
 %COUNTLESSTHAN  For each x, how many DIST entries fall below it, strictly.
 %   Mirrored through negation: #(d < x) is #(-d > -x), so the same
 %   half-open lookup gives the strict comparison on this side too, ties
-%   included. An earlier version subtracted this from the total and then
-%   subtracted a separate tie count as well, correcting twice for the same
-%   thing; the test that brute-forces FieldTrip's own loop caught it.
+%   included: no separate count of ties is to be taken off it.
     n = countGreaterThan(-dist, -x);
 end

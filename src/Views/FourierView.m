@@ -20,11 +20,10 @@ classdef FourierView < AlakazamView
 %   Fourier.m starts with `output = input;`, so EEG.bindesc survives it
 %   either way: on averaged data the 3rd dimension is one spectrum per bin,
 %   but on epoched data it is one spectrum per TRIAL and bindesc is merely
-%   along for the ride, describing which trials belong to which bin. This
-%   view used to key off "bindesc is present", which is true in both cases,
-%   and so labelled single-trial spectra "Bin 37 of 197" -- a confident,
-%   wrong name for the thing on screen. It asks DataFormat instead
-%   (thirdDimIsBins), and the answer decides how the view works:
+%   along for the ride, describing which trials belong to which bin. So the
+%   view asks DataFormat (thirdDimIsBins) and not whether bindesc is present,
+%   which would label single-trial spectra "Bin 37 of 197", and the answer
+%   decides how the view works:
 %
 %     * AVERAGED SPECTRA, one per bin, are LINES, as AverageView draws ERPs:
 %       a tickbox per bin in a strip right of the plot, each ticked bin a line
@@ -314,8 +313,7 @@ classdef FourierView < AlakazamView
         %   in, towards you out, with no limit but a sane one (see
         %   ZoomSliders.scrollYZoom). Public: dispatched centrally by
         %   Alakazam.dispatchWheel for whichever tab is active. The channel
-        %   is stepped with the up and down keys, which the wheel used to do
-        %   as well.
+        %   is stepped with the up and down keys.
             this.Zoom.scrollYZoom(callbackData.VerticalScrollCount);
             this.notifyActivated();
         end

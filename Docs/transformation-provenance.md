@@ -35,7 +35,7 @@ Thirteen transformations.
 | `Interpolate` | `pop_interp` (EEGLAB) |
 | `Filter` | `firfilt`, with `firws`, `firwsord`, `invfirwsord` and `kaiserbeta` for the design (EEGLAB firfilt plugin); a filter from MATLAB's Filter Designer (`digitalFilter`), applied with `filtfilt` unless it is a linear-phase FIR |
 | `AutoEyeICA` | `pop_runica` / `fastica`, `iclabel`, `pop_subcomp`, `pop_select`; `pop_chanedit` fills positions |
-| `RemoveComponents` | the same ICA stack, plus `eeg_checkset`; dipfit's `pop_dipfit_settings` and `pop_multifit` for the component dipoles; `topoplot` through `TransTools.DrawScalpMap` for the maps |
+| `RemoveComponents` | the same ICA stack, plus `eeg_checkset`; dipfit's `pop_dipfit_settings` and `pop_multifit` for the component dipoles; the maps are drawn by a port of `topoplot` (`TransTools.DrawScalpMap`) |
 | `AutoGEDAI` | `GEDAI` (GEDAI plugin), `pop_select`, `readlocs`; `pop_chanedit` fills positions |
 | `SourceEstimate` | FieldTrip: `ft_prepare_leadfield` and the template head, electrode and cortex files for the forward model (`TransTools.BuildSourceForwardModel`), and `ft_inverse_mne`, `ft_inverse_sloreta`, `ft_inverse_eloreta` for the spatial filter (`TransTools.InverseSolution`) |
 | `Deconvolve` | `uf_designmat`, `uf_timeexpandDesignmat`, `uf_continuousArtifactDetect`, `uf_continuousArtifactExclude`, `uf_combineWinrej`, `uf_glmfit`, `uf_condense`, `uf_predictContinuous`, `uf_addmarginal` (Unfold), through `Unfold.fitBins` and `Unfold.designMatrix` |
@@ -128,7 +128,7 @@ all 38.
 ## Five things worth knowing
 
 **`AutoReject` is a port, not a wrapper.** autoreject is a Python package on
-MNE, with no MATLAB counterpart, so its algorithm is implemented here and
+MNE, so its algorithm is implemented here and
 checked against a literal evaluation of its criterion (`AutoRejectTest`). Two
 details differ from the package on purpose: each channel's threshold is the
 exact minimum over every candidate rather than a Bayesian-optimisation
@@ -147,18 +147,17 @@ which asks this question of every hand-written transformation).
 
 **The source estimates are FieldTrip's filters, applied here.** Until 3
 September the minimum norm was Alakazam's own closed form
-(`TransTools.ComputeSourceEstimate`, which names `ft_sourceanalysis` only to
-record why it does not call it). SourceEstimate now asks FieldTrip for every
+(`TransTools.ComputeSourceEstimate`). SourceEstimate now asks FieldTrip for every
 method's spatial filter, because eLORETA's weighting is an iterative solve
 that is easier to audit in the reference implementation than rewritten. The
 closed form is still in the tree, used by the tests as an independent check on
 FieldTrip's minimum norm.
 
-**`topoplot` is called in one place.** `TransTools.DrawScalpMap` calls it, for
-`ScalpDistributionView`, `CoherenceTopographyView` and
-`RemoveComponentsDialog`. The transformations compute; EEGLAB draws. That
-separation means a transformation's result does not depend on EEGLAB's
-plotting.
+**`topoplot` is ported, not called.** `TransTools.DrawScalpMap` draws the scalp
+maps of `ScalpDistributionView`, `CoherenceTopographyView` and
+`RemoveComponentsDialog` as `topoplot` does, with the same interpolation
+(`griddata`, method `v4`), because `topoplot` itself draws nothing into the
+axes of the app's window. No transformation's result depends on it.
 
 **FieldTrip is reached from one transformation, and from the statistics.**
 `SourceEstimate`, through `TransTools.BuildSourceForwardModel` and
@@ -172,8 +171,9 @@ rather than transformations (see `PROJECT_STRUCTURE.md`).
 
 Whole-line comments are stripped before matching, and only whole-line ones.
 Stripping from the first `%` to end of line looks equivalent and is not: it
-truncates format strings such as `'%s'`, which is how an earlier pass lost a
-real `topoplot` call in `TransTools.DrawScalpMap`. Indirect dependencies are
+truncates format strings such as `'%s'`, and with them any call that follows
+on the line. The price is that a name in a comment at the end of a line of
+code is matched too (see below). Indirect dependencies are
 resolved one hop, through the package helper a transformation calls
 (`+TransTools`, and `+Unfold` and `+EyeEeg` in the folders of `Deconvolve` and
 `EyeTracking`). Any other helper only one transformation uses lives in that
@@ -221,7 +221,8 @@ done
 
 ### Matches that are not calls
 
-Three helpers match the pattern without calling the toolkit for any work.
+Four helpers match the pattern without calling the toolkit for any work.
+`TransTools.DrawScalpMap`, the port of `topoplot`, names it in its comments.
 `TransTools.Template1005File` asks `which('ft_defaults')` to find FieldTrip's
 copy of the 10-5 electrode template, and falls back to dipfit's; the two are
 numerically identical. `EyeEeg.ensure` and `Unfold.isAvailable` name

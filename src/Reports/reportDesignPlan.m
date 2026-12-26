@@ -11,11 +11,9 @@ function plan = reportDesignPlan(design)
 %   IT DERIVES NOTHING ITSELF. Every fact it needs -- the levels of each
 %   factor, which people were measured more than once, how many people fall
 %   in each cell of the crossing -- deriveDesign has already worked out, and
-%   the Design panel is looking at the same object. An earlier version
-%   re-derived all of it from the report's own entries, with its own rules
-%   for blank labels and its own cell counting, which meant the panel could
-%   state one design while the report fitted another. This function is now
-%   policy only: given a design, which model.
+%   the Design panel is looking at the same object, so the panel cannot state
+%   one design while the report fits another. This function is policy only:
+%   given a design, which model.
 %
 %   PLAN fields:
 %     .withinFactors   {'bin'} or {'bin', 'session'}

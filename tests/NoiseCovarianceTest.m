@@ -206,7 +206,7 @@ classdef NoiseCovarianceTest < matlab.unittest.TestCase
             sl  = FieldTripFixtures.quietly(@() TransTools.InverseSolution(values, lf, elec, headmodel, 'sloreta'));
             [slNoise, info] = FieldTripFixtures.quietly(@() TransTools.InverseSolution(values, lf, elec, ...
                 headmodel, 'sloreta', struct('NoiseCov', C)));
-            testCase.verifyEqual(slNoise, sl, 'sLORETA is FieldTrip''s, on the data covariance.');
+            testCase.verifyEqual(slNoise, sl, 'sLORETA''s filter takes no noise covariance.');
             testCase.verifyEqual(info.NoiseModel, 'identity');
         end
     end

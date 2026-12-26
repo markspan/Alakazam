@@ -47,15 +47,12 @@ classdef RejectedTrialSpectraTest < matlab.unittest.TestCase
         end
 
         function cleanDataKeepsItsVoltNumbers(testCase)
-        %   The Volt scale is under review separately: rejection handling must not
-        %   move it. The formula here is the one in Fourier, written out.
+        %   The formula is the one in Fourier, written out.
             rng(2, 'twister');
             data = randn(3, 256);
             r = Fourier(struct('data', data, 'srate', 256, 'nbchan', 3, 'trials', 1, 'pnts', 256), voltOptions('Volt'));
-            w = [hanning(256).'];
-            w = [w(1:128), w(129:end)];
-            norm = var(data) / var(w .* data);
-            expected = abs(2 * fft((w / norm) .* data, 256, 2) / 256);
+            w = hanning(256).';
+            expected = abs(2 * fft((w / rms(w)) .* data, 256, 2) / 256);
             testCase.verifyEqual(r.data, expected(:, 1:129), 'AbsTol', 1e-12);
         end
 

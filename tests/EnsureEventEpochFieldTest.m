@@ -8,7 +8,8 @@ classdef EnsureEventEpochFieldTest < matlab.unittest.TestCase
     methods (TestClassSetup)
         function addSourceToPath(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
-            for p = {fullfile(root, 'src', 'IO'), fullfile(root, 'src', 'Transformations')}
+            for p = {fullfile(root, 'src', 'Transformations', 'DefineBins'), ...
+                     fullfile(root, 'src', 'IO'), fullfile(root, 'src', 'Transformations')}
                 testCase.applyFixture(matlab.unittest.fixtures.PathFixture(p{1}));
             end
         end

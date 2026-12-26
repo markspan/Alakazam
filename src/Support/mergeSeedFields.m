@@ -8,9 +8,7 @@ function seed = mergeSeedFields(seed, stored)
 %   This is the flat-struct case only; SelectDataDialog.m and
 %   FilterDialog.m each have their own differently-shaped mergeSeed
 %   (recursing into a fixed set of named sub-structs, with FilterDialog's
-%   also doing per-field type validation) -- genuinely different logic,
-%   not consolidated here. Previously reimplemented, identically, in
-%   ReRefDialog.m and InterpolateDialog.m; consolidated here.
+%   also doing per-field type validation).
     if ~isstruct(stored); return; end
     f = fieldnames(seed);
     for j = 1:numel(f)

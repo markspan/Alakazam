@@ -236,7 +236,9 @@ behaviours, both of which DipoleFit already avoids:
   error. DipoleFit leaves the choice to FieldTrip by default, as a script
   does, offers `fminsearch` (FieldTrip's `cfg.dipfit.optimfun`) as its
   Optimiser setting, and refuses a fit without a residual variance, naming
-  that setting.
+  that setting. The Dipole RV column of Alakazam's ICA step
+  (`ComponentDipoles`) sets the optimiser itself: `fminsearch` when the
+  toolbox is not among the installed products.
 
 ### Beamformer: the same code path, the expected source
 

@@ -8,10 +8,7 @@ function restoreDir = enterRepoRoot(this)
 %   the calling method (`restoreDir = this.enterRepoRoot();`) -- its
 %   restore-on-exit only fires once THAT variable goes out of scope, not
 %   this helper's own (which returns immediately), so it must be kept
-%   alive in the caller, not just called for its side effect. Previously
-%   this exact two-line `cd`/`onCleanup` pair was duplicated identically
-%   in onTransformation.m, onNodeDropped.m, onApplyToAllRawFiles.m,
-%   onApplyTemplate.m and recalculateTransformNode.m; consolidated here.
+%   alive in the caller, not just called for its side effect.
     originalDir = cd(this.RepoRoot);
     restoreDir  = onCleanup(@() cd(originalDir));
 end

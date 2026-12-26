@@ -18,11 +18,10 @@ classdef BinMembership
 %   the bins (index, label, script, plan, combo, n, rtTrim, filters) and
 %   holds no membership.
 %
-%   WHY ONE STORE. Until 2026-10-24 each bin also listed its events, trials
-%   and reaction times in EEG.bindesc (.events, .trials, .rt), beside .bini.
-%   Every step that changed the trials had to keep the two in step
-%   (SelectData renumbered .trials by hand), and readers differed in which
-%   one they believed.
+%   WHY ONE STORE. A second one, each bin's own lists of events, trials and
+%   reaction times (EEG.bindesc's .events, .trials and .rt, in datasets made
+%   before 2026-10-24), would have to be kept in step by every step that
+%   changes the trials, and readers could differ in which one they believe.
 %
 %   OLD DATASETS still carry those lists. Every method here converts such a
 %   dataset first (migrate), in memory, so an old workspace reads as it
@@ -252,10 +251,10 @@ function unit = unitOf(EEG)
 %UNITOF  'trials' for epoched data, 'events' for continuous data, 'none' for
 %   an average, whose third dimension is its bins. An old dataset whose bins
 %   list trials is epoched, whatever else it lacks.
-    format = upper(char(string(TransTools.FieldOr(EEG, 'DataFormat', ''))));
-    if strcmp(format, 'AVERAGED')
+    format = char(string(TransTools.FieldOr(EEG, 'DataFormat', '')));
+    if strcmpi(format, 'Averaged')
         unit = 'none';
-    elseif strcmp(format, 'EPOCHED') || nTrials(EEG) > 1 || ~isempty(oldTrialLists(EEG))
+    elseif strcmpi(format, 'EPOCHED') || nTrials(EEG) > 1 || ~isempty(oldTrialLists(EEG))
         unit = 'trials';
     else
         unit = 'events';

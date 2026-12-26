@@ -6,7 +6,7 @@ function tf = isFieldTripAvailable()
 %   Checks, in order: (1) already on the path (which('ft_defaults')), (2)
 %   previously installed by ensureFieldTrip but not yet reattached this
 %   session (EEGLabEnvironment.findInstalled), reattached quietly if
-%   found. Never fetches anything, and never pops the questdlg
+%   found. Never fetches anything, and never asks the question
 %   ensureFieldTrip's own "not found" branch shows -- this is the
 %   opposite case, "look, do not ask".
 %

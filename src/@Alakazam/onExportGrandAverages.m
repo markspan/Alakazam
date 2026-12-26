@@ -10,8 +10,7 @@ function onExportGrandAverages(this)
 %   per-grand-average export instead.
     nodes = this.Workspace.GrandAveragesTree.allNodes();
     if isempty(nodes)
-        % LEGACY-JAVA-GUI: msgbox, see the note near onListEvents.
-        msgbox(['There are no Grand Averages to export yet. Use ' ...
+        infoDialog(['There are no Grand Averages to export yet. Use ' ...
             '"Define Grand Average..." first.'], 'Nothing to export');
         return;
     end
@@ -31,11 +30,9 @@ function onExportGrandAverages(this)
     try
         exportGrandAveragesCSV(nodes, targetFile);
     catch err
-        % LEGACY-JAVA-GUI: warndlg, see the note near onListEvents.
-        warndlg(err.message, 'Could not export Grand Averages');
+        infoDialog(err.message, 'Could not export Grand Averages', 'warning');
         return;
     end
-    % LEGACY-JAVA-GUI: msgbox, see the note near onListEvents.
-    msgbox(sprintf('Exported %d Grand Average(s) to:\n%s', numel(nodes), targetFile), ...
+    infoDialog(sprintf('Exported %d Grand Average(s) to:\n%s', numel(nodes), targetFile), ...
         'Export complete');
 end

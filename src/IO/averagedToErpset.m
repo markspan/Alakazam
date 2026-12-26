@@ -77,12 +77,6 @@ function ERP = averagedToErpset(EEG)
     ERP.EVENTLIST  = [];
 end
 
-% TransTools.FieldOr used to be duplicated locally here as getField (same
-% logic, module the isstruct(s) guard TransTools.FieldOr adds -- isfield()
-% on a non-struct already returns false safely, so this is not a
-% behavioural change). firstNonEmpty (src/Support/) used to be duplicated
-% locally here too.
-
 function version = erplabVersion()
 %ERPLABVERSION  The installed ERPLAB's version: geterplabversion's answer
 %   when ERPLAB is on the path, else the erplabver its erplab_default_values

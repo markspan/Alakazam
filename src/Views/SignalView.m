@@ -39,10 +39,9 @@ classdef SignalView < AlakazamView
 %   drawn, so slow drifts and DC offsets do not carry the traces across the
 %   screen as the view is zoomed and scrolled. Off, a channel is centred on
 %   its lane by its median over the whole recording. Either way the centre
-%   is taken off before the magnification, which used to scale the signal
-%   but not its offset and so moved a channel with a DC level off its lane.
-%   The overlaid recording and the difference are centred the same way,
-%   each from its own samples.
+%   is taken off before the magnification, so that a channel with a DC level
+%   stays on its lane when magnified. The overlaid recording and the
+%   difference are centred the same way, each from its own samples.
 %
 %   A CHANNEL CALLED PHOTODIODE (any case) KEEPS ITS OWN AXIS. Its signal
 %   is in arbitrary units, often thousands of times an EEG channel's, and
@@ -493,11 +492,10 @@ classdef SignalView < AlakazamView
 
         function onWheel(this, callbackData)
         %ONWHEEL  Scroll horizontally with the mouse wheel.
-        %   Public (not the private helper it used to be): every open
-        %   dataset is now a uitab on one shared uifigure, so wheel events
-        %   are dispatched centrally by Alakazam.dispatchWheel, which looks
-        %   up the SignalView for the currently selected tab and calls this
-        %   directly, rather than each view wiring its own
+        %   Public: every open dataset is a uitab on one shared uifigure, so
+        %   wheel events are dispatched centrally by Alakazam.dispatchWheel,
+        %   which looks up the SignalView for the currently selected tab and
+        %   calls this directly, rather than each view wiring its own
         %   fig.WindowScrollWheelFcn (see buildGraphics).
             limits = this.ScrollSlider.Limits;
             val = this.ScrollSlider.Value + callbackData.VerticalScrollCount * this.ScrollStep;
@@ -798,7 +796,7 @@ classdef SignalView < AlakazamView
         %   far enough to draw them all. Where those are all rejected (NaN),
         %   its first sample in the window that is not; a channel with none
         %   in view takes FALLBACK. Otherwise FALLBACK, the whole recording's
-        %   median, so it is centred on its lane as it used to be.
+        %   median, so it is centred on its lane.
             centre = reshape(double(fallback), 1, []);
             if isempty(centre)
                 centre = zeros(1, size(Y, 2));
@@ -1315,11 +1313,10 @@ classdef SignalView < AlakazamView
         %   channel scale, not the largest. A channel far bigger than the rest
         %   therefore overflows its lane and is clipped by the fixed y-limits
         %   (see computeStacking), rather than forcing the axis to grow to fit
-        %   its full swing -- which used to squash every other channel into a
-        %   near-flat line bunched in the middle (the whole signal made to "fit
-        %   in the range"). Returns the per-channel tick positions, the offset
-        %   added to each channel's samples (centred on its lane), and the lane
-        %   height SPACING (used for the y-limits).
+        %   its full swing, which would squash every other channel into a
+        %   near-flat line bunched in the middle. Returns the per-channel tick
+        %   positions, the offset added to each channel's samples (centred on
+        %   its lane), and the lane height SPACING (used for the y-limits).
             n = size(y, 2);
             signalMed = median(y, 1, "omitnan");
             % Robust typical channel scale: the median across channels of each

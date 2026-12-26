@@ -87,6 +87,48 @@ classdef AverageTest < matlab.unittest.TestCase
             testCase.verifyEqual(result.bindesc(3).n, '2-2');
         end
 
+        function aCombinationOfBinsThatShareTrialsHasItsOwnError(testCase)
+        %ACOMBINATIONOFBINSTHATSHARETRIALSHASITSOWNERROR  A trial in both bins
+        %   moves both averages, so their errors do not add up. Worked out
+        %   from the trials themselves: identical bins differ by nothing, and
+        %   the difference between all trials and the first half of them is
+        %   half the difference between the halves.
+            EEG = makeTestEEG('nbchan', 2, 'trials', 40);
+            bin = @(k, label, trials, combo) struct('index', k, 'label', label, 'trials', trials, 'combo', combo);
+            minus = @(a, b) struct('bin', {a, b}, 'coeff', {1, -1});
+            EEG.bindesc = [bin(1, 'A', 1:20, []), bin(2, 'same', 1:20, []), bin(3, 'all', 1:40, []), ...
+                bin(4, 'rest', 21:40, []), bin(5, 'A-same', [], minus(1, 2)), bin(6, 'all-A', [], minus(3, 1)), ...
+                bin(7, 'rest-A', [], minus(4, 1)), bin(8, 'nested', [], minus(6, 6))];
+
+            r = Average(EEG);
+
+            testCase.verifyEqual(r.stErr(:, :, 5), zeros(2, EEG.pnts), 'AbsTol', 1e-12);
+            testCase.verifyEqual(r.aSME(:, 5), [0; 0], 'AbsTol', 1e-12);
+            testCase.verifyEqual(r.stErr(:, :, 8), zeros(2, EEG.pnts), 'AbsTol', 1e-12);
+            testCase.verifyEqual(r.data(:, :, 6), r.data(:, :, 7) / 2, 'AbsTol', 1e-10);
+            ratio = mean(r.stErr(:, :, 6), 'all') / mean(r.stErr(:, :, 7), 'all');
+            testCase.verifyEqual(ratio, 0.5, 'AbsTol', 0.03);
+            testCase.verifyEqual(r.aSME(:, 6) ./ r.aSME(:, 7), [0.5; 0.5], 'AbsTol', 0.1);
+            testCase.verifyEqual(r.noiseCov(:, :, 6), r.noiseCov(:, :, 7) / 4, 'AbsTol', 1e-12);
+            testCase.verifyEqual(r.noiseCov(:, :, 5), zeros(2), 'AbsTol', 1e-12);
+        end
+
+        function aBinThatCancelsOutAddsNoError(testCase)
+        %   (A - B) - (A - C) is C - B, whatever A holds.
+            EEG = makeTestEEG('nbchan', 2, 'trials', 30);
+            bin = @(k, label, trials, combo) struct('index', k, 'label', label, 'trials', trials, 'combo', combo);
+            minus = @(a, b) struct('bin', {a, b}, 'coeff', {1, -1});
+            EEG.bindesc = [bin(1, 'A', 1:10, []), bin(2, 'B', 11:20, []), bin(3, 'C', 21:30, []), ...
+                bin(4, 'A-B', [], minus(1, 2)), bin(5, 'A-C', [], minus(1, 3)), ...
+                bin(6, 'interaction', [], minus(4, 5)), bin(7, 'C-B', [], minus(3, 2))];
+
+            r = Average(EEG);
+
+            testCase.verifyEqual(r.data(:, :, 6), r.data(:, :, 7), 'AbsTol', 1e-10);
+            testCase.verifyEqual(r.stErr(:, :, 6), r.stErr(:, :, 7), 'AbsTol', 1e-10);
+            testCase.verifyEqual(r.aSME(:, 6), r.aSME(:, 7), 'AbsTol', 1e-10);
+        end
+
         function aSingleChannelIsAveragedToo(testCase)
         %ASINGLECHANNELISAVERAGEDTOO  A dataset cut down to one channel
         %   used to stop Average: the per-bin SME squeezed channels x 1 x

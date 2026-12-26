@@ -8,10 +8,8 @@ function [ok, message] = buildHelpPageInto(manualDir, target, findQuarto)
 %   FINDQUARTO, optional, is a function returning the quarto executable or
 %   '' (default: locateQuartoTools), so a test can take Quarto away.
 %
-%   THE MANUAL IS THE HELP. The help page used to be the README rendered by
-%   a Node script. The manual (manual/, Quarto) is now the documentation,
-%   and the README a landing page, so Help shows the manual: one text, kept
-%   up to date in one place.
+%   THE MANUAL IS THE HELP: manual/ (Quarto) is the documentation and the
+%   README a landing page, so there is one text to keep up to date.
 %
 %   A RELEASE NEEDS NO QUARTO. The release ships manual/manual.html, so on
 %   an installed copy this is a copy and two small rewrites. A working copy

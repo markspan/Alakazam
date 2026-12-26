@@ -297,7 +297,7 @@ classdef ExportFieldTripScriptTest < matlab.unittest.TestCase
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(copies));
             MethodCopy.make(copies, '@Alakazam', 'onExportFieldTripScript', 'exportCopy');
             rehash;
-            testCase.verifyError(@() exportCopy(app), 'standIn:warndlg');
+            testCase.verifyError(@() exportCopy(app), 'standIn:warning');
             testCase.verifyEmpty(dir(fullfile(out, '*.m')), 'No script left behind.');
             testCase.verifyEmpty(dir(fullfile(out, '*.tsv')), 'Nor its table of trials.');
         end
@@ -363,9 +363,9 @@ classdef ExportFieldTripScriptTest < matlab.unittest.TestCase
         function out = standInDialogs(testCase, choice, fileName)
         %STANDINDIALOGS  The dialogs the export opens, answered without a
         %   screen: uiconfirm picks CHOICE, uiputfile names FILENAME in OUT,
-        %   msgbox keeps what it was told in OUT/message.txt, warndlg raises it
-        %   as an error (so a failure in the handler fails the test), and the
-        %   busy indicator does nothing.
+        %   infoDialog keeps what it was told in OUT/message.txt and raises a
+        %   warning as an error (so a failure in the handler fails the test),
+        %   and the busy indicator does nothing.
             out = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
             stands = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
             write = @(name, text) writeText(fullfile(stands, [name '.m']), text);
@@ -373,13 +373,14 @@ classdef ExportFieldTripScriptTest < matlab.unittest.TestCase
                 strrep(choice, '''', '''''')));
             write('uiputfile', sprintf(['function [name, folder] = uiputfile(varargin)\n' ...
                 'name = ''%s'';\nfolder = ''%s'';\nend\n'], fileName, [out filesep]));
-            write('msgbox', sprintf(['function msgbox(text, varargin)\nfid = fopen(''%s'', ''w'');\n' ...
-                'fwrite(fid, text, ''char'');\nfclose(fid);\nend\n'], fullfile(out, 'message.txt')));
-            write('warndlg', sprintf('function warndlg(text, varargin)\nerror(''standIn:warndlg'', ''%%s'', text);\nend\n'));
+            write('infoDialog', sprintf(['function infoDialog(text, ~, icon)\n' ...
+                'if nargin > 2 && strcmp(icon, ''warning'')\n    error(''standIn:warning'', ''%%s'', text);\nend\n' ...
+                'fid = fopen(''%s'', ''w'');\nfwrite(fid, text, ''char'');\nfclose(fid);\nend\n'], ...
+                fullfile(out, 'message.txt')));
             write('beginBusy', sprintf(['function [restore, set] = beginBusy(varargin)\n' ...
                 'restore = onCleanup(@() []);\nset = @(varargin) [];\nend\n']));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(stands));
-            warning('off', 'MATLAB:dispatcher:nameConflict');
+            testCase.applyFixture(matlab.unittest.fixtures.SuppressedWarningsFixture('MATLAB:dispatcher:nameConflict'));
             rehash;
         end
 

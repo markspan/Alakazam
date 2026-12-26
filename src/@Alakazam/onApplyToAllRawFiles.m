@@ -100,10 +100,10 @@ function onApplyToAllRawFiles(this)
     % worker; the nodes are added here as each recording finishes.
     viaApp = false(1, total);
     sourceMeta = readEegCacheMeta(sourceFile);
-    if strcmpi(sourceMeta.DataFormat, 'AVERAGED')
+    if strcmpi(sourceMeta.DataFormat, 'Averaged')
         for k = 1:total
             targetMeta = readEegCacheMeta(targets(k).UserData);
-            viaApp(k) = strcmpi(targetMeta.DataFormat, 'AVERAGED');
+            viaApp(k) = strcmpi(targetMeta.DataFormat, 'Averaged');
         end
     end
     replayed = targets(~viaApp);
@@ -112,8 +112,7 @@ function onApplyToAllRawFiles(this)
     transRoot = fullfile(this.RootDir, 'Transformations');
 
     % The tree is redrawn once, when the batch ends, not once per node added:
-    % each addNode used to send the whole tree to the page again, so a dozen
-    % recordings of ten nodes each was over a hundred full redraws.
+    % a dozen recordings of ten nodes each would be over a hundred redraws.
     releaseTree = this.Workspace.ActiveTree.beginBatch();   % released by delete below
     for k = find(viaApp)
         dlg.Message = sprintf("Applying to %s (%d of %d)...", targets(k).Name, done + 1, total);

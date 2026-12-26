@@ -10,10 +10,9 @@ function fig = RejectionBreakdownDialog(report, nodeName, parentFig)
 %   PARENTFIG, optional, is the window it is centred on. Returns the figure,
 %   which stays open until closed (it asks nothing).
 %
-%   A TABLE, NOT A MESSAGE. This used to be a uialert holding a
-%   sprintf-padded block, whose columns only line up in a fixed-width font
-%   while the alert draws in a proportional one, and which the manual's
-%   screenshot tool could not capture at all (exportapp leaves an alert out).
+%   A TABLE, NOT A MESSAGE. An alert draws in a proportional font, in which
+%   columns padded with spaces do not line up, and the manual's screenshot
+%   tool cannot capture one (exportapp leaves an alert out).
 %
 %   The note under the table says that the per-detector counts overlap,
 %   because they do not add up to the total and a reader who assumed they

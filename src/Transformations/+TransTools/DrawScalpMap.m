@@ -3,15 +3,14 @@ function DrawScalpMap(ax, values, chanlocs, mapLimit)
 %   lines, cartoon head/nose/ears, electrode dots) drawn directly into AX.
 %
 %   A port of EEGLAB's topoplot() (functions/sigprocfunc/topoplot.m),
-%   restricted to exactly the code path ScalpDistribution.m's own
-%   topoplot(...) call used to take (STYLE='both', SHADING='flat',
-%   ELECTRODES='on', EMARKER='.', headrad=rmax=0.5, CONVHULL off, no
-%   EMARKER2CHANS/grid/colorbar) -- not a general-purpose reimplementation
-%   of every topoplot option. Needed because topoplot() itself cannot draw
-%   into a uiaxes: it works throughout via gca/gcf-implicit state
-%   (axes(ax); topoplot(...)), and confirmed directly (not assumed) that
-%   this silently draws ZERO graphics children into a uiaxes hosted inside
-%   a uitab, rather than erroring -- see migration.md. Every graphics call
+%   restricted to the one way ScalpDistribution draws a map (STYLE='both',
+%   SHADING='flat', ELECTRODES='on', EMARKER='.', headrad=rmax=0.5, CONVHULL
+%   off, no EMARKER2CHANS/grid/colorbar) -- not a general-purpose
+%   reimplementation of every topoplot option. Needed because topoplot()
+%   itself cannot draw into a uiaxes: it works throughout via the implicit
+%   gca/gcf (axes(ax); topoplot(...)), and confirmed directly (not assumed)
+%   that this silently draws ZERO graphics children into a uiaxes hosted
+%   inside a uitab, rather than erroring -- see migration.md. Every graphics call
 %   here instead targets AX explicitly (surface/contour/patch/plot all
 %   accept an axes handle as their first argument), which does work
 %   correctly inside a uiaxes.
@@ -33,18 +32,14 @@ function DrawScalpMap(ax, values, chanlocs, mapLimit)
 %   orientation. Rotated 90 degrees clockwise here on request (horiz = a,
 %   vert = -b) so the anterior-posterior line runs vertically, nose (Fpz)
 %   up -- do NOT trust topoplot.m's help text claim that "0 deg. points to
-%   the nose" as a shortcut for the *unrotated* (a,b) themselves: verified
-%   that a template's raw .theta is not already in that oriented
-%   convention (frontal/occipital electrodes land on the horizontal axis
-%   before this rotation) -- readlocs() is therefore called here exactly
-%   as topoplot.m itself calls it (topoplot.m:692-699), rather than
-%   reading chanlocs.theta/.radius directly, and the unrotated electrode
-%   placement this produces was verified to match real topoplot()'s own
-%   drawn positions exactly (to floating-point precision) for a real
-%   6-channel test set -- see test_drawscalpmap.m referenced from
-%   migration.md, not derived from the help text's documented convention
-%   alone.
-%
+%   the nose" as a shortcut for the *unrotated* (a,b) themselves: a
+%   template's raw .theta is not already in that oriented convention
+%   (frontal/occipital electrodes land on the horizontal axis before this
+%   rotation) -- readlocs() is therefore called here exactly as topoplot.m
+%   itself calls it (topoplot.m:692-699), rather than reading
+%   chanlocs.theta/.radius directly. The unrotated electrode placement this
+%   produces matches real topoplot()'s own drawn positions to floating-point
+%   precision for a real 6-channel test set (see migration.md).
 %   Ported from topoplot.m, EEGLAB 2026.0.0
 %   (functions/sigprocfunc/topoplot.m).
 

@@ -89,6 +89,3 @@ function writeGrandAverage(fid, gaField, EEG)
         end
     end
 end
-
-% csvBinLabel/csvField/numField (src/Support/) used to be duplicated locally
-% here (csvField/numField), or inline (csvBinLabel's own fallback logic).

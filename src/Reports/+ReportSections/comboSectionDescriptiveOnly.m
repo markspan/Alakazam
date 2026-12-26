@@ -8,9 +8,8 @@ function block = comboSectionDescriptiveOnly(windowLabel, measureType, comboLabe
 %   as descriptiveSection -- see its own header comment for why.
 %
 %   A CIRCULAR measure gets circular statistics (circularStatsLines) and no
-%   plot, as the ordinary bins of the same measure do in circularSection. It
-%   used to get a linear mean and SD and a violin on a linear axis, directly
-%   under the sentence saying that linear statistics are not valid for it.
+%   plot, as the ordinary bins of the same measure do in circularSection:
+%   linear statistics are not valid for it.
     if ReportSections.isCircularType(measureType)
         summaryLines = [{ ...
             'd <- grp %>% filter(!is.na(value)) %>% droplevels()' ...

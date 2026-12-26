@@ -95,5 +95,4 @@ function writeRow(fid, prefix, measureType, startField, stopField, value)
 end
 
 % csvBinLabel/csvField/numField/measureRowTypes/measureRowValue/areaModeScope
-% all live in src/Support/, shared with generateQuartoReport.m -- measureRowTypes
-% and areaModeScope used to be duplicated/inlined locally here.
+% all live in src/Support/, shared with generateQuartoReport.m.

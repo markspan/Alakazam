@@ -82,8 +82,8 @@ function onApplyTemplate(this, templateFile)
         end
     end
     applied = 0;
-    % One update of the tree at the end rather than one per step: every added
-    % node used to re-send the whole tree to the page.
+    % One update of the tree at the end, not one for every step: each would
+    % send the whole tree to the page again.
     releaseTree = this.Workspace.ActiveTree.beginBatch(); %#ok<NASGU>  released by clear below
     try
         for k = 1:numel(templateNodes)
@@ -130,7 +130,6 @@ function onApplyTemplate(this, templateFile)
     this.Plotter.plotCurrent();
 
     this.restoreFocus();
-    % LEGACY-JAVA-GUI: msgbox, see the note near onListEvents.
-    msgbox(sprintf('Applied template "%s" (%d step(s)).', fileName, applied), ...
+    infoDialog(sprintf('Applied template "%s" (%d step(s)).', fileName, applied), ...
         'Template applied');
 end

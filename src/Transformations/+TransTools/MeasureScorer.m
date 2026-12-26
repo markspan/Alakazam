@@ -15,13 +15,11 @@ classdef MeasureScorer
 %   the measure does not give them. S = score(WAVE, TIMES, SPEC, PEAK) uses
 %   sample PEAK as the peak, for a peak found on a reference channel.
 %
-%   ONE IMPLEMENTATION BECAUSE TWO DRIFTED. The SME of a score has to be the
-%   standard error of that score (Luck et al., 2021), on the same window and
-%   scoring procedure (Zhang & Luck, 2023). erpScoreSME used to have its own
-%   narrow copy of this, which over time took the window by a different rule,
-%   ignored a window's baseline, its local peaks, its peak-locked band and its
-%   area mode, and read an unreachable fractional peak as the window's start
-%   where Measure says NaN: 5.0 against Measure's 266 on a peak-band area.
+%   ONE IMPLEMENTATION, FOR MEASURE AND FOR ERPSCORESME. The SME of a score
+%   has to be the standard error of that score (Luck et al., 2021), on the same
+%   window and scoring procedure (Zhang & Luck, 2023). Two implementations
+%   drift apart (in the window's rule, its baseline, its local peaks, its
+%   peak-locked band, its area mode), and the error is then another score's.
 %
 %   See also MEASURE, ERPSCORESME, TRANSTOOLS.WINDOWSAMPLES.
     methods (Static)
@@ -376,10 +374,7 @@ function latMs = fractionalAreaLatency(windowData, winTimes, fraction, mode)
 %   integrating exactly as areaOf does it: 'signed' (as-is, negatives
 %   subtract), 'rectified' (|y|), 'positive' (max(y,0)) or 'negative'
 %   (min(y,0)). These are ERPLAB's four fractional-area measures,
-%   fninteglat, fareatlat, fareaplat and fareanlat respectively, and
-%   Alakazam used to ignore MODE here and always integrate the signed area,
-%   which silently gave the 'signed' answer to a window asking for any of
-%   the other three.
+%   fninteglat, fareatlat, fareaplat and fareanlat respectively.
 %
 %   WHICH MODE TO ASK FOR IS NOT COSMETIC. Only the signed cumulative area
 %   can be non-monotonic, and when it is, the fraction is genuinely
@@ -449,8 +444,7 @@ function [loIdx, hiIdx] = windowSampleRange(times, startMs, stopMs)
 %WINDOWSAMPLERANGE  The [loIdx, hiIdx] sample range nearest [STARTMS,
 %   STOPMS] in TIMES: FieldTrip's rule for a latency range, which is also
 %   ERPLAB's (TransTools.WindowSamples). A window edge a few ms outside the
-%   data clamps to the edge sample; a window wholly outside is refused,
-%   where it used to be measured on the single edge sample.
+%   data clamps to the edge sample; a window wholly outside is refused.
     [loIdx, hiIdx] = TransTools.WindowSamples(times, min(startMs, stopMs), ...
         max(startMs, stopMs), 'Alakazam:Measure', 'measurement window');
 end

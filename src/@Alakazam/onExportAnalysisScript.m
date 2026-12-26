@@ -41,8 +41,7 @@ function onExportAnalysisScript(this)
 
     if isempty(subjects)
         clear restoreBusy;
-        % LEGACY-JAVA-GUI: msgbox, see the note near onListEvents.
-        msgbox(['There is no analysis to export yet: no recording in this workspace has ' ...
+        infoDialog(['There is no analysis to export yet: no recording in this workspace has ' ...
             'had a transformation run on it. Would you process at least one first?'], ...
             'Nothing to export');
         return;
@@ -58,9 +57,8 @@ function onExportAnalysisScript(this)
             'outputDirectory', this.Workspace.ExportsDirectory));
     catch ME
         clear restoreBusy;
-        % LEGACY-JAVA-GUI: warndlg, see the note near onListEvents.
-        warndlg(sprintf('I wasn''t able to build the script: %s', ME.message), ...
-            'Could not export the analysis');
+        infoDialog(sprintf('I wasn''t able to build the script: %s', ME.message), ...
+            'Could not export the analysis', 'warning');
         return;
     end
 
@@ -79,7 +77,7 @@ function onExportAnalysisScript(this)
     target = fullfile(pathName, fileName);
     fid = fopen(target, 'w');
     if fid < 0
-        warndlg(sprintf('I couldn''t open "%s" for writing.', target), 'Could not save');
+        infoDialog(sprintf('I couldn''t open "%s" for writing.', target), 'Could not save', 'warning');
         return;
     end
     closeFile = onCleanup(@() fclose(fid));
@@ -92,9 +90,9 @@ function onExportAnalysisScript(this)
         sidecarFile = fullfile(pathName, sidecars(k).name);
         sfid = fopen(sidecarFile, 'w');
         if sfid < 0
-            warndlg(sprintf(['The script was written, but its bin script could not be saved ' ...
+            infoDialog(sprintf(['The script was written, but its bin script could not be saved ' ...
                 'alongside it:\n\n%s\n\nThe script will not run until that file exists.'], ...
-                sidecarFile), 'Bin script not saved');
+                sidecarFile), 'Bin script not saved', 'warning');
             return;
         end
         closeSidecar = onCleanup(@() fclose(sfid));
@@ -108,8 +106,7 @@ function onExportAnalysisScript(this)
             numel(sidecars));
     end
 
-    % LEGACY-JAVA-GUI: msgbox, see the note near onListEvents.
-    msgbox(sprintf(['Wrote the analysis for %d recording(s) and %d grand average(s) to:\n\n%s\n\n' ...
+    infoDialog(sprintf(['Wrote the analysis for %d recording(s) and %d grand average(s) to:\n\n%s\n\n' ...
         'It calls Alakazam''s own transformations, so it reproduces this analysis rather than ' ...
         'approximating it in another toolbox.%s'], ...
         numel(subjects), numel(grandAverages), target, extra), 'Analysis exported');

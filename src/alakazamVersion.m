@@ -18,13 +18,9 @@ function info = alakazamVersion()
 %        remembered to edit.
 %     3. VERSION_FALLBACK below, when neither applies.
 %
-%   An earlier version of this file kept the constant deliberately and said
-%   so, on the grounds that `git describe` reports nothing useful in a
-%   release package with no .git directory. That reasoning was right about
-%   git and wrong about the conclusion: the fix is for the package to carry
-%   its version rather than for the repository to stop knowing its own. The
-%   constant is still here, and still worth bumping alongside a tag, but it
-%   is now the last resort rather than the only answer.
+%   The constant is the last resort. `git describe` reports nothing useful in
+%   a release package, which has no .git directory, so the package carries its
+%   version in a file instead.
 %
 %   INFO.VersionSource names which of the three answered, which is the
 %   first thing worth knowing about a version in a bug report.
@@ -38,16 +34,11 @@ function info = alakazamVersion()
     % packaged VERSION file nor a git checkout is available.
     VERSION_FALLBACK = 'V0.4.8.1';
 
-    % RESOLVED ON EVERY CALL, not cached. An earlier version held it in a
-    % persistent, on the grounds that resolving it shells out to git and
-    % nothing that could change the answer happens while the application is
-    % running. That second half was simply untrue: tagging a release is
-    % exactly the kind of thing done from another window with Alakazam still
-    % open, and the About box then went on reporting the version, and the
-    % dirty flag, from whenever it was first asked. The only caller is
-    % Alakazam.onAbout -- a button somebody presses by hand, rarely -- so
-    % the cache was saving one `git describe` on a click and buying a stale
-    % answer at the one moment the answer matters.
+    % RESOLVED ON EVERY CALL, not cached. A release can be tagged from another
+    % window while Alakazam is open, and the About box must not go on showing
+    % the version it was first asked for. The only caller is Alakazam.onAbout,
+    % a button somebody presses by hand, so one `git describe` per click costs
+    % nothing worth saving.
     [version, source] = resolveVersion(VERSION_FALLBACK);
 
     info = struct( ...

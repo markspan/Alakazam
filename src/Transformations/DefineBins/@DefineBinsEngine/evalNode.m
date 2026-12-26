@@ -13,12 +13,12 @@ function [tf, cap] = evalNode(node, p, ctx)
             % whatever latency it matched, in either direction, and that is
             % right for its other caller: 'timelock' may legitimately lock the
             % epoch to a PRECEDING event. But a backward match must not become
-            % the bin's rt, and it used to. Because 'and' takes the first
-            % non-NaN capture left to right, a bin written as
+            % the bin's rt. 'and' takes the first non-NaN capture left to
+            % right, so a bin written as
             %     112 and prev(cue) ... and next(response) ...
-            % recorded the CUE delay -- negative -- as its reaction time,
-            % while the same bin with the two relations written the other way
-            % round recorded the response. An rt that depends on the order the
+            % would record the CUE delay, a negative one, as its reaction
+            % time, and the same bin with the two relations written the other
+            % way round the response. An rt that depends on the order the
             % terms happen to appear in is worse than no rt at all, so a
             % capture is kept only when it is later than the anchor.
             if ~isnan(cap) && cap <= ctx.lat(p)

@@ -25,6 +25,10 @@ function [EEG, opts] = AutoEyeICA(input, varargin)
 %   components than the data has dimensions returns meaningless ones. It is
 %   recorded with the result (etc.alz.eyeICA.rank).
 %
+%   REPEATABLE. ICA starts from random weights, drawn from a fixed seed that
+%   is recorded with the decomposition, so the same data give the same
+%   components in every run and in an exported script (TransTools.IcaPlan).
+%
 %   ICA decomposition and ICLabel classification both need a real X/Y/Z
 %   scalp position for every included channel (dipfit's standard 10-5
 %   template, see Template1005File). A channel the template does not
@@ -51,6 +55,7 @@ function [EEG, opts] = AutoEyeICA(input, varargin)
 %       opts  - The settings used.
 
 [opts, interactive] = TransTools.InitGuard(nargin, 'Alakazam:AutoEyeICA', varargin{:});
+TransTools.RefuseAverage(input, 'AutoEyeICA');
 
 if interactive
     stored = TransformSettings.get('AutoEyeICA');
@@ -127,64 +132,41 @@ if ~isempty(otherIdx)
 end
 
 %% Decompose just the positioned channels.
-%  Use FastICA when it is installed, as it normally is (EEGLabEnvironment
-%  installs it at startup), and extended Infomax (runica) when its download
-%  failed. Either way pop_runica is given its algorithm, as RemoveComponents
-%  does: called with no options it opens EEGLAB's own ICA dialog in the
-%  middle of the step, and blocks a batch run.
+%  The algorithm, the number of components and the seed are TransTools.IcaPlan's.
+%  The seed is fixed, so the same data give the same components every time.
 %
 %  A decomposition already computed for exactly this data is reused (see
-%  TransTools.IcaCache), so changing the threshold below re-prunes rather
-%  than re-decomposing, and a recalculation gives the components of the run
-%  before it: nothing seeds ICA, so a fresh run would not. The decomposition
-%  and ICLabel's classification do not depend on the threshold, which is why
-%  they can be kept apart from it. Redecompose = true forces a fresh one.
+%  TransTools.IcaCache), so changing a threshold prunes again rather than
+%  decomposing again: neither the decomposition nor ICLabel's classification
+%  depends on it. Redecompose = true starts from another, drawn seed.
 eegOnly = pop_select(EEG, 'channel', eegIdx);
-if ~isempty(which('fastica'))
-    icaType = 'fastica';
-else
-    icaType = 'runica';
-end
-nDims = dataRank(eegOnly.data);
-nChan = numel(eegIdx);
-if nDims < nChan
+redecompose = logical(TransTools.FieldOr(opts, 'Redecompose', false));
+plan = TransTools.IcaPlan(eegOnly.data, redecompose);
+if plan.rank < plan.nChannels
     fprintf('AutoEyeICA: the data have rank %d with %d channels, so %d components are sought.\n', ...
-        nDims, nChan, nDims);
-    keyType = sprintf('%s-rank%d', icaType, nDims);
+        plan.rank, plan.nChannels, plan.rank);
+    keyType = sprintf('%s-rank%d', plan.icatype, plan.rank);
 else
-    keyType = icaType;   % as before ranks were recorded, so earlier decompositions are reused
+    keyType = plan.icatype;   % as before ranks were recorded, so earlier decompositions are reused
 end
 key = DataKey(eegOnly.data, {EEG.chanlocs(eegIdx).labels}, keyType);
 decomposition = [];
-if ~logical(TransTools.FieldOr(opts, 'Redecompose', false))
+if ~redecompose
     decomposition = TransTools.IcaCache('get', key);
 end
 
 if isempty(decomposition)
-    if strcmp(icaType, 'fastica')
-        % See TransTools.WithRestoredRng: runica leaves the session's random
-        % number generator in legacy mode, where rng() is an error.
-        dims = {};
-        if nDims < nChan
-            dims = {'lastEig', nDims};
-        end
-        eegOnly = TransTools.WithRestoredRng(@() pop_runica(eegOnly, 'icatype', 'fastica', dims{:}));
-    else
+    if strcmp(plan.icatype, 'runica')
         fprintf(['AutoEyeICA: FastICA is not installed, so extended Infomax (runica) ' ...
             'decomposes instead. Alakazam installs FastICA when it starts with a network ' ...
             'connection.\n']);
-        dims = {};
-        if nDims < nChan
-            dims = {'pca', nDims};
-        end
-        eegOnly = TransTools.WithRestoredRng(@() ...
-            pop_runica(eegOnly, 'icatype', 'runica', 'extended', 1, dims{:}));
     end
+    eegOnly = TransTools.RunIca(eegOnly, plan);
 
     %% Classify, with ICLabel's recommended network (TransTools.IclabelNetwork)
-    eegOnly = iclabel(eegOnly, TransTools.IclabelNetwork());
+    eegOnly = TransTools.ClassifyComponents(eegOnly);
 
-    decomposition = struct('key', key, 'icatype', icaType, ...
+    decomposition = struct('key', key, 'icatype', plan.icatype, 'seed', plan.seed, ...
         'icaweights', eegOnly.icaweights, 'icasphere', eegOnly.icasphere, ...
         'icawinv', eegOnly.icawinv, 'icachansind', eegOnly.icachansind, ...
         'etc', pickIcaEtc(eegOnly.etc));
@@ -194,12 +176,12 @@ else
     eegOnly = restoreDecomposition(eegOnly, decomposition);
     if ~TransTools.ClassifiedBy(eegOnly.etc, TransTools.IclabelNetwork())
         % Classified by another ICLabel network: a node made when Alakazam
-        % still called 'beta'. The decomposition is kept, since ICA is not
-        % seeded and a new one would give other components; only the
-        % classification is made again, as a fresh run would make it.
+        % still called 'beta'. The decomposition is kept, since one made
+        % before the seed was fixed cannot be made again; only the
+        % classification is renewed.
         fprintf('AutoEyeICA: classifying the reused decomposition with ICLabel''s %s network.\n', ...
             TransTools.IclabelNetwork());
-        eegOnly = iclabel(eeg_checkset(eegOnly), TransTools.IclabelNetwork());
+        eegOnly = TransTools.ClassifyComponents(eeg_checkset(eegOnly));
         decomposition.etc = pickIcaEtc(eegOnly.etc);
         TransTools.IcaCache('put', key, decomposition);
     end
@@ -258,7 +240,7 @@ eyeRecord = struct( ...
     'classProbabilities', classProb(eyeComps)', ...
     'thresholds',         thresholdStruct(settings), ...
     'includedEOG',        settings.IncludeEOG, ...
-    'rank',               nDims, ...
+    'rank',               plan.rank, ...
     'channels',           {{EEG.chanlocs(eegIdx).labels}}, ...
     'decomposition',      decomposition);
 
@@ -338,23 +320,6 @@ function t = thresholdStruct(settings)
             t.(matlab.lang.makeValidName(settings.Classes{k})) = settings.Thresholds(k);
         end
     end
-
-function r = dataRank(data)
-%DATARANK  The number of dimensions the channels span: the eigenvalues of
-%   their covariance above 1e-5 of the largest. A referenced-away dimension
-%   is not exactly zero in recorded data: on average-referenced recordings
-%   (22 channels, OpenViBE) it was 2e-7 to 5e-7 of the largest after a 1-Hz
-%   high-pass, which removes the slow drift that dominates the largest, while
-%   the smallest real dimension was 3e-4 to 1e-3. 1e-5 lies between the two,
-%   a factor of 20 or more from each. At most 200,000 samples, evenly spread,
-%   are used.
-    x = double(reshape(data, size(data, 1), []));
-    x = x(:, all(isfinite(x), 1));
-    step = max(1, floor(size(x, 2) / 200000));
-    x = x(:, 1:step:end);
-    x = x - mean(x, 2);
-    ev = eig((x * x') / max(1, size(x, 2) - 1));
-    r = sum(ev > max(ev) * 1e-5);
 
 function file = cap385File()
 %CAP385FILE  EEGLAB's standard-10-5-cap385.elp, which has the EOG positions

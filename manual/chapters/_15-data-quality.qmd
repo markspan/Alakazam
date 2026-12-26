@@ -7,7 +7,9 @@ rejection and how noisy the surviving trials were, and writes a Quarto
 report beside the others in the **Reports** tree. It runs on every averaged
 subject in the workspace, and asks only one thing: when a recording has
 been averaged in more than one way, which of those analyses to describe
-(@sec-alternative-analyses).
+(@sec-alternative-analyses). A recording that cannot be described, because
+its epochs are no longer in the workspace for example, is named at the start
+of the report with the reason.
 
 ![The opening of a data-quality report: what it measures and why, with its sections listed on the right.](images/ga-report.jpg){#fig-dataquality-report}
 
@@ -24,12 +26,12 @@ the argument is theirs [@mathot2023].
 
 | Metric | What it tells you |
 |-------------------------|-------------------------------------------------------|
-| % trials rejected | How much of the recording survived rejection. |
+| % trials rejected | How much of the recording survived rejection. Epochs left empty because they cross a break in the recording (@sec-tr-definebins) count as rejected, and are also counted on their own. |
 | % trials rejected **per bin** | Whether the loss is even: the one metric that can invalidate a result rather than weaken it. |
 | % trials with a blink **per bin** | Whether blinks, a likely confound, differ between the conditions in the trials that were averaged [@zhang2024c]. |
 | % trials truncated | Epochs that ran off the start or end of the recording. |
 | % channel-epochs flagged | Loss confined to single channels, usually one bad electrode; given per channel and subject, which is what a decision to interpolate or exclude a channel rests on. |
-| Prestimulus SD | Per-trial noise, over the scalp EEG channels. (The prestimulus *mean* is zero by construction after Baseline, so its variability is used instead.) |
+| Prestimulus SD | Per-trial noise, over the scalp EEG channels. (The prestimulus *mean* is zero by construction after Baseline, so its variability is used instead.) Where the epochs have no prestimulus period, the first fifth of the epoch stands in, and the report names those recordings. |
 | % baseline outlier trials | Trials whose noise is extreme for that subject ($\lvert z\rvert > 2$). |
 | SME | The standardised measurement error of each score [@luck2021]. |
 | Dependability | The reliability of a score, and the trials a target reliability would need [@clayson2017]. |
@@ -73,11 +75,13 @@ or VEOG-bipolar, or else the frontal-pole channel above the eye less one below
 it: VEOG-lower (ERP CORE's, under the right eye) or IO2 from FP2, IO1 from
 FP1. Without one, the section says so.
 
-AutoICA and ICA correct the scalp channels only, and put the EOG channels
-back as they were. The count therefore says where the blinks were, not how
-much of them the correction left in the scalp channels; @zhang2024c measure
-that with an EOG channel corrected along with the rest, which Alakazam does
-not do.
+By default AutoICA and ICA correct the scalp channels only, and put the EOG
+channels back as they were. The count therefore says where the blinks were, not
+how much of them the correction left in the scalp channels; @zhang2024c measure
+that with an EOG channel corrected along with the rest. Where the EOG was
+corrected, by AutoICA with **Include EOG channels** or because the channel above
+the eye is a scalp channel (FP1, FP2), blinks are missing from it and the counts
+are too low. The report names those recordings and channels.
 
 ## Measurement error {#sec-sme}
 

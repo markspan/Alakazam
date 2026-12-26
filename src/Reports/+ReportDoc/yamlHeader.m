@@ -13,11 +13,8 @@ function lines = yamlHeader(title)
 %   them inverts, and axis labels sit black-on-dark. Pinning the document
 %   to light keeps the page and its figures in the same world.
 %
-%   WHY THIS IS SHARED. Three generators used to carry their own copy of
-%   this header, identical except the title, and the same was true of the
-%   package bootstrap and the APA helpers. That is how apa_gt came to round
-%   to three decimals in two reports and two in the third -- see
-%   ReportDoc.apaHelpers, which is where that was found and fixed.
+%   SHARED by every report generator, as the package bootstrap and the APA
+%   helpers are. ReportDoc.apaHelpers says what separate copies would cost.
 %
 %   THE SCREEN-READER RULE IS NOT DECORATION. Quarto writes a callout's
 %   type name into the title as <span class="screen-reader-only">Tip</span>,

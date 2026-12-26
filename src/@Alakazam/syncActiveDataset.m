@@ -4,18 +4,14 @@ function syncActiveDataset(this, file)
 %   own Tag, which is that dataset's EEG.File) whenever the
 %   user's attention visibly moves to a different open dataset.
 %
-%   Before this existed, Workspace.EEG (the dataset a ribbon
-%   transformation actually runs on) was only ever updated by
-%   clicking a TREE node (onSelectionChanged/onNodeDoubleClicked)
-%   -- switching tabs by clicking a tab header, or clicking a
-%   different tile's own content in Grid/Stack mode, silently
-%   left it unchanged. That let Workspace.EEG quietly diverge
-%   from whatever dataset was actually on screen: running a
-%   transformation from the ribbon would then apply to whatever
-%   was last tree-selected, not the one being viewed -- root
-%   cause of a "path not found" error running ScalpDistribution
-%   on a visibly-active Grand Average that was not, in fact, the
-%   tree's own current selection.
+%   A ribbon step runs on Workspace.EEG, which clicking a TREE node sets
+%   (onSelectionChanged/onNodeDoubleClicked). Clicking a tab's header, or
+%   another tile's own content in Grid/Stack mode, has to set it as well:
+%   otherwise a step would run on whatever was last selected in the tree,
+%   and not on the dataset being viewed.
+%
+%   loadNodeEEG says so when the file is missing or unreadable;
+%   the active dataset then stays the one selected in the tree.
     file = string(file);
     currentFile = "";
     if isstruct(this.Workspace.EEG) && isfield(this.Workspace.EEG, 'File')
@@ -24,10 +20,9 @@ function syncActiveDataset(this, file)
     if strcmp(file, "") || strcmp(file, currentFile)
         return;
     end
-    try
-        loaded = load(char(file), "EEG");
-    catch
-        return; % the tab's own file is gone/unreadable; leave Workspace.EEG as-is
+    EEG = this.loadNodeEEG(char(file), 'switch to this dataset');
+    if isempty(EEG)
+        return;
     end
     for tree = [this.Workspace.Tree, this.Workspace.GrandAveragesTree, this.Workspace.ReportsTree]
         nodes = tree.allNodes();
@@ -42,5 +37,5 @@ function syncActiveDataset(this, file)
             break;
         end
     end
-    this.Workspace.EEG = loaded.EEG;
+    this.Workspace.EEG = EEG;
 end

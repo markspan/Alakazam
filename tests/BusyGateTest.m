@@ -27,6 +27,8 @@ classdef BusyGateTest < matlab.unittest.TestCase
         function addSourceToPath(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
+                fullfile(root, 'src')));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(root, 'src', 'Support')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(root, 'src', 'Transformations')));
@@ -64,8 +66,13 @@ classdef BusyGateTest < matlab.unittest.TestCase
         function theTransToolsWrapperIsSafeWithoutTheUiLayer(testCase)
         %THETRANSTOOLSWRAPPERISSAFEWITHOUTTHEUILAYER  Transformations must
         %   stay runnable with only src/Transformations on the path, which
-        %   is how most of the test suite invokes them. The wrapper resolves
-        %   busyGate once and quietly does nothing when it is absent.
+        %   is how most of the test suite invokes them, also when busyGate
+        %   was on the path earlier in the session.
+            TransTools.BusyGate('suspend');
+            before = path;
+            restore = onCleanup(@() path(before)); %#ok<NASGU>
+            rmpath(fileparts(which('busyGate')));
+            testCase.assertEqual(exist('busyGate', 'file'), 0);
             testCase.verifyWarningFree(@() TransTools.BusyGate('suspend'));
             testCase.verifyWarningFree(@() TransTools.BusyGate('resume'));
             testCase.verifyWarningFree(@() TransTools.BusyGate('progress', 0.5));

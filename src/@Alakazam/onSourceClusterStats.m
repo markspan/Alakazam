@@ -21,8 +21,7 @@ function onSourceClusterStats(this)
     candidateIncluded = candidateIncluded(erpMask);
 
     if numel(candidateFiles) < 2
-        % LEGACY-JAVA-GUI: msgbox, see the note near onListEvents.
-        msgbox(['A source cluster test needs at least two Averaged ERP datasets, and ' ...
+        infoDialog(['A source cluster test needs at least two Averaged ERP datasets, and ' ...
                 'fewer than two were found in this workspace. Run Average on more ' ...
                 'subjects first.' this.unrootedAveragesHint()], ...
                 'Not enough subjects');
@@ -51,8 +50,7 @@ function onSourceClusterStats(this)
     try
         summary = SourceClusterStats(spec.sourceFiles, spec.contrast, spec.opts);
     catch err
-        % LEGACY-JAVA-GUI: warndlg, see the note near onListEvents.
-        warndlg(err.message, 'Source cluster test failed');
+        infoDialog(err.message, 'Source cluster test failed', 'warning');
         return;
     end
 
@@ -80,9 +78,8 @@ function onSourceClusterStats(this)
     catch ME
         % Surfaced, not swallowed: the test itself is valid and is about to
         % be shown, so a failure to draw must not read as a failed analysis.
-        % LEGACY-JAVA-GUI: warndlg, see the note near onListEvents.
-        warndlg(sprintf(['The test above is valid, but its figures could not be ' ...
-            'rendered: %s'], ME.message), 'Could not render cluster figures');
+        infoDialog(sprintf(['The test above is valid, but its figures could not be ' ...
+            'rendered: %s'], ME.message), 'Could not render cluster figures', 'warning');
     end
 
     SourceClusterStatsResultDialog(summary, assets, label);
@@ -102,15 +99,13 @@ function onSourceClusterStats(this)
             this.persistReportNode(reportLabel, htmlFile, qmdFile);
             this.Plotter.plotCurrent();
         else
-            % LEGACY-JAVA-GUI: warndlg, see the note near onListEvents.
-            warndlg(sprintf(['The source cluster report (.qmd) was written to the Reports ' ...
+            infoDialog(sprintf(['The source cluster report (.qmd) was written to the Reports ' ...
                 'folder but could not be rendered automatically: %s\n\nRender it yourself ' ...
-                'with:\nquarto render "%s"'], renderError, qmdFile), 'Report not rendered');
+                'with:\nquarto render "%s"'], renderError, qmdFile), 'Report not rendered', 'warning');
         end
     catch ME
-        % LEGACY-JAVA-GUI: warndlg, see the note near onListEvents.
-        warndlg(sprintf(['The source cluster result above is valid, but the companion ' ...
-            'report could not be generated: %s'], ME.message), 'Could not generate report');
+        infoDialog(sprintf(['The source cluster result above is valid, but the companion ' ...
+            'report could not be generated: %s'], ME.message), 'Could not generate report', 'warning');
     end
 end
 

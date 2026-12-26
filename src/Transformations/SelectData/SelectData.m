@@ -13,18 +13,20 @@ function [EEG, options] = SelectData(input, varargin)
 %   the trials it keeps, so they follow by themselves; each bin's count, .n,
 %   is counted again. What pop_select does not know is the per-trial records
 %   in EEG.etc.alz, which a trial selection cuts to the trials that remain
-%   (see followKeptTrials). Until 2026-10-24 each bin also listed its trials
-%   in EEG.bindesc(b).trials, which this step had to renumber by hand: left
-%   alone, Average failed with an index past the last trial or, where the
-%   old numbers were still in range, averaged the wrong trials. A dataset
-%   that still has those lists is converted first.
+%   (see followKeptTrials). A dataset made before 2026-10-24 also lists each
+%   bin's trials in EEG.bindesc(b).trials, which a selection would leave with
+%   the old numbers: it is converted first.
 %
 %   Signature (Alakazam transformation contract):
 %     [EEG, options] = SelectData(input)        % interactive dialog
 %     [EEG, options] = SelectData(input, opts)  % replay a stored options struct
 [opts, interactive] = TransTools.InitGuard(nargin, 'Alakazam:SelectData', varargin{:});
 if interactive
-    options = SelectDataDialog(input.chanlocs, size(input.data, 2), size(input.data, 3), ...
+    nTrials = size(input.data, 3);
+    if strcmpi(char(string(TransTools.FieldOr(input, 'DataFormat', ''))), 'Averaged')
+        nTrials = 0;   % the third dimension of an average is its bins
+    end
+    options = SelectDataDialog(input.chanlocs, size(input.data, 2), nTrials, ...
         TransformSettings.get('SelectData'), timeUnit(input));
     if isempty(options)
         EEG = [];   % cancelled -- no node, no compute (see Alakazam.onTransformation)
@@ -40,8 +42,16 @@ if isempty(args)
     EEG = input;   % nothing selected -> no-op
     return;
 end
+averaged = strcmpi(char(string(TransTools.FieldOr(input, 'DataFormat', ''))), 'Averaged');
+if averaged && selectsTrials(options)
+    throw(MException('Alakazam:SelectData', ['SelectData: I''m afraid an average has no trials to ' ...
+        'keep or remove, only bins. Would you select the trials before Average?']));
+end
 input = TransTools.BinMembership.migrate(input);   % bins on the trials, where pop_select keeps them
-EEG = pop_select(input, args{:});
+EEG = TransTools.OverBins(input, @(E) pop_select(E, args{:}));
+if averaged
+    EEG = followErrors(EEG, input);
+end
 if selectsTrials(options)
     EEG = followKeptTrials(EEG, input, keptTrials(input, options));
 end
@@ -58,6 +68,26 @@ if isContinuous(input)
         EEG.xmax = EEG.times(end);
     end
 end
+end
+
+% ======================================================================= %
+function EEG = followErrors(EEG, input)
+%FOLLOWERRORS  An average's error estimates, cut to what was kept of it.
+%   Each kept channel and sample keeps its standard error. The aSME is of the
+%   mean over the whole epoch, so once samples are gone it is not known.
+%   The noise covariance follows its channels in the contract
+%   (TransTools.AlignChannelCompanions).
+    rows = TransTools.LabelsToIdx(input, {EEG.chanlocs.labels});
+    [~, columns] = min(abs(reshape(double(input.times), [], 1) - reshape(double(EEG.times), 1, [])), [], 1);
+    if isfield(input, 'stErr') && isequal(size(input.stErr, 1:3), size(input.data, 1:3))
+        EEG.stErr = input.stErr(rows, columns, :);
+    end
+    if isfield(input, 'aSME') && size(input.aSME, 1) == size(input.data, 1)
+        EEG.aSME = input.aSME(rows, :);
+        if numel(EEG.times) < numel(input.times)
+            EEG.aSME(:) = NaN;
+        end
+    end
 end
 
 % ======================================================================= %
@@ -146,6 +176,9 @@ function alz = followRecords(alz, kept, nBefore)
     end
     if isfield(alz, 'epochStart') && isvector(alz.epochStart) && numel(alz.epochStart) == nBefore
         alz.epochStart = alz.epochStart(kept);
+    end
+    if isfield(alz, 'epochSpansBreak') && isvector(alz.epochSpansBreak) && numel(alz.epochSpansBreak) == nBefore
+        alz.epochSpansBreak = alz.epochSpansBreak(kept);
     end
     if isfield(alz, 'epochNeighbours') && isstruct(alz.epochNeighbours) ...
             && isscalar(alz.epochNeighbours) ...

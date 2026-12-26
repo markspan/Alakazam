@@ -121,6 +121,18 @@ classdef RibbonScanTest < matlab.unittest.TestCase
                 testCase.verifyWarningFree(@() scanQuietly(testCase)), {'Widget'});
         end
 
+        function anOlderPluginJoinsTheArtefactGroup(testCase)
+        %ANOLDERPLUGINJOINSTHEARTEFACTGROUP  The group was once spelled
+        %   "Artifact Rejection", and plugins are installed with that name.
+            folder = fullfile(testCase.Root, 'ASR');
+            mkdir(folder);
+            fid = fopen(fullfile(folder, 'ASR.json'), 'w');
+            fwrite(fid, jsonencode(struct('Name', 'ASR', 'Section', '2. Artifact Rejection / Reduction')));
+            fclose(fid);
+            info = AlakazamRibbon.ScanTransformations(testCase.Root);
+            testCase.verifyEqual(info.Section, '2. Artefact Rejection / Reduction');
+        end
+
         function survivesARootWithNoTransformationsAtAll(testCase)
             testCase.addFolder('+OnlyAPackage');
             testCase.verifyEmpty(testCase.verifyWarningFree(@() testCase.scanNames()));

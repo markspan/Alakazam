@@ -19,12 +19,10 @@ function [title, message] = explainTransformationError(transformId, ME, varargin
 %                its files), false when it was taken out again (the
 %                default).
 %
-%   WHY THE PHASE MATTERS. Every failure used to read "ID could not run on
-%   this dataset", followed by a guess that the data was of the wrong kind.
-%   When DeriveChannels ran correctly and AverageView then failed to draw
-%   the result, that message sent the reader to check their data and their
-%   let statements, both of which were fine; the fault was in the view. A
-%   failure after the step says so, and says what became of the result.
+%   WHY THE PHASE MATTERS. When a step ran correctly and the view then failed
+%   to draw its result, "could not run on this dataset" would send the reader
+%   to check data and settings that are fine, while the fault is in the view.
+%   A failure after the step says so, and says what became of the result.
 %
 %   WHY THE GUESS IS NOW NARROWER. A guard clause of Alakazam's own (an
 %   'Alakazam:' identifier) explains itself and is shown as it is. A raw
@@ -126,7 +124,7 @@ function text = describeDataset(EEG)
     end
     nChan = size(EEG.data, 1);
     nSamp = size(EEG.data, 2);
-    if isfield(EEG, 'DataType') && strcmpi(char(string(EEG.DataType)), 'FREQUENCYDOMAIN')
+    if isfield(EEG, 'DataType') && strcmpi(char(string(EEG.DataType)), 'FrequencyDomain')
         text = sprintf('frequency-domain data, %s by %d frequencies', count(nChan, 'channel'), nSamp);
         return;
     end

@@ -119,8 +119,9 @@ function s = describe(p)
     where = strtrim(char(string(p.channels)));
     if isempty(where); where = 'every channel'; end
     if strcmp(p.kind, 'cog')
-        s = sprintf('*%s* is the centre of gravity of the induced spectrum from %g to %g Hz over %s', ...
-            ReportSections.mdLit(p.name), p.range(1), p.range(2), ReportSections.mdLit(where));
+        s = sprintf(['*%s* is the centre of gravity of the induced spectrum from %g to %g Hz over %s, ' ...
+            'or the middle of that range, %g Hz, where nothing in it stands out of the noise'], ...
+            ReportSections.mdLit(p.name), p.range(1), p.range(2), ReportSections.mdLit(where), mean(p.range));
     else
         s = sprintf(['*%s* is the highest spectral peak centred between %g and %g Hz over %s, ' ...
             'counted when it is at least %g times the background, and otherwise the middle of that ' ...
@@ -182,14 +183,14 @@ function [status, height] = statusOf(p)
     if isfield(p, 'height') && isfinite(p.height)
         height = sprintf('%.1f', p.height);
     end
-    if strcmp(p.kind, 'cog')
-        status = 'centre of gravity';
-    elseif isFallback(p)
+    if isFallback(p)
         if isempty(height)
             status = 'middle of range: no peak';
         else
             status = sprintf('middle of range: peak below %g', aboveOf(p));
         end
+    elseif strcmp(p.kind, 'cog')
+        status = 'centre of gravity';
     elseif ~isfinite(p.hz)
         status = 'missing';
     else

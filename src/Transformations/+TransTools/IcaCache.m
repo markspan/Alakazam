@@ -9,14 +9,13 @@ function varargout = IcaCache(action, key, value)
 %
 %   WHAT THIS BUYS. ICA is the one step of a preprocessing chain whose cost
 %   varies by an order of magnitude between recordings (13 s typically, 111 s
-%   on one of ten) and whose result is not reproducible: nothing seeds it, so
-%   running it twice on the same data gives different components. With this,
-%   AutoEyeICA reuses a decomposition for the same data, so changing the eye
-%   threshold re-prunes instead of re-decomposing, and a recalculation gives
-%   the same components as the run before it.
+%   on one of ten). With this, AutoEyeICA reuses a decomposition for the same
+%   data, so changing the eye threshold prunes again instead of decomposing
+%   again. A decomposition made before the seed was fixed (TransTools.IcaPlan)
+%   cannot be made a second time, so reusing it is also what keeps an older
+%   analysis as it was.
 %
-%   THE COST OF THAT: running an unchanged AutoEyeICA again no longer draws a
-%   fresh decomposition. To force one, set Redecompose = true in its options.
+%   To decompose from another seed, set Redecompose = true in the options.
 %
 %   Held in memory only. Recalculate primes it from the decomposition stored on
 %   the node being recalculated (see AutoEyeICA's etc.alz.eyeICA), which is

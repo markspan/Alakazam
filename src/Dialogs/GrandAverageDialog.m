@@ -57,9 +57,7 @@ function spec = GrandAverageDialog(candidateFiles, candidateLabels, candidateKin
                      'Weighted by each subject''s trial count'};
 
     % Header bar + accent styling, matching every other dialog's own look
-    % (ReRefDialog, SelectDataDialog, ...) -- this was previously the one
-    % dialog that skipped it, with no apparent reason to look unstyled
-    % next to its siblings.
+    % (ReRefDialog, SelectDataDialog, ...).
     [accentColor, bgColor] = dialogChromeColors();
     fig = uifigure('Name', 'Grand Average', 'Position', fitOnScreen([100 100 560 500]), 'Color', bgColor);
     root = uigridlayout(fig, [2 1], 'RowHeight', {40, '1x'}, 'Padding', [0 0 0 0], 'RowSpacing', 0);

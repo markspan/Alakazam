@@ -13,8 +13,8 @@ function treeTraverse(this, id, branchDir, currentParentNode, tree)
     % - tree: the WorkSpaceTree to add them to; this.Tree when omitted. The
     %   Grand Averages tree passes its own (see loadGrandAverages), since the
     %   steps run on a grand average are stored the same way, in a folder
-    %   named after it, and were otherwise never listed again once the
-    %   workspace had been closed.
+    %   named after it, and have to be listed again when the workspace is
+    %   next opened.
     if nargin < 5
         tree = this.Tree;
     end

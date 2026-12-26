@@ -7,13 +7,11 @@ function block = pairedSection(windowLabel, measureType, bin1, bin2)
 %
 %   CLUSTERED ACROSS CHANNELS: one descriptives table, one results table
 %   and one faceted plot for the whole window/measure block, not one of
-%   each repeated under a "### <channel>" heading per channel -- a
-%   32-channel montage used to print thirty-two near-identical
-%   subsections, which is the same numbers as a Channel column and harder
-%   to scan that way. Each channel's own test still runs inside its own
-%   tryCatch (a statistical edge case can still fail on one channel and
-%   not others), but a failure becomes a row saying so in the results
-%   table rather than its own heading.
+%   each repeated under a "### <channel>" heading per channel, which for 32
+%   channels is the same numbers and harder to scan. Each channel's own test
+%   still runs inside its own tryCatch (a statistical edge case can still
+%   fail on one channel and not others), but a failure becomes a row saying so
+%   in the results table rather than its own heading.
     lines = ReportDoc.lines({ ...
         ReportDoc.template('paired-section.qmd') ...
         ['  caption_txt <- if (length(tests_used) == 0) "" else' ...

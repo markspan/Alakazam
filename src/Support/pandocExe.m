@@ -6,14 +6,11 @@ function exe = pandocExe()
 %   its own bin/tools -- located by asking locateQuartoTools where quarto
 %   is, rather than by guessing at install folders.
 %
-%   THAT INDIRECTION IS THE POINT. An earlier version of this file did its
-%   own two-step lookup: pandoc on PATH, then quarto on PATH and pandoc
-%   beside it. It found nothing on a machine with both R and Quarto
-%   installed, because RStudio bundles quarto at
-%   ...\RStudio\resources\app\bin\quarto\bin and never puts it on PATH --
-%   the exact case locateQuartoTools was written for, and had already
-%   solved, and which renderQuartoReport had been relying on for as long as
-%   it has existed. Two discoveries meant one of them was wrong.
+%   THAT INDIRECTION IS THE POINT. RStudio bundles quarto at
+%   ...\RStudio\resources\app\bin\quarto\bin and never puts it on PATH, so a
+%   lookup of its own here (pandoc on PATH, then quarto on PATH) would find
+%   nothing on a machine that has both. locateQuartoTools knows the place, and
+%   renderQuartoReport relies on it too.
 %
 %   Cached for the session: locateQuartoTools shells out several times on a
 %   miss (PATH, the registry, the R quarto package), and the answer does not

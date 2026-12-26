@@ -13,6 +13,7 @@ classdef ComponentSelectorTableTest < matlab.unittest.TestCase
         % ICLabel's own class list and order.
         Classes = {'Brain', 'Muscle', 'Eye', 'Heart', 'Line Noise', ...
                    'Channel Noise', 'Other'}
+        RemoveColumn = 3
     end
 
     methods (TestClassSetup)
@@ -40,11 +41,12 @@ classdef ComponentSelectorTableTest < matlab.unittest.TestCase
         %THELABELSITSRIGHTAFTERTHECOMPONENTNUMBER  Before the seven
         %   probability columns, not after them: it is the summary of those
         %   columns, and a verdict placed past them is a verdict nobody
-        %   scrolls to.
+        %   scrolls to. The tick to remove it follows at once, for the same
+        %   reason: past the probabilities it was outside the window.
             [colNames, colFmt, colEdit] = componentTableColumns( ...
                 testCase.Classes, testCase.probRow('Brain', 0.9));
 
-            testCase.verifyEqual(colNames(1:3), {'IC', 'Label', 'Brain'});
+            testCase.verifyEqual(colNames(1:4), {'IC', 'Label', 'Remove', 'Brain'});
             testCase.verifyEqual(colFmt{2}, 'char');
             testCase.verifyFalse(colEdit(2), 'The verdict is ICLabel''s, not the user''s.');
         end
@@ -128,6 +130,7 @@ classdef ComponentSelectorTableTest < matlab.unittest.TestCase
             testCase.verifyEqual(data{1, rvCol}, '7');
             testCase.verifyEqual(data{2, rvCol}, 'no fit', ...
                 'An empty cell would read as "not measured", which is not what happened.');
+            testCase.verifyEqual(componentTableColumns(testCase.Classes, probs, 0.07), colNames);
         end
 
         function theDipoleColumnIsBlankThroughoutWhenFittingWasUnavailable(testCase)
@@ -136,7 +139,7 @@ classdef ComponentSelectorTableTest < matlab.unittest.TestCase
             [colNames, ~, ~, data] = componentTableColumns(testCase.Classes, probs, []);
 
             rvCol = find(strcmp(colNames, 'Dipole RV %'));
-            testCase.verifyEqual(data(:, rvCol)', {'no fit', 'no fit'});
+            testCase.verifyEqual(data(:, rvCol)', {'', ''});
         end
 
         function onlyTheRemoveColumnIsEditable(testCase)
@@ -146,9 +149,7 @@ classdef ComponentSelectorTableTest < matlab.unittest.TestCase
             [colNames, ~, colEdit] = componentTableColumns( ...
                 testCase.Classes, testCase.probRow('Brain', 0.9));
 
-            testCase.verifyEqual(colNames{end}, 'Remove');
-            testCase.verifyTrue(colEdit(end));
-            testCase.verifyFalse(any(colEdit(1:end - 1)));
+            testCase.verifyEqual(colNames(colEdit), {'Remove'});
         end
 
         % --- ticks to component numbers ---------------------------------- %
@@ -162,8 +163,8 @@ classdef ComponentSelectorTableTest < matlab.unittest.TestCase
         function theTickedComponentsComeBackInOrder(testCase)
             [~, ~, ~, data] = componentTableColumns(testCase.Classes, ...
                 repmat(testCase.probRow('Brain', 0.9), 5, 1));
-            data{4, end} = true;
-            data{2, end} = true;
+            data{4, testCase.RemoveColumn} = true;
+            data{2, testCase.RemoveColumn} = true;
 
             testCase.verifyEqual(componentsTicked(data), [2 4]);
         end
@@ -179,7 +180,7 @@ classdef ComponentSelectorTableTest < matlab.unittest.TestCase
                 [repmat(testCase.probRow('Brain', 0.9), 6, 1); ...
                  testCase.probRow('Eye', 0.95)]);
             sorted = data([7 1:6], :);      % as sorting by Label would leave it
-            sorted{1, end} = true;          % tick the eye component, now row 1
+            sorted{1, testCase.RemoveColumn} = true;   % tick the eye component, now row 1
 
             testCase.verifyEqual(componentsTicked(sorted), 7);
         end
@@ -190,8 +191,8 @@ classdef ComponentSelectorTableTest < matlab.unittest.TestCase
         %   ticked: it would remove a component the user never chose.
             [~, ~, ~, data] = componentTableColumns(testCase.Classes, ...
                 repmat(testCase.probRow('Brain', 0.9), 3, 1));
-            data{1, end} = [];
-            data{2, end} = true;
+            data{1, testCase.RemoveColumn} = [];
+            data{2, testCase.RemoveColumn} = true;
 
             testCase.verifyEqual(componentsTicked(data), 2);
         end

@@ -58,12 +58,11 @@ function clusters = summarizeClusterStat(stat, alpha)
 
     % clusterStat is the cluster's own MASS -- the summed test statistic over
     % its points -- and it is the quantity the permutation test actually
-    % compares against its null distribution. It used to be dropped here,
-    % which left the report able to say a cluster was significant but not
-    % how large it was, unable to mark the observed value on the null
-    % distribution, and unable to offer any effect size at the cluster level
-    % at all. A p-value with no magnitude beside it is exactly what the rest
-    % of this application refuses to print.
+    % compares against its null distribution. The report needs it to say how
+    % large a cluster was, to mark the observed value on the null
+    % distribution, and to offer an effect size at the cluster level: a
+    % p-value with no magnitude beside it is exactly what the rest of this
+    % application refuses to print.
     clusters = struct('sign', {}, 'pValue', {}, 'significant', {}, ...
         'channels', {}, 'timeRangeMs', {}, 'nPoints', {}, 'clusterIndex', {}, ...
         'clusterStat', {});

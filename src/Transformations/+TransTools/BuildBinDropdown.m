@@ -2,8 +2,7 @@ function dropdown = BuildBinDropdown(grid, row, col, binLabels, valueChangedFcn,
 %BUILDBINDROPDOWN  The "Bin:" label + uidropdown row shared by the views
 %   that show one bin (or trial) at a time: TimeScrubStrip (paired with its
 %   own time slider), EpochView, FourierView, SpectralMeasureView,
-%   CovarianceView and CrossCorrelationView. It began as two identical
-%   copies, consolidated here.
+%   CovarianceView and CrossCorrelationView.
 %
 %   Builds into a nested [1,2] uigridlayout inside GRID at ROW/COL
 %   (ColumnWidth {40,'1x'} for the "Bin:" label + the dropdown itself,

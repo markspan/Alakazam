@@ -33,6 +33,8 @@ classdef BayesFactorReportTest < matlab.unittest.TestCase
             here = fileparts(mfilename('fullpath'));
             root = fileparts(here);
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
+                fullfile(root, 'src', 'Transformations')));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(root, 'src', 'Reports')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(root, 'src', 'Support')));
@@ -77,13 +79,13 @@ classdef BayesFactorReportTest < matlab.unittest.TestCase
         end
 
         function theGuideSaysWhereThereIsNone(testCase)
-        %THEGUIDESAYSWHERETHEREISNONE  A rank-based test replaces the t-test
-        %   when the data depart from normality, and it carries no Bayes
-        %   factor. A blank cell with no explanation reads as a bug, so the
-        %   guide says so, and names the prior the numbers depend on.
+        %THEGUIDESAYSWHERETHEREISNONE  The rank-based test beside the t-test
+        %   carries no Bayes factor. A blank cell with no explanation reads as
+        %   a bug, so the guide says so, and names the prior the numbers
+        %   depend on.
             qmd = generateQuartoReport(ReportFixtures.censusEntries('F-ERP2'), 'x.csv');
 
-            testCase.verifySubstring(qmd, 'rank-based test was reported instead, no Bayes factor');
+            testCase.verifySubstring(qmd, 'The rank-based test beside it has none');
             testCase.verifySubstring(qmd, 'JZS prior');
             testCase.verifySubstring(qmd, 'Welch');
         end

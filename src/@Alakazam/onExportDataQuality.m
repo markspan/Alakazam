@@ -28,14 +28,13 @@ function onExportDataQuality(this)
     % or more). Dropping the indicator before it left that entire stretch
     % with no feedback at all, which reads as the app having hung.
     [restoreBusy, setBusy] = beginBusy(this.MainFigure, 'Assessing data quality...');
-    entries = this.collectDataQualityEntries(averages(keep));
+    [entries, leftOut] = this.collectDataQualityEntries(averages(keep));
 
     if isempty(entries)
         clear restoreBusy;   % dismiss the spinner BEFORE the dialog, not behind it
-        % LEGACY-JAVA-GUI: msgbox, see the note near onListEvents.
-        msgbox(['There is nothing to assess yet. A data-quality report is built from each ' ...
+        infoDialog(['There is nothing to assess yet. A data-quality report is built from each ' ...
             'subject''s Average and the segmented data behind it, so run Average on at ' ...
-            'least one segmented dataset first.'], 'Nothing to assess');
+            'least one segmented dataset first.' leftOutNote(leftOut)], 'Nothing to assess');
         return;
     end
 
@@ -78,13 +77,14 @@ function onExportDataQuality(this)
                 [~, base] = fileparts(measureCsv);
                 measureName = [base '.csv'];
             end
-        catch
+        catch err
             measureName = '';
+            leftOut{end + 1} = ['the scores of single trials: ' err.message];
         end
 
         qmdText = generateDataQualityReport(entries, [summaryName '.csv'], ...
             [trialName '.csv'], [smeName '.csv'], measureName, [provName '.csv'], ...
-            {[blinkName '.csv'], [veogName '.csv']});
+            {[blinkName '.csv'], [veogName '.csv']}, leftOut);
         qmdFile = [stem '.qmd'];
         writeQmdFile(qmdFile, qmdText, 'Alakazam:onExportDataQuality');
 
@@ -99,17 +99,20 @@ function onExportDataQuality(this)
                 numel(entries), string(stamp, 'dd-MMM-yyyy HH:mm'));
             this.persistReportNode(reportLabel, htmlFile, qmdFile);
             this.Plotter.plotCurrent();
+            if ~isempty(leftOut)
+                clear restoreBusy;
+                infoDialog(sprintf('The report is in the Reports tree: "%s".%s', reportLabel, leftOutNote(leftOut)), ...
+                    'Not everything is in the report', 'warning');
+            end
         else
             clear restoreBusy;
-            % LEGACY-JAVA-GUI: warndlg, see the note near onListEvents.
-            warndlg(sprintf(['The data-quality report (.qmd) was written to the Reports folder but ' ...
-                'could not be rendered automatically: %s\n\nRender it yourself with:\nquarto render "%s"'], ...
-                renderError, qmdFile), 'Report not rendered');
+            infoDialog(sprintf(['The data-quality report (.qmd) was written to the Reports folder but ' ...
+                'could not be rendered automatically: %s\n\nRender it yourself with:\nquarto render "%s"%s'], ...
+                renderError, qmdFile, leftOutNote(leftOut)), 'Report not rendered', 'warning');
         end
     catch ME
         clear restoreBusy;
-        % LEGACY-JAVA-GUI: warndlg, see the note near onListEvents.
-        warndlg(sprintf('I wasn''t able to build the data-quality report: %s', ME.message), ...
-            'Could not generate report');
+        infoDialog(sprintf('I wasn''t able to build the data-quality report: %s', ME.message), ...
+            'Could not generate report', 'warning');
     end
 end

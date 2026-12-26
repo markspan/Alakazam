@@ -139,7 +139,68 @@ classdef MatlabCodeTest < matlab.unittest.TestCase
             testCase.verifySubstring(code, sprintf('function EEG = addLog_2(EEG)\nEEG.data = EEG.data + 2;'));
             testCase.verifyFalse(contains(code, 'MatlabCode('), 'The step is the function, not the transformation.');
         end
+
+        function helpersOfTheSameNameStayApart(testCase)
+        %HELPERSOFTHESAMENAMESTAYAPART  Two steps whose own local functions share
+        %   a name, with different bodies. A script can define a name once, so
+        %   one is renamed, with its calls, and with nothing else that is
+        %   spelled the same: a field, a text, a comment.
+            body = @(k) sprintf(['function EEG = step%d(EEG)\n%% shift, in \x00B5V\n' ...
+                'EEG.data = shift(EEG.data);\nEEG.shift = ''shift'';\nEEG.data = feval(@shift, EEG.data);\n' ...
+                'end\n\nfunction x = shift(x)\nx = x + %d;\nend'], k, k);
+            code = exportedScript({body(1), body(2)});
+            tree = mtree(code);
+            names = cellstr(strings(Fname(mtfind(tree, 'Kind', 'FUNCTION'))));
+            testCase.verifyEqual(numel(unique(names)), numel(names), strjoin(names, ', '));
+            testCase.verifySubstring(code, 'EEG.data = shift_2(EEG.data);');
+            testCase.verifySubstring(code, 'EEG.data = feval(@shift_2, EEG.data);');
+            testCase.verifySubstring(code, sprintf('function x = shift_2(x)\nx = x + 2;'));
+            testCase.verifyEqual(count(code, 'EEG.shift = ''shift'';'), 2);
+        end
+
+        function aFunctionWithoutItsEndGetsOneInTheScript(testCase)
+        %   A file may leave out the end of its functions, a script may not.
+            code = exportedScript({sprintf(['function EEG = plain(EEG)\nEEG.data = twice(EEG.data);\n\n' ...
+                'function x = twice(x)\nx = 2 * x;'])});
+            tree = mtree(code);
+            testCase.verifyFalse(tree.count == 1, 'The script has to parse.');
+            testCase.verifyTrue(endsWith(strtrim(code), sprintf('x = 2 * x;\nend')));
+        end
+
+        function oneFunctionInThreeRecordingsIsWrittenOnce(testCase)
+            codeA = sprintf('function EEG = addLog(EEG)\nEEG.data = EEG.data + 1;\nend');
+            codeB = strrep(codeA, '+ 1', '+ 2');
+            code = exportedScript({codeA, codeB, codeB});
+            testCase.verifyEqual(count(code, 'function EEG = addLog'), 2);
+            testCase.verifyFalse(contains(code, 'addLog_3'));
+        end
+
+        function aHelperNamedAsATransformationDoesNotHideIt(testCase)
+            code = exportedScript({sprintf(['function EEG = mine(EEG)\nEEG.data = Baseline(EEG.data);\nend\n' ...
+                'function x = Baseline(x)\nx = x - 1;\nend'])}, ...
+                struct('transformId', 'Baseline', 'params', struct('Window', [-200 0]), 'parent', -1));
+            testCase.verifySubstring(code, 'function x = Baseline_2(x)');
+            testCase.verifySubstring(code, 'EEG.data = Baseline_2(EEG.data);');
+        end
     end
+end
+
+% ======================================================================= %
+function script = exportedScript(codes, laterStep)
+%EXPORTEDSCRIPT  The script exported for one recording per element of CODES,
+%   each with that text as its MATLAB Code step, and LATERSTEP after it.
+    subjects = struct('name', {}, 'rawFile', {}, 'loader', {}, 'steps', {});
+    for k = 1:numel(codes)
+        name = regexp(codes{k}, '=\s*(\w+)\(', 'tokens', 'once');
+        steps = struct('transformId', 'MatlabCode', ...
+            'params', struct('code', codes{k}, 'name', name{1}), 'parent', -1);
+        if nargin > 1
+            steps(2) = laterStep;
+        end
+        subjects(k) = struct('name', sprintf('s%d', k), 'rawFile', sprintf('s%d.set', k), ...
+            'loader', 'set', 'steps', steps);
+    end
+    script = exportAnalysisScript(subjects, [], struct());
 end
 
 % ======================================================================= %

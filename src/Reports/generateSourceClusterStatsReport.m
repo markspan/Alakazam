@@ -80,13 +80,17 @@ function lines = methodLines(summary)
         sprintf('| Multiple-comparison correction | %s |', correctionName(opts.correctm)) ...
         correctionParameterRow(summary) ...
         sprintf('| Permutations | %s |', permutationText(opts.numrandomization)) ...
-        sprintf('| Smallest attainable p | %s |', smallestPText(opts.numrandomization)) ...
+        sprintf('| Smallest attainable p | %s |', ClusterStats.resolutionOf(summary).text) ...
         sprintf('| Alpha | %g, %s |', opts.alpha, tailText(opts.tail)) ...
         '' ...
         ['Only the contrast above was tested. If several contrasts were run on ' ...
          'these data, nothing here corrects across them: the correction below is ' ...
          'family-wise over the vertex-by-time volume of this one test.'] ...
         ''};
+    limit = ClusterStats.cannotReach(ClusterStats.resolutionOf(summary), opts.alpha);
+    if ~isempty(limit)
+        lines = [lines, {['**' limit '**'], ''}];
+    end
 end
 
 function row = correctionParameterRow(summary)
@@ -245,19 +249,8 @@ end
 function line = smallestAttainableLine(summary)
 %SMALLESTATTAINABLELINE  Restate the resolution of the test beside the
 %   figure, where a reader is looking at the very draws that set it.
-    n = NaN;
-    if isfield(summary, 'opts') && isfield(summary.opts, 'numrandomization')
-        n = summary.opts.numrandomization;
-    end
-    if ~isnumeric(n) || ~isscalar(n) || ~isfinite(n)
-        line = ['The smallest p this test can report is set by the number of ' ...
-                'permutations drawn, so a p at that floor means "no relabelling ' ...
-                'reached this", not "vanishingly improbable".'];
-        return;
-    end
-    line = sprintf(['With %d permutations the smallest p this test can report is ' ...
-        '%.4g, so a p at that floor means "no relabelling reached this value", ' ...
-        'not "vanishingly improbable".'], n, 1 / (n + 1));
+    line = sprintf(['The smallest p this test can report is %s. A p at that floor means "no other ' ...
+        'relabelling reached this value", not "vanishingly improbable".'], ClusterStats.resolutionOf(summary).text);
 end
 
 function lines = appendixLines(extras)
@@ -418,18 +411,6 @@ function s = permutationText(n)
     end
 end
 
-function s = smallestPText(n)
-%SMALLESTPTEXT  A Monte Carlo p-value cannot fall below 1/(N+1). Stated so
-%   that "p < 0.001" is read as the resolution of the test rather than as a
-%   vanishingly small probability.
-    if ischar(n) || isstring(n)
-        s = 'exact (every permutation enumerated)';
-    else
-        s = sprintf('%.4g (= 1/(%d+1), the resolution of a Monte Carlo test)', ...
-            1 / (double(n) + 1), n);
-    end
-end
-
 function lines = limitationLines(summary)
 %LIMITATIONLINES  Placed before the results, deliberately, see this file's
 %   own header.
@@ -437,9 +418,7 @@ function lines = limitationLines(summary)
 %   THE QUANTITATIVE PARAGRAPHS ARE APPENDED INSIDE THIS BLOCKQUOTE, not
 %   emitted beside it. Each begins with its own '>' and continues the same
 %   callout; a blank line between them would split one caveat into three
-%   and let a reader stop after the first. resolutionParagraph was written
-%   and then never called at all, which is how it came to be documented in
-%   the readme while appearing in no report.
+%   and let a reader stop after the first.
     lines = { ...
         '## How to read this' ...
         '' ...

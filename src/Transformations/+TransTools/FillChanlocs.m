@@ -34,7 +34,9 @@ function EEG = FillChanlocs(EEG, errorId, elcFile)
         throw(MException(errorId, ...
             'I''m unable to auto-fill electrode positions: %s could not be found.', elcFile));
     end
-    EEG = pop_chanedit(EEG, 'lookup', elcFile);
+    % OverBins, because pop_chanedit checks the whole dataset, and on an
+    % average EEGLAB asks what to do about epochs that do not match its trials.
+    EEG = TransTools.OverBins(EEG, @(E) pop_chanedit(E, 'lookup', elcFile));
     % A location lookup fills positions but never channel types; guess the
     % blank ones by label so eegChannelMask can separate EOG/ECG/... from the
     % scalp EEG (an untyped dataset otherwise reads as all-EEG).

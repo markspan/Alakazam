@@ -424,105 +424,87 @@ function [windows, errMsg] = windowsFromRows(data, allLabels)
 %   one thing at a time and re-clicks OK, matching TransformOptionsDialog/
 %   GrandAverageDialog's own one-uialert-at-a-time validation style).
     errMsg = '';
-    nRows = size(data, 1);
-    windows = cell(1, nRows);
-
-    for r = 1:nRows
-        label = strtrim(char(string(data{r, 1})));
-        if isempty(label)
+    windows = cell(1, size(data, 1));
+    for r = 1:size(data, 1)
+        window = windowFromRow(data(r, :));
+        if isempty(window.label)
             errMsg = sprintf('Row %d is missing a label -- would you give it one before continuing?', r);
-            return;
-        end
-
-        startMs = data{r, 2};
-        stopMs  = data{r, 3};
-        if ~isnumeric(startMs) || ~isnumeric(stopMs) || isnan(startMs) || isnan(stopMs)
-            errMsg = sprintf('I''m afraid window "%s" needs numeric Start/Stop times.', label);
-            return;
-        end
-        if startMs > stopMs
-            errMsg = sprintf('Window "%s": Start (%.4g ms) would need to come before Stop (%.4g ms), not after it.', ...
-                label, startMs, stopMs);
-            return;
-        end
-
-        measure = char(string(data{r, 4}));
-
-        % Width (ms): for Area it is the scope switch (0/blank = whole
-        % window, > 0 = a peak-locked band that wide) and needs no
-        % validation; for the other measures it is unused. Blank defaults
-        % to 0 so the column stays numeric.
-        width = data{r, 6};
-        if ~isnumeric(width) || isnan(width)
-            width = 0;
-        end
-
-        % Local pts: a non-negative whole number (0 = absolute peak). Only
-        % the peak-locating measures use it, and irrelevant cells are
-        % greyed; an empty/blank cell defaults to 0 rather than erroring,
-        % so a greyed value never blocks OK. A clearly-bad value (negative
-        % or fractional) is still caught.
-        localPoints = data{r, 7};
-        if isnumeric(localPoints) && ~isnan(localPoints)
-            if localPoints < 0 || mod(localPoints, 1) ~= 0
-                errMsg = sprintf('I''m afraid window "%s": "Local pts" needs to be a whole number >= 0 (0 = absolute peak).', label);
-                return;
-            end
         else
-            localPoints = 0;
+            errMsg = windowProblem(window, allLabels);
         end
-
-        % Fraction: required in (0,1) for the two fractional-latency
-        % measures; carried through unvalidated otherwise.
-        fraction = data{r, 8};
-        isFractional = any(strcmpi(measure, {'Fractional Peak Latency', 'Fractional Area Latency'}));
-        if isFractional && (~isnumeric(fraction) || isnan(fraction) || fraction <= 0 || fraction >= 1)
-            errMsg = sprintf('Window "%s" is a %s measure, so it would need a Fraction strictly between 0 and 1 (e.g. 0.5).', ...
-                label, measure);
+        if ~isempty(errMsg)
             return;
         end
-        if ~isnumeric(fraction) || isnan(fraction)
-            fraction = 0.5; % keep the stored field numeric even for non-fractional rows
+        windows{r} = withDefaults(window);
+    end
+end
+
+function window = windowFromRow(row)
+%WINDOWFROMROW  One table row as a window, its numbers as they were typed: NaN
+%   for a cell that holds none.
+    text = @(k) char(string(row{k}));
+    window = struct('label', strtrim(text(1)), 'start', numberIn(row{2}), 'stop', numberIn(row{3}), ...
+        'measure', text(4), 'polarity', text(5), 'width', numberIn(row{6}), ...
+        'localPoints', numberIn(row{7}), 'fraction', numberIn(row{8}), 'areaMode', text(9), ...
+        'baseline', strtrim(text(10)), 'refChannel', strtrim(text(11)), 'channels', strtrim(text(12)));
+end
+
+function value = numberIn(cellValue)
+    value = NaN;
+    if isnumeric(cellValue) && isscalar(cellValue)
+        value = double(cellValue);
+    end
+end
+
+function window = withDefaults(window)
+%WITHDEFAULTS  The stored window: its fields stay numeric where a measure does
+%   not use them and the cell is greyed. A width of 0 is the whole window for
+%   an area, and 0 local points an absolute peak.
+    for default = {'width', 'localPoints', 'fraction'; 0, 0, 0.5}
+        if isnan(window.(default{1}))
+            window.(default{1}) = default{2};
         end
+    end
+end
 
-        areaMode = char(string(data{r, 9}));   % dropdown, always a valid choice
+function problem = windowProblem(window, allLabels)
+%WINDOWPROBLEM  The first thing wrong with a window, as a sentence for the
+%   user, or ''. A blank cell that the measure does not need is no problem.
+    problem = '';
+    label = window.label;
+    if isnan(window.start) || isnan(window.stop)
+        problem = sprintf('I''m afraid window "%s" needs numeric Start/Stop times.', label);
+    elseif window.start > window.stop
+        problem = sprintf('Window "%s": Start (%.4g ms) would need to come before Stop (%.4g ms), not after it.', ...
+            label, window.start, window.stop);
+    elseif window.localPoints < 0 || (~isnan(window.localPoints) && mod(window.localPoints, 1) ~= 0)
+        problem = sprintf('I''m afraid window "%s": "Local pts" needs to be a whole number >= 0 (0 = absolute peak).', label);
+    elseif any(strcmpi(window.measure, {'Fractional Peak Latency', 'Fractional Area Latency'})) ...
+            && ~(window.fraction > 0 && window.fraction < 1)
+        problem = sprintf('Window "%s" is a %s measure, so it would need a Fraction strictly between 0 and 1 (e.g. 0.5).', ...
+            label, window.measure);
+    elseif ~isempty(window.baseline) && ...
+            sum(~isnan(str2double(strtrim(strsplit(window.baseline, {',', ' '}))))) ~= 2
+        problem = sprintf('Window "%s": Baseline would need to be two numbers (e.g. "-100 0") or left blank.', label);
+    else
+        problem = channelProblem(window, allLabels);
+    end
+end
 
-        % Baseline (ms): blank, or exactly two numbers (e.g. "-100 0")
-        % subtracted before measuring. Applies to any measure, so it is
-        % validated for every row.
-        baseline = strtrim(char(string(data{r, 10})));
-        if ~isempty(baseline)
-            nums = str2double(strtrim(strsplit(baseline, {',', ' '})));
-            if sum(~isnan(nums)) ~= 2
-                errMsg = sprintf('Window "%s": Baseline would need to be two numbers (e.g. "-100 0") or left blank.', label);
-                return;
-            end
-        end
-
-        % Channels: the raw text is stored as-is on the window (so pools
-        % survive round-trips as text -- see measureChannelSpecs, the
-        % shared parser); validate it here by parsing, surfacing the
-        % parser's own friendly error (unknown channel, unbalanced brace)
-        % which already names the window.
-        chText = strtrim(char(string(data{r, 12})));
-        try
-            measureChannelSpecs(chText, allLabels, label);
-        catch ME
-            errMsg = ME.message;
-            return;
-        end
-
-        refChannel = strtrim(char(string(data{r, 11})));
-        if ~isempty(refChannel) && ~any(strcmpi(allLabels, refChannel))
-            errMsg = sprintf('I''m afraid window "%s" names a reference channel ("%s") that is not in this dataset.', ...
-                label, refChannel);
-            return;
-        end
-
-        windows{r} = struct('label', label, 'start', double(startMs), 'stop', double(stopMs), ...
-            'measure', measure, 'polarity', char(string(data{r, 5})), 'width', double(width), ...
-            'localPoints', double(localPoints), 'fraction', double(fraction), ...
-            'areaMode', areaMode, 'baseline', baseline, 'refChannel', refChannel, 'channels', chText);
+function problem = channelProblem(window, allLabels)
+%CHANNELPROBLEM  The channels are stored as the text typed, so that pools
+%   survive a round trip; measureChannelSpecs, the shared parser, says what is
+%   wrong with them and names the window.
+    problem = '';
+    try
+        measureChannelSpecs(window.channels, allLabels, window.label);
+    catch ME
+        problem = ME.message;
+        return;
+    end
+    if ~isempty(window.refChannel) && ~any(strcmpi(allLabels, window.refChannel))
+        problem = sprintf('I''m afraid window "%s" names a reference channel ("%s") that is not in this dataset.', ...
+            window.label, window.refChannel);
     end
 end
 
@@ -596,8 +578,6 @@ function [data, derivations] = readMeasuresFile(filePath)
             normAreaMode(r), baselineText(r), r.refChannel, r.channels};
     end
 end
-
-% linesFromText/textFromLines (src/Support/) used to be duplicated locally here.
 
 function v = rowNum(r, name, default)
 %ROWNUM  R.(NAME) if present, non-empty and numeric, else DEFAULT -- used

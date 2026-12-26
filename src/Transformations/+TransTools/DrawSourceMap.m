@@ -5,7 +5,7 @@ function brainPatch = DrawSourceMap(ax, sourcePower, sourcemodel, mapLimit, brai
 %   mode.
 %
 %   SOURCEPOWER is one value per SOURCEMODEL vertex (a single column of
-%   TransTools.ComputeSourceEstimate's own nVertex x nTime output, already
+%   TransTools.InverseSolution's own nVertex x nTime output, already
 %   sliced to the instant being drawn -- same "caller slices, this just
 %   draws" contract as DrawBrainMap). SOURCEMODEL is
 %   BuildSourceForwardModel's own second return value (.pos/.tri).
@@ -23,7 +23,7 @@ function brainPatch = DrawSourceMap(ax, sourcePower, sourcemodel, mapLimit, brai
 %   DrawBrainMap's own scalp-topography mesh; see its own header comment
 %   for the full reasoning. Returns the (possibly newly created) patch handle.
 %
-%   See also TRANSTOOLS.COMPUTESOURCEESTIMATE, TRANSTOOLS.DRAWBRAINMAP,
+%   See also TRANSTOOLS.INVERSESOLUTION, TRANSTOOLS.DRAWBRAINMAP,
 %   TRANSTOOLS.DRAWBRAINPATCH.
     if nargin < 5
         brainPatch = [];

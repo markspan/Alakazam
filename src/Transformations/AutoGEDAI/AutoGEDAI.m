@@ -2,9 +2,9 @@ function [EEG, opts] = AutoGEDAI(input, varargin)
 %% AutoGEDAI  Denoise EEG with GEDAI (generalized eigenvalue decomposition).
 %
 %   Runs GEDAI (Ros et al., 2025), an EEGLAB plugin that separates brain
-%   signal from artifacts using generalized eigenvalue decomposition against
+%   signal from artefacts using generalized eigenvalue decomposition against
 %   a theoretical leadfield-based reference covariance, with automatic
-%   signal/artifact-subspace thresholding (SENSAI). It is a broadband
+%   signal/artefact-subspace thresholding (SENSAI). It is a broadband
 %   alternative (or complement) to AutoEyeICA: run whichever suits the
 %   dataset, or neither.
 %
@@ -65,6 +65,7 @@ function [EEG, opts] = AutoGEDAI(input, varargin)
 %   See also: AutoEyeICA.
 
 [opts, interactive] = TransTools.InitGuard(nargin, 'Alakazam:AutoGEDAI', varargin{:});
+TransTools.RefuseAverage(input, 'AutoGEDAI');
 
 %% GEDAI is an optional, noncommercially-licensed plugin: make sure its
 %  newest release is installed (with consent, the first time) and is the
@@ -228,13 +229,11 @@ clear restoreWarnings
 %  (pop_select/GEDAI may add or drop chanlocs fields) for no real benefit.
 %
 %  GEDAI's epoch rejection shrinks the sample count, so EEGclean's data no
-%  longer lines up with the excluded channels' original-length data. This
-%  used to be a hard error on the grounds that "there is no way to know
-%  which epochs/samples GEDAI kept". There is: GEDAI records the mask it
-%  applied as EEGclean.etc.GEDAI.samples_to_keep, a logical over the
-%  ORIGINAL sample axis (built as true(1, pnts), cleared for each rejected
-%  epoch, then applied as EEGclean.data(:, samples_to_keep)). It is set on
-%  every path through GEDAI, including the no-rejection one.
+%  longer lines up with the excluded channels' original-length data. GEDAI
+%  records the mask it applied as EEGclean.etc.GEDAI.samples_to_keep, a
+%  logical over the ORIGINAL sample axis (built as true(1, pnts), cleared for
+%  each rejected epoch, then applied as EEGclean.data(:, samples_to_keep)). It
+%  is set on every path through GEDAI, including the no-rejection one.
 %
 %  So the rejected samples are put back as NaN rather than refused. That
 %  keeps the dataset its original shape -- the excluded non-EEG channels
@@ -312,9 +311,8 @@ function keep = keptSampleMask(EEGclean, nOriginalSamples, nKeptSamples)
 %   mask would scatter one recording's samples into the wrong slots --
 %   corrupting the dataset in a way nothing downstream could detect.
 %
-%   Fails with the same friendly error the hard refusal used to give if the
-%   mask is absent or does not describe this reduction, so the worst case
-%   is the behaviour that was there before rather than bad data.
+%   Stops with an error when the mask is absent or does not describe this
+%   reduction, rather than line the channels up wrongly.
     keep = [];
     if isfield(EEGclean, 'etc') && isstruct(EEGclean.etc) ...
             && isfield(EEGclean.etc, 'GEDAI') && isstruct(EEGclean.etc.GEDAI) ...

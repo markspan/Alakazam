@@ -46,3 +46,4 @@ function [EEG, opts] = ScalpDistribution(input, varargin)
 opts = TransTools.InitGuard(nargin, 'Alakazam:ScalpDistribution', varargin{:});
 
 EEG = TransTools.ResolveScalpDistribution(input, 'Alakazam:ScalpDistribution');
+end

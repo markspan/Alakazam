@@ -6,14 +6,12 @@ function [EEG, options] = invoke(transformId, inputEEG, params)
 %   [EEG, OPTIONS] = TransTools.invoke(ID, INPUTEEG, PARAMS) replays it with
 %   a previously captured PARAMS struct, which must not prompt.
 %
-%   WHY THIS EXISTS. The plugin contract used to be a convention: four
-%   separate places called feval(transformId, ...) and each trusted whatever
-%   came back. A convention with no boundary is not an interface, it is a
-%   habit, and the failure mode is silence -- a transformation that returns
-%   the wrong shape corrupts the workspace tree downstream of the call,
-%   somewhere else entirely, long after the plugin that did it has returned.
+%   WHY THIS EXISTS. A plugin contract that nothing checks fails in silence:
+%   a transformation that returns the wrong shape corrupts the workspace tree
+%   downstream of the call, somewhere else entirely, long after the plugin
+%   that did it has returned.
 %
-%   Every call now goes through here, so a violation stops at the plugin
+%   Every call goes through here, so a violation stops at the plugin
 %   that committed it and is reported against that plugin by name.
 %
 %   WHAT IS CHECKED, and what deliberately is not:
@@ -34,11 +32,9 @@ function [EEG, options] = invoke(transformId, inputEEG, params)
 %
 %   ALSO NOT CHECKED, and worth stating plainly: that cancelling returns []
 %   rather than throwing. Nothing at this seam can tell "threw because the
-%   user cancelled" from "threw because it broke", which is exactly why
-%   DefineBins raised an error dialog on Cancel for as long as it did.
-%   Making that checkable needs cancellation to be expressible -- a
-%   sanctioned identifier the seam recognises -- rather than a convention
-%   about return values.
+%   user cancelled" from "threw because it broke". Making that checkable
+%   needs cancellation to be expressible -- a sanctioned identifier the seam
+%   recognises -- rather than a convention about return values.
 %
 %   DURING AN INTERACTIVE RUN, TransTools.CurrentTool names the step, so its
 %   options dialog can offer the step's manual.
@@ -148,11 +144,9 @@ function tf = isInitSentinel(options)
 %   it straight back out. mergeSeedFields already documents the same value
 %   arriving as stored options.
 %
-%   An earlier version of this check rejected it, on the reasoning that
-%   options must be a struct -- which is true of options a transformation
-%   has actually settled, and not true of the sentinel that means it never
-%   got any. Enforcing a contract clause that the contract does not contain
-%   is worse than not enforcing it, because it breaks working plugins.
+%   Options have to be a struct once a transformation has settled them. The
+%   sentinel means that it never got any, and refusing it would break working
+%   plugins.
     tf = (ischar(options) || isstring(options)) && strcmpi(string(options), "Init");
 end
 

@@ -1,4 +1,4 @@
-function entries = collectDataQualityEntries(this, files)
+function [entries, leftOut] = collectDataQualityEntries(this, files)
 %COLLECTDATAQUALITYENTRIES  One data-quality entry per Averaged ERP in the
 %   Data & Analyses tree, as a struct array with .subject/.group/.session,
 %   .quality (a dataQualityMetrics() return) and .file (the average's cache
@@ -7,6 +7,9 @@ function entries = collectDataQualityEntries(this, files)
 %   COLLECTDATAQUALITYENTRIES(THIS, FILES) describes only the averages in
 %   FILES, the ones a report chose (chooseAnalysisBranches); by default
 %   every subject's average (subjectAverageFiles).
+%
+%   [ENTRIES, LEFTOUT] = ... also names the averages that could not be
+%   described, each as "recording: why" (see LEFTOUTNOTE).
 %
 %   Keyed on Average nodes, not on epoched ones, for two reasons: an
 %   Average is the unit that actually enters the group analysis (the same
@@ -26,6 +29,7 @@ function entries = collectDataQualityEntries(this, files)
 %
 %   See also DATAQUALITYMETRICS, COLLECTENTRIESWITHFIELD.
     entries = struct('subject', {}, 'group', {}, 'session', {}, 'quality', {}, 'file', {});
+    leftOut = {};
 
     nodes = this.Workspace.Tree.allNodes();
     if isempty(nodes)
@@ -46,6 +50,7 @@ function entries = collectDataQualityEntries(this, files)
             continue; % a node can outlive its file -- see loadNodeEEG's own note
         end
         node = byFile(files{i});
+        subject = recordingName(this.Workspace.Tree, node);
         epochedFile = nearestEpochedAncestor(this.Workspace.Tree, byFile, node);
         averaged = load(node.UserData, 'EEG');
         if isempty(epochedFile)
@@ -56,7 +61,8 @@ function entries = collectDataQualityEntries(this, files)
             % since "this subject has no quality figures" and "this subject
             % is not in the report" read very differently to whoever checks.
             if ~isDeconvolved(averaged.EEG)
-                continue; % nothing segmented behind it (e.g. a loaded .erp)
+                leftOut{end + 1} = [subject ': the epochs behind its average are not in this workspace']; %#ok<AGROW>
+                continue;
             end
             quality = deconvolutionQuality(averaged.EEG);
         else
@@ -65,17 +71,12 @@ function entries = collectDataQualityEntries(this, files)
             rejectionRan = rejectionInChain(this.Workspace.Tree, byFile, epochedFile);
             try
                 quality = dataQualityMetrics(epoched.EEG, averaged.EEG, windows, rejectionRan);
-            catch
-                continue; % single-trial or otherwise undescribable -- see dataQualityMetrics' own guard
+            catch err
+                leftOut{end + 1} = [subject ': ' err.message]; %#ok<AGROW>
+                continue;
             end
         end
 
-        subjectNode = this.Workspace.Tree.rootOf(node.Id);
-        if isempty(subjectNode)
-            subject = node.Name;
-        else
-            subject = subjectNode.Name;
-        end
         entries(end + 1) = struct('subject', subject, ... %#ok<AGROW>
             'group', this.Workspace.groupFor(subject), ...
             'session', this.Workspace.sessionFor(subject), ...
@@ -84,6 +85,15 @@ function entries = collectDataQualityEntries(this, files)
 end
 
 % ----------------------------------------------------------------------- %
+function name = recordingName(tree, node)
+%RECORDINGNAME  The recording a node belongs to: the name of its root.
+    root = tree.rootOf(node.Id);
+    if isempty(root)
+        root = node;
+    end
+    name = root.Name;
+end
+
 function tf = isDeconvolved(EEG)
 %ISDECONVOLVED  Was this average fitted rather than averaged? Asked of the
 %   dataset's own provenance, not of the node's name, so a renamed node or a

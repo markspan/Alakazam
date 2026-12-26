@@ -32,7 +32,7 @@ function q = deconvolutionQuality(averaged)
 %   See also DATAQUALITYMETRICS, COLLECTDATAQUALITYENTRIES, UNFOLD.FITBINS,
 %   DECONVOLVE.
     info = unfoldInfo(averaged);
-    labels = channelLabels(averaged);
+    labels = TransTools.ChannelLabels(averaged);
     nChan = numel(labels);
     groups = repmat({'EEG'}, 1, nChan);
     if isfield(averaged, 'chanlocs') && numel(averaged.chanlocs) == nChan
@@ -50,6 +50,7 @@ function q = deconvolutionQuality(averaged)
         'pct_channel_epochs_flagged', NaN, ...
         'n_channel_epochs_interpolated', NaN, ...
         'pct_channel_epochs_interpolated', NaN, ...
+        'n_trials_break', NaN, ...
         'n_trials_truncated', NaN, ...
         'pct_trials_truncated', NaN, ...
         'max_truncated_pct_of_epoch', NaN, ...
@@ -57,6 +58,7 @@ function q = deconvolutionQuality(averaged)
         'n_baseline_outlier_trials', NaN, ...
         'pct_baseline_outlier_trials', NaN, ...
         'median_baseline_sd_uv', NaN, ...
+        'noise_prestimulus', true, ...
         'n_bins', numel(binLabels));
 
     q.byBinChannel = struct('bin', {}, 'channel', {}, 'channel_group', {}, 'n_trials', {}, 'n_trials_rejected', {}, ...
@@ -85,7 +87,7 @@ function q = deconvolutionQuality(averaged)
         'rejected', {}, 'baseline_outlier', {});
     % Blinks are counted among the trials that were averaged, and a
     % deconvolution averages none; empty, in dataQualityMetrics' columns.
-    q.blinks = struct('bin', {}, 'source', {}, 'n_trials', {}, 'n_assessed', {}, ...
+    q.blinks = struct('bin', {}, 'source', {}, 'corrected', {}, 'n_trials', {}, 'n_assessed', {}, ...
         'n_blinks', {}, 'pct_blinks', {});
     q.veog = struct('bin', {}, 'time_ms', {}, 'veog_uv', {});
     template = blankRow(emptyProvenance(), '', '', NaN, NaN);
@@ -156,13 +158,5 @@ function counts = binEventCounts(EEG, info, nBins)
     if all(isnan(counts)) && ~isempty(info) && isfield(info, 'binCounts')
         n = min(nBins, numel(info.binCounts));
         counts(1:n) = double(info.binCounts(1:n));
-    end
-end
-
-function labels = channelLabels(EEG)
-    if isfield(EEG, 'chanlocs') && ~isempty(EEG.chanlocs)
-        labels = cellstr(string({EEG.chanlocs.labels}));
-    else
-        labels = arrayfun(@(k) sprintf('ch%d', k), 1:size(EEG.data, 1), 'UniformOutput', false);
     end
 end

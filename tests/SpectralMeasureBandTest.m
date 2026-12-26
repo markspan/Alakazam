@@ -159,6 +159,38 @@ classdef SpectralMeasureBandTest < matlab.unittest.TestCase
             testCase.verifyTrue(out.etc.alz.spectralMeasure.peaks(1).fallback);
         end
 
+        function theCentreOfGravityOfNoiseIsNotUsed(testCase)
+        %THECENTREOFGRAVITYOFNOISEISNOTUSED  Fz holds noise alone. A weak peak,
+        %   1.3 times the background, is still enough for cog(), which asks
+        %   for no height.
+            rows = {bandRow('tone', 'c', 'O1')};
+            run = @() runRows(alphaFixture(10.6, 2, 1), rows, 'let c = cog(7, 11, Fz)');
+            testCase.verifyWarning(run, 'Alakazam:SpectralMeasure:noPeak');
+            [m, out] = quietly(run);
+            testCase.verifyEqual(m{1}.freq, 9);
+            testCase.verifyTrue(out.etc.alz.spectralMeasure.peaks(1).fallback);
+
+            weak = @() runRows(alphaFixture(10.6, 0.003, 1, 200), rows, 'let c = cog(7, 13, O1)');
+            testCase.verifyWarningFree(weak);
+            [~, out] = quietly(weak);
+            testCase.verifyFalse(out.etc.alz.spectralMeasure.peaks(1).fallback);
+        end
+
+        function aNarrowPeakKeepsSpecparamsNarrowestWidth(testCase)
+        %ANARROWPEAKKEEPSSPECPARAMSNARROWESTWIDTH  specparam's
+        %   peak_width_limits are twice the SD (its _gauss_std_limits are the
+        %   limits / 2), so at the default 0.5 Hz no peak is narrower than an
+        %   SD of 0.25 Hz, a full width at half maximum of 0.59 Hz. In 20-s
+        %   segments a pure tone is narrower than that.
+            srate = 250; n = 20 * srate;
+            t = (0:n - 1) / srate;
+            rng(5);
+            data = 5 * cos(2 * pi * 10 * t) + randn(1, n);
+            r = fitPeakFrequency(data, srate, [7 13], struct('segment', 20));
+            testCase.verifyEqual(r.hz, 10, 'AbsTol', 0.05);
+            testCase.verifyEqual(r.fwhm, 2.355 * 0.25, 'RelTol', 0.02);
+        end
+
         function aBumpInTheNoiseIsNotAPeak(testCase)
             % Fz holds noise alone. Its mean spectrum has small maxima, which a
             % peak has to stand two SD of the flattened spectrum above: none

@@ -71,8 +71,8 @@ such conditions directly, tick **Equalise trials across bins**, which averages
 over random subsets that give every bin the same number of trials. Or compare
 them on the **in-phase amplitude** (@sec-tr-spectralmeasure), which has no
 such bias and keeps every trial: each trial is turned by the reference's
-phase and projected onto the channel's own lag, so activity that does not
-follow the reference averages to zero.
+phase and projected onto the channel's own lag, read from the other trials, so
+activity that does not follow the reference averages to zero.
 
 ### A component instead of an electrode
 

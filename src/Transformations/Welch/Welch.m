@@ -190,7 +190,6 @@ function edges = stretchEdges(events, nsamp)
     if isempty(events) || ~isfield(events, 'type') || ~isfield(events, 'latency')
         return;
     end
-    isBoundary = arrayfun(@(e) strcmpi(strtrim(char(string(e.type))), 'boundary'), events);
-    latencies = [events(isBoundary).latency];
+    latencies = [events(TransTools.IsBoundary(events)).latency];
     edges = unique([1, ceil(latencies(latencies > 1 & latencies <= nsamp)), nsamp + 1]);
 end

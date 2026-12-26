@@ -66,7 +66,8 @@ function summary = ClusterStats(sourceFiles, contrast, opts)
 %   .stat (FieldTrip's own raw return struct, kept for any later custom
 %   plotting), .layout (2D channel positions + head outline, see
 %   buildLayout -- for a topographic plot of where a cluster sits),
-%   .contrast (echoed back), .nSubjects, .sourceFiles.
+%   .contrast (echoed back), .nSubjects, .sourceFiles, .resolution (the
+%   smallest p the design allows, see ClusterStats.permutationResolution).
     if numel(sourceFiles) < 2
         throw(MException('Alakazam:ClusterStats', ...
             'I''m afraid a cluster test needs at least 2 subjects.'));
@@ -86,13 +87,8 @@ function summary = ClusterStats(sourceFiles, contrast, opts)
 
     [timelocks, design, ivar, uvar, statistic] = ClusterStats.buildDesign(subjects, contrast);
     [tlSubjects, tlConditions] = timelockLabels(subjects, contrast);
-    % Upgrade to an exhaustive 'all' rather than a merely-close-to-it random
-    % sample when the requested count would already trigger FieldTrip's own
-    % "close to the maximum number of unique permutations" warning -- see
-    % resolveNumRandomization's own header for exactly which designs this
-    % applies to and why. summary.opts below reflects whatever this
-    % resolves to, so the report narrates what actually ran, not what was
-    % originally requested.
+    % All relabellings, rather than a random sample nearly as large, when the
+    % design has few of them. summary.opts keeps what actually ran.
     opts.numrandomization = ClusterStats.resolveNumRandomization( ...
         opts.numrandomization, contrast.mode, numel(subjects));
 
@@ -116,10 +112,10 @@ function summary = ClusterStats(sourceFiles, contrast, opts)
     % at twice the stated level. correcttail = 'prob' doubles every probability
     % (clipped at 1), which is one of FieldTrip's two remedies and the one in
     % which the p a report prints can be read against the alpha it states.
-    % The other, 'alpha', halves alpha and leaves the probabilities per tail:
-    % this used to set that, while the report compared the per-tail p with the
-    % whole alpha, and on null data called a cluster significant in 12.0% of
-    % runs where FieldTrip's own mask did in 5.5%.
+    % The other, 'alpha', halves alpha and leaves the probabilities per tail,
+    % which the report would then compare with the whole alpha: on null data
+    % that called a cluster significant in 12.0% of runs, where FieldTrip's
+    % own mask did in 5.5%.
     if opts.tail == 0
         cfg.correcttail = 'prob';
     end
@@ -131,7 +127,8 @@ function summary = ClusterStats(sourceFiles, contrast, opts)
         cfg.uvar = uvar;
     end
 
-    stat = ft_timelockstatistics(cfg, timelocks{:});
+    resolution = ClusterStats.permutationResolution(opts.numrandomization, contrast, numel(subjects), opts.tail);
+    stat = ClusterStats.includeObserved(ft_timelockstatistics(cfg, timelocks{:}), cfg, resolution);
 
     summary = struct();
     summary.clusters   = ClusterStats.summarizeClusterStat(stat, opts.alpha);
@@ -139,6 +136,7 @@ function summary = ClusterStats(sourceFiles, contrast, opts)
     summary.layout       = layout;
     summary.contrast     = contrast;
     summary.opts        = opts;
+    summary.resolution  = resolution;
     summary.nSubjects   = numel(subjects);
     summary.nRecordings = nRecordings;   % more than nSubjects when people came twice
     summary.sourceFiles = sourceFiles;
@@ -210,7 +208,7 @@ function validateCompatibility(subjects, sourceFiles, contrast)
     refLabels = lower({subjects{1}.chanlocs.labels});
     refTimes = double(subjects{1}.times(:));
     for i = 1:numel(subjects)
-        name = displayNameFor(sourceFiles{i}, subjects{i});
+        name = TransTools.SubjectName(sourceFiles{i}, subjects{i});
         if size(subjects{i}.data, 1) ~= refChan
             throw(MException('Alakazam:ClusterStats', sprintf( ...
                 ['"%s" has %d channels, I''m afraid, but the first subject has %d. Every ' ...
@@ -383,35 +381,4 @@ function outline = headOutline()
     leftEar  = [-(headR + 0.05 * cos(earTh)), 0.15 * sin(earTh)];
 
     outline = {headCircle, nose, leftEar, rightEar};
-end
-
-function name = displayNameFor(file, subject)
-%DISPLAYNAMEFOR  How a subject is named in the compatibility errors above.
-%   Same problem and same solution as GrandAverage's own copy: every
-%   subject's average is called "Average" plus a timestamp, so naming a
-%   mismatch by the cache file alone identifies nothing. The recording it
-%   came from is carried on the dataset as EEG.setname, so both are
-%   reported: "12_N400_preprocessed / Average25225213". Degrades to the
-%   bare file stem when setname is absent or blank.
-    [~, stem, ~] = fileparts(file);
-    name = stem;
-    if nargin < 2 || ~isstruct(subject)
-        return;
-    end
-    root = '';
-    for candidate = {'setname', 'filename'}
-        field = candidate{1};
-        if isfield(subject, field) && (ischar(subject.(field)) || isstring(subject.(field)))
-            root = strtrim(char(string(subject.(field))));
-            if strcmp(field, 'filename') && ~isempty(root)
-                [~, root, ~] = fileparts(root);
-            end
-            if ~isempty(root)
-                break;
-            end
-        end
-    end
-    if ~isempty(root)
-        name = sprintf('%s / %s', root, stem);
-    end
 end

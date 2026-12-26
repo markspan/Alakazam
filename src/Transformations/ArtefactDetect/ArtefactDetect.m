@@ -1,5 +1,5 @@
 function [EEG, options] = ArtefactDetect(EEG, varargin)
-%% ArtefactDetect  Mark artifact-contaminated epochs so averaging omits them.
+%% ArtefactDetect  Mark artefact-contaminated epochs so averaging omits them.
 %
 %   Five detectors, matching (and extending) ERPLAB's set:
 %     * Absolute threshold      -- any sample outside [Minimum, Maximum] uV.
@@ -70,7 +70,7 @@ end
 if ismatrix(EEG.data) || (isfield(EEG, 'DataFormat') && ~strcmpi(EEG.DataFormat, 'EPOCHED'))
     throw(MException('Alakazam:ArtefactDetect', ...
         ['Problem in ArtefactDetect: this needs segmented (epoched) data. Please segment it first ' ...
-         '(e.g. with DefineBins), then run artifact detection on the epoched result.']));
+         '(e.g. with DefineBins), then run artefact detection on the epoched result.']));
 end
 
 METHODS = {'Absolute threshold', 'Step function', 'Moving-window peak-to-peak', 'Sample-to-sample', ...
@@ -86,7 +86,7 @@ if interactive
     d = @(f, v) TransTools.FieldOr(stored, f, v);
     options = TransformOptionsDialog( ...
         'title', 'Artefact detection options', ...
-        'Description', ['Mark artifact epochs so averaging omits them. Tick one or more ' ...
+        'Description', ['Mark artefact epochs so averaging omits them. Tick one or more ' ...
             'detectors; a channel is flagged if any ticked detector trips. Test window ' ...
             'blank (0 to 0) means the whole epoch.'], ...
         'separator', 'Detectors (tick one or more):', ...
@@ -125,15 +125,12 @@ opt = normaliseOptions(options);
 
 % No detectors ticked: pass the data through untouched.
 %
-% This used to fall back to the absolute threshold instead, silently, which
-% meant "I selected nothing" quietly became "reject anything outside
-% +/-100 uV over the whole epoch". On real data that discarded up to 45% of
-% one subject's trials on a threshold nobody had chosen, and, because the
-% only trace was a console line that scrolls past, the loss then showed up
-% much later as an unexplained rejection rate in the data-quality report.
 % A transformation must never destroy data on the strength of a default the
-% user did not ask for; doing nothing is the only reading of an empty
-% selection that cannot cost anyone their trials.
+% user did not ask for. Falling back to the absolute threshold would turn "I
+% selected nothing" into "reject anything outside +/-100 uV over the whole
+% epoch". On real data that can cost a subject up to 45% of the trials, and it
+% would show up only later, as an unexplained rejection rate in the
+% data-quality report.
 if isempty(opt.Method)
     % An empty breakdown rather than no breakdown: the field is then always
     % there after ArtefactDetect has run, so the tree's "Rejection
@@ -320,11 +317,10 @@ function idx = channelsToScan(EEG, opt, nChan)
 %   'Scalp EEG only' uses eegChannelMask, which excludes channels that are a
 %   known peripheral (EOG, ECG, ...) either by their recorded .type or, when
 %   that is blank, by their LABEL -- so it works on the ordinary recording
-%   that arrived with no types filled in, which is most of them. It used to
-%   read .type alone, which made this option a no-op on exactly those
-%   datasets: it quietly tested the eye channels anyway and rejected every
-%   blink. eegChannelMask never returns an empty mask, so this cannot end up
-%   testing nothing.
+%   that arrived with no types filled in, which is most of them. By .type
+%   alone the eye channels of such a recording would be tested too, and every
+%   blink rejected. eegChannelMask never returns an empty mask, so this cannot
+%   end up testing nothing.
     idx = 1:nChan;
     if ~isfield(opt, 'Channels') || ~strcmpi(char(string(opt.Channels)), 'Scalp EEG only')
         return;
@@ -358,10 +354,10 @@ function [bad, windows] = detectorTrips(method, sig, opt, winN, stepN, windows)
             bad = any(abs(diff(sig)) > opt.Threshold);
         case 'stepfunction'
             windows = ensureWindows(windows, sig, winN, stepN);
-            bad = largestWindowValue(windows.W, 'step') > opt.Threshold;
+            bad = TransTools.LargestWindowValue(windows.W, 'step') > opt.Threshold;
         case 'moving-windowpeak-to-peak'
             windows = ensureWindows(windows, sig, winN, stepN);
-            bad = largestWindowValue(windows.W, 'peak-to-peak') > opt.Threshold;
+            bad = TransTools.LargestWindowValue(windows.W, 'peak-to-peak') > opt.Threshold;
         case 'flatline'
             bad = hasFlatStretch(sig, opt.FlatTolerance, opt.FlatSamples);
         otherwise
@@ -412,17 +408,9 @@ function detFlags = spareTheReference(detFlags, EEG, opt, lo, hi)
         return;
     end
     detFlags(isReference, :, flat) = false;
-    labels = channelLabels(EEG, find(isReference));
+    labels = TransTools.ChannelLabels(EEG);
     fprintf(['ArtefactDetect: %s is exactly zero throughout (a reference channel), so the ' ...
-        'flat-line test leaves it alone.\n'], strjoin(labels, ', '));
-end
-
-function labels = channelLabels(EEG, idx)
-%CHANNELLABELS  Labels of channels IDX, or "channel N" where there are none.
-    labels = arrayfun(@(c) sprintf('channel %d', c), idx, 'UniformOutput', false);
-    if isfield(EEG, 'chanlocs') && isfield(EEG.chanlocs, 'labels') && numel(EEG.chanlocs) >= max(idx)
-        labels = {EEG.chanlocs(idx).labels};
-    end
+        'flat-line test leaves it alone.\n'], strjoin(labels(isReference), ', '));
 end
 
 function windows = ensureWindows(windows, sig, winN, stepN)
@@ -434,11 +422,6 @@ function windows = ensureWindows(windows, sig, winN, stepN)
     end
     windows.built = true;
     windows.W = TransTools.MovingWindows(sig, winN, stepN);
-end
-
-function m = largestWindowValue(W, kind)
-%LARGESTWINDOWVALUE  The largest per-window score (TransTools.LargestWindowValue).
-    m = TransTools.LargestWindowValue(W, kind);
 end
 
 function opt = normaliseOptions(options)

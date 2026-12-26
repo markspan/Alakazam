@@ -175,7 +175,7 @@ classdef FieldTripReferenceTest < matlab.unittest.TestCase
             out = SpectralMeasure(EEG, opts);
 
             cfg = struct('method', 'mtmfft', 'output', 'fourier', 'taper', 'hann', ...
-                'foilim', [0, EEG.srate / 2], 'keeptrials', 'yes', 'polyremoval', -1, 'pad', 'maxperlen');
+                'foilim', [0, EEG.srate / 2], 'keeptrials', 'yes', 'polyremoval', 0, 'pad', 'maxperlen');
             freq = FieldTripFixtures.quietly(@() ft_freqanalysis(cfg, toFieldTrip(EEG)));
             nsamp = size(EEG.data, 2);
             taper = hann(nsamp);

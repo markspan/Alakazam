@@ -3,14 +3,10 @@ function deselectOtherTrees(this, keepTree)
 %   except KEEPTREE, so only one of Data & Analyses / Grand Averages /
 %   Reports ever shows a highlighted node at a time.
 %
-%   Before this, selecting a node in one tree left whatever was previously
-%   selected in the OTHER trees still highlighted: the underlying "active"
-%   dataset (Workspace.EEG / Workspace.ActiveTree) switched correctly, but
-%   picking a Grand Average left a subject's raw dataset still lit up in
-%   Data & Analyses above it -- reading as two things selected at once,
-%   when a transformation run from the ribbon only ever acts on the one
-%   that was actually picked. See loadAndPlotNode and syncActiveDataset,
-%   the two places a tree's selection changes from MATLAB's side.
+%   A step run from the ribbon acts on the dataset picked last and on no
+%   other, so no other may look selected. See loadAndPlotNode and
+%   syncActiveDataset, the two places a tree's selection changes from
+%   MATLAB's side.
 %
 %   Setting SelectedNodes = [] here is a pure MATLAB -> JS push:
 %   WorkSpaceTree's set.SelectedNodes only ever calls push(), it never

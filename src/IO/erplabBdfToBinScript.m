@@ -184,7 +184,7 @@ function [cs, tflag, negated, warnings] = parseBracket(inner)
 
     % :rt<"name"> FIRST. It contains a literal "t<", so leaving it in place
     % would let the time-flag regex below capture "name" as a time condition
-    % and then fail to parse it -- which is exactly what used to happen.
+    % and then fail to parse it.
     rtm = regexp(inner, ':\s*rt\s*<\s*"([^"]*)"\s*>', 'tokens', 'once');
     if ~isempty(rtm)
         warnings{end+1} = sprintf(['named reaction time rt<"%s"> has no DefineBins ' ...

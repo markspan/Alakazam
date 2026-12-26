@@ -37,23 +37,28 @@ function [EEG, options] = SpectralMeasure(input, varargin)
 %   bin's trials of the real part of z turned back by that lag, scaled
 %   like the amplitude (2 / sum(taper), so a sinusoid of A uV that follows
 %   the reference reads A). Noise has no preferred phase, so it averages to
-%   zero instead of adding to the value, whatever the number of trials; one
-%   epoch has a value of its own. A response that keeps its lag counts in
-%   full, one that drifts from it counts by the cosine of the drift.
+%   zero instead of adding to the value, whatever the number of trials. A
+%   response that keeps its lag counts in full, one that drifts from it
+%   counts by the cosine of the drift.
 %     THE LAG comes from every trial of the dataset, or from the bins named in
 %   options.inPhaseLagBins ("Task images", or several separated by commas),
-%   and the same lag is used in every bin. The lag of a channel is a
-%   property of the channel, not of a condition: take it from trials where
-%   the response is clear. A pool's value is the mean of its members' own
-%   in-phase amplitudes, each turned by its own lag, since electrodes a few
-%   centimetres apart can be well out of phase at 60 Hz and their mean
-%   waveform would cancel. Equalise trials does not apply: there is no
-%   bias to even out. The lag of each row's channels is kept as
+%   whichever bin is measured. The lag of a channel is a property of the
+%   channel, not of a condition: take it from trials where the response is
+%   clear. FOR EACH TRIAL IT IS READ FROM THE OTHERS, leaving out the trial
+%   itself and any epoch that overlaps it, since a trial projected onto a lag
+%   that its own noise helped to set reads above zero without any response
+%   (inPhaseProjection). So a trial needs at least one other to have a value.
+%     A pool's value is the mean of its members' own in-phase amplitudes, each
+%   turned by its own lag, since electrodes a few centimetres apart can be
+%   well out of phase at 60 Hz and their mean waveform would cancel.
+%   Equalise trials does not apply: there is no bias to even out. The lag of
+%   each row's channels, from all the lag trials together, is kept as
 %   .inPhaseLag (radians, nChan x 1).
-%     This is the measure of gcpt_5_extract_DVs (MEASURE = 'ipa'). That
-%   script uses no taper; with the Boxcar taper (below), and the lag read
-%   from the same trials, this reproduces it to rounding. With Hann or the
-%   first Slepian it uses that taper, as the amplitude does.
+%     It is the measure of gcpt_5_extract_DVs (MEASURE = 'ipa') but for one
+%   thing: that script projects every trial onto the one lag all of them
+%   give, itself included, which adds a little to a weak response. That
+%   script uses no taper, as the Boxcar here; with Hann or the first Slepian
+%   the in-phase amplitude uses that taper, as the amplitude does.
 %
 %   Frequencies are written as expressions over named fundamentals (see
 %   spectralFreqSpecs): a "let f1 = 63" block plus rows like f1, 2*f1 (a
@@ -74,7 +79,10 @@ function [EEG, options] = SpectralMeasure(input, varargin)
 %   weight. A frequency that does not fit the epoch a whole number of times
 %   leaks strongly through a boxcar (sidelobes at -13 dB), so a boxcar row
 %   off that grid is warned about; a band row (alpha) is better served by
-%   Hann.
+%   Hann. Each epoch's own mean is taken out before the taper, as
+%   ft_freqanalysis does by default, so that an offset (an epoch that was not
+%   baselined, or an unfiltered recording) cannot leak into a row through any
+%   taper. The frame and newcrossf coherences take the signals as they are.
 %
 %   BANDS AND INDIVIDUAL FREQUENCIES, for rhythms such as alpha that are not
 %   locked to the event. A row whose frequency is "lo .. hi" is a band, and
@@ -99,7 +107,10 @@ function [EEG, options] = SpectralMeasure(input, varargin)
 %     below 1.5 times the background (peak(7, 13, Oz, above 2) sets another
 %     threshold), or within two SD of the flattened spectrum's noise, does not
 %     count, and the middle of the range is used instead, with a warning.
-%     cog() is the centre of gravity of the flattened spectrum in the range.
+%     cog() is the centre of gravity of the flattened spectrum in the range. It
+%     asks for no height, but where nothing in the range stands two SD above
+%     that noise it too gives way to the middle of the range, with a warning:
+%     the centre of gravity of noise is a number like any other.
 %     See findPeak and fitPeakFrequency.
 %     A custom finder may still return NaN: every row computed
 %     from it is then NaN. What was found is printed, and kept in
@@ -184,13 +195,8 @@ function [EEG, options] = SpectralMeasure(input, varargin)
 %% Guard
 [opts, interactive] = TransTools.InitGuard(nargin, 'Alakazam:SpectralMeasure', varargin{:});
 EEG = input;
-% Clear an inherited EEG.ersp: running SpectralMeasure on a TimeFrequency
-% result is reachable (both only need EPOCHED data, no reference channel
-% required by either), and TimeFrequency's id-or-field check in
-% AlakazamPlotter.plotEpoched runs before SpectralMeasure's own id check, so
-% a stale non-empty .ersp left in place would route this node to
-% TimeFrequencyView instead of SpectralMeasureView. See
-% TransTools.ClearForeignResultFields.
+% An .ersp left over from a TimeFrequency run on the same epochs would send
+% this result to TimeFrequencyView (AlakazamPlotter goes by the field).
 EEG = TransTools.ClearForeignResultFields(EEG, 'TimeFrequency');
 if ~isfield(input, 'DataFormat') || ~strcmpi(input.DataFormat, 'EPOCHED')
     throw(MException('Alakazam:SpectralMeasure', sprintf([ ...
@@ -200,16 +206,107 @@ if ~isfield(input, 'DataFormat') || ~strcmpi(input.DataFormat, 'EPOCHED')
         'trials, so they need the individual trials.'], input.DataFormat)));
 end
 if interactive
+    options = askOptions(input);
+    if isempty(options)
+        EEG = [];   % cancelled
+        return;
+    end
+elseif isstruct(opts) && isfield(opts, 'rows')
+    options = opts;
+else
+    throw(MException('Alakazam:SpectralMeasure', ...
+        ['SpectralMeasure has been asked to replay a previous run, but I''m afraid the stored settings ' ...
+         'do not look like ones it produced (there is no .rows field).']));
+end
+if isstruct(options.rows)
+    % A template's JSON turns a cell array of alike structs into a struct
+    % array. Put back in the options too, which are saved with the node.
+    options.rows = num2cell(options.rows);
+end
+rows = options.rows;
+if isempty(rows)
+    throw(MException('Alakazam:SpectralMeasure', ...
+        'No frequencies have been defined, so there is nothing for SpectralMeasure to do.'));
+end
+method    = TransTools.FieldOr(options, 'method', 'Hann');
+lagLabels = binList(TransTools.FieldOr(options, 'inPhaseLagBins', ''));
+
+%% Tapers and time axis
+nsamp = size(EEG.data, 2);
+[t, phaseReference] = phaseTimeAxis(EEG, nsamp);
+allLabels = string({EEG.chanlocs.labels});
+grid = struct('t', t, 'df', EEG.srate / nsamp, 'nyq', EEG.srate / 2, ...
+    'tapers', buildTapers(method, nsamp, TransTools.FieldOr(options, 'tapers', 3)));
+
+%% Resolve frequencies (Hz) from the expression rows + fundamentals
+% A peak() or cog() fundamental is read from this dataset's own spectrum
+% (findPeak); PEAKLOG, a handle, keeps what each one found, for the record.
+freqExprs = cellfun(@(r) r.freq, rows, 'UniformOutput', false);
+peakLog = containers.Map('KeyType', 'double', 'ValueType', 'any');
+finder = @(kind, lo, hi, chans, name, popts) findPeak(EEG, kind, lo, hi, chans, name, popts, ...
+    allLabels, grid.nyq, peakLog);
+[freqHz, fundHz, bands] = spectralFreqSpecs(freqExprs, TransTools.FieldOr(options, 'fundamentals', ''), finder);
+% A row vector, as FREQHZ is: rows from a template are a column (jsondecode),
+% and a column against a row would index by their outer product.
+isBand = reshape(cellfun(@(e) contains(char(string(e)), '..'), freqExprs), 1, []);
+toneHz = freqHz(~isBand & isfinite(freqHz));   % the single frequencies: SNR neighbours, newcrossf band
+warnOffGridBoxcar(method, toneHz, nsamp / EEG.srate);
+
+%% The coherence estimator, the reference and the in-phase lag's trials
+[crossf, options.crossf] = coherenceSettings(options, toneHz);
+options.coherenceMethod = crossf.Method;
+options.crossfUsed = coherenceUsed(crossf, nsamp);
+
+refIdx = referenceIndex(TransTools.FieldOr(options, 'refChannel', ''), allLabels);
+lagTrials = [];
+if ~isempty(refIdx)
+    lagTrials = trialsOfBins(EEG, lagLabels, 'The in-phase lag');
+    if isscalar(lagTrials)
+        fprintf(['SpectralMeasure: the in-phase lag is to be read from one trial. A trial''s lag is ' ...
+            'read from the others, so that trial has no in-phase amplitude.\n']);
+    end
+end
+[trialDraws, trialCounts, equalisedTo] = trialSubsets(EEG, crossf, any(~isBand), ~isempty(refIdx));
+
+%% Per-row computation
+% What every tone row needs. CROSSFCACHE is keyed by channel and bin and
+% shared by the rows: newcrossf's image of a channel does not depend on which
+% of its frequencies is read, so it is computed once.
+context = struct('grid', grid, 'refIdx', refIdx, 'crossf', crossf, ...
+    'snrNeighbours', TransTools.FieldOr(options, 'snrNeighbours', 10), ...
+    'snrGuard', TransTools.FieldOr(options, 'snrGuard', 1), 'rowFreqs', abs(toneHz), ...
+    'crossfCache', containers.Map('KeyType', 'char', 'ValueType', 'any'), ...
+    'trialDraws', {trialDraws}, 'lagTrials', lagTrials, 'sharing', trialsSharingData(EEG));
+measurements = cell(1, numel(rows));
+for w = 1:numel(rows)
+    if isnan(freqHz(w))
+        % Rests on a peak() this dataset does not have (findPeak has said so).
+        measurements{w} = missingRow(rows{w}, isBand(w), allLabels, refIdx, numel(EEG.bindesc));
+    elseif isBand(w)
+        measurements{w} = computeBandRow(EEG, rows{w}, bands(w, :), allLabels, grid);
+    else
+        measurements{w} = computeRow(EEG, rows{w}, freqHz(w), allLabels, context);
+    end
+end
+EEG.spectralMeasures = measurements;
+EEG.etc.alz.spectralMeasure = struct('options', options, 'phaseReference', phaseReference, ...
+    'trialCounts', trialCounts, 'equalisedTo', equalisedTo, ...
+    'fundamentalsHz', fundamentalsRecord(fundHz), 'peaks', peakRecord(peakLog), ...
+    'inPhaseLagBins', {lagLabels}, 'inPhaseLagTrials', numel(lagTrials), 'inPhaseLagFrom', 'other trials');
+
+%% Evoked amplitude spectrum per channel x bin, for the view
+[EEG.spectrum, EEG.specFreqs] = evokedSpectrum(EEG, grid.tapers(:, 1), grid.df);
+end
+
+% ======================================================================= %
+function options = askOptions(input)
+%ASKOPTIONS  The settings from the dialog, remembered for the next run, or []
+%   when it was cancelled.
+    options = [];
     stored = TransformSettings.get('SpectralMeasure');
     [rows, fundamentals, refChannel, method, nTapers, snrN, snrGuard, crossf, lagBins] = ...
         SpectralMeasureDialog(input.chanlocs, stored);
     if isempty(rows)
-        % OPTIONS (the second declared output) must still be assigned:
-        % onTransformation.m/recalculateTransformNode.m both request both
-        % outputs unconditionally, so leaving it unset throws "Output
-        % argument not assigned" instead of the clean cancel this means.
-        EEG = [];
-        options = [];   % cancelled
         return;
     end
     options = struct('rows', {rows}, 'fundamentals', fundamentals, ...
@@ -217,212 +314,132 @@ if interactive
         'snrNeighbours', snrN, 'snrGuard', snrGuard, 'crossf', crossf, ...
         'inPhaseLagBins', lagBins);
     TransformSettings.set('SpectralMeasure', options);
-else
-    if ~isstruct(opts) || ~isfield(opts, 'rows')
-        throw(MException('Alakazam:SpectralMeasure', ...
-            ['SpectralMeasure has been asked to replay a previous run, but I''m afraid the stored settings ' ...
-             'do not look like ones it produced (there is no .rows field).']));
-    end
-    options = opts;
-end
-rows = options.rows;
-if isstruct(rows)
-    % Apply Template's jsonencode/jsondecode round trip turns a cell array
-    % of same-shaped structs back into a struct array, not a cell array --
-    % same gotcha, same fix, as Measure.m's own options.windows (see its
-    % header comment for the full explanation). rows{w} below needs the
-    % cell array back regardless of which replay path produced OPTIONS.
-    rows = num2cell(rows);
-    % options.rows must carry this NORMALISED form too, not just the local
-    % ROWS variable: options becomes this run's own EEG.params (saved
-    % verbatim onto the resulting node), so leaving options.rows as the
-    % un-normalised struct array would re-save the same contamination onto
-    % this node -- resurfacing the identical "Brace indexing is not
-    % supported for variables of type struct" crash the next time this
-    % specific node is recalculated, even though THIS run computed fine.
-    options.rows = rows;
-end
-fundamentals = TransTools.FieldOr(options, 'fundamentals', '');
-refChannel   = TransTools.FieldOr(options, 'refChannel', '');
-method       = TransTools.FieldOr(options, 'method', 'Hann');
-nTapers      = TransTools.FieldOr(options, 'tapers', 3);
-snrN         = TransTools.FieldOr(options, 'snrNeighbours', 10);
-snrGuard     = TransTools.FieldOr(options, 'snrGuard', 1);
-lagLabels    = binList(TransTools.FieldOr(options, 'inPhaseLagBins', ''));
-crossf       = TransTools.FieldOr(options, 'crossf', struct('enabled', false));
-crossf.enabled = logical(TransTools.FieldOr(crossf, 'enabled', false));
-cohMethod    = coherenceMethodOf(options, crossf);
-crossf.Method  = cohMethod;
-crossf.enabled = strcmp(cohMethod, 'newcrossf');   % the older flag, kept true to the method
-
-if isempty(rows)
-    throw(MException('Alakazam:SpectralMeasure', ...
-        'No frequencies have been defined, so there is nothing for SpectralMeasure to do.'));
 end
 
-%% Tapers and time axis, which the frequencies below may already need
-[~, nsamp, ~] = size(EEG.data);
-srate = EEG.srate;
-nyq   = srate / 2;
-tapers = buildTapers(method, nsamp, nTapers);
-[t, phaseReference] = phaseTimeAxis(EEG, nsamp);
-df = srate / nsamp;
-allLabels = string({EEG.chanlocs.labels});
-
-%% Resolve frequencies (Hz) from the expression rows + fundamentals
-% A peak() or cog() fundamental is read from this dataset's own spectrum
-% (findPeak); PEAKLOG, a handle, keeps what each one found, for the record.
-freqExprs = cellfun(@(r) r.freq, rows, 'UniformOutput', false);
-peakLog = containers.Map('KeyType', 'double', 'ValueType', 'any');
-finder = @(kind, lo, hi, chans, name, popts) findPeak(EEG, kind, lo, hi, chans, name, popts, allLabels, nyq, peakLog);
-[freqHz, fundHz, bands] = spectralFreqSpecs(freqExprs, fundamentals, finder);
-% A row vector, as FREQHZ is: rows from a template are a column (jsondecode),
-% and a column against a row would index by their outer product.
-isBand = reshape(cellfun(@(e) contains(char(string(e)), '..'), freqExprs), 1, []);
-toneHz = freqHz(~isBand & isfinite(freqHz));   % the single frequencies: SNR neighbours, newcrossf band
-warnOffGridBoxcar(method, toneHz, nsamp / srate);
-
-%% Fill in the coherence method's own defaults.
-%  The frame and newcrossf estimators share a window (in samples) and the time
-%  range the frames are averaged over. newcrossf alone also needs its band:
-%  MinFreq/MaxFreq default to the rows' own frequency span padded by 8 Hz
-%  either side -- enough room for a coherent bandwidth around each named
-%  frequency without the user having to work it out by hand; explicit
-%  values (as the RIFT template sets, matching the paper's own 52-68 Hz
-%  band exactly) always win. A row outside that band cannot be read from
-%  newcrossf's image, and is reported as missing (see crossfCoherence), not
-%  as the value at the nearest edge.
+function [crossf, choice] = coherenceSettings(options, toneHz)
+%COHERENCESETTINGS  The coherence estimator's settings with its defaults filled
+%   in (CROSSF), and what the user chose (CHOICE, saved as options.crossf).
 %
-%  What the user chose and what the estimator ran with are kept apart.
-%  CHOICE (saved as options.crossf) keeps a band or window left blank as []
-%  ("auto" / "whole epoch"): it used to be overwritten with the resolved
-%  values, so a recalculated node reopened its dialog with NaN in the window
-%  fields (which an edit field refuses), and an automatic band was frozen at
-%  its first value, leaving a row moved outside it missing. An automatic band
-%  depends only on the rows, which are saved too, so replaying the choice
-%  reproduces the numbers. What was actually used is recorded separately, as
-%  options.crossfUsed, for the report's method paragraph.
-choice = crossf;
-for name = {'MinFreq', 'MaxFreq', 'TimeStart', 'TimeStop'}
-    choice.(name{1}) = numOr(TransTools.FieldOr(choice, name{1}, []), []);
-end
-if any(strcmp(cohMethod, {'frames', 'newcrossf'}))
-    crossf.WinSize   = TransTools.FieldOr(crossf, 'WinSize', 510);     % samples, matches newcrossf's own 'winsize'
-    crossf.PadRatio  = TransTools.FieldOr(crossf, 'PadRatio', 4);
-    crossf.TimeStart = numOr(TransTools.FieldOr(crossf, 'TimeStart', NaN), NaN);
-    crossf.TimeStop  = numOr(TransTools.FieldOr(crossf, 'TimeStop', NaN), NaN);
-end
-if strcmp(cohMethod, 'newcrossf')
-    if exist('newcrossf', 'file') ~= 2
-        throw(MException('Alakazam:SpectralMeasure', sprintf([ ...
-            'Problem in SpectralMeasure: "coherence via newcrossf" is turned on, but EEGLAB''s ' ...
-            'own newcrossf function isn''t on the path here. Would you initialise EEGLAB first ' ...
-            '(eeglab), or choose the frame-averaged coherence, which needs no EEGLAB?'])));
-    end
-    crossf.TimesOut  = TransTools.FieldOr(crossf, 'TimesOut', 500);
-    crossf.MinFreq   = numOr(TransTools.FieldOr(crossf, 'MinFreq', NaN), min(toneHz) - 8);
-    crossf.MaxFreq   = numOr(TransTools.FieldOr(crossf, 'MaxFreq', NaN), max(toneHz) + 8);
-end
-for name = {'WinSize', 'PadRatio', 'TimesOut'}   % no "auto" meaning, so the default is the choice
-    if isfield(crossf, name{1})
-        choice.(name{1}) = crossf.(name{1});
-    end
-end
-options.coherenceMethod = cohMethod;
-options.crossf = choice;
-options.crossfUsed = coherenceUsed(crossf, nsamp);
+%   The frame and newcrossf estimators share a window (in samples) and the time
+%   range the frames are averaged over. newcrossf also needs its band: left
+%   blank, it is the span of the rows' own frequencies TONEHZ and 8 Hz either
+%   side. A row outside a band that was given is reported as missing (see
+%   crossfCoherence).
+%     The two are kept apart because a band or window left blank stays [] in
+%   CHOICE ("auto", "whole epoch"): a node reopened for recalculation shows it
+%   blank again, and an automatic band follows its rows when they are changed.
+%   It depends on nothing but the rows, so replaying the choice reproduces the
+%   numbers. What the estimator ran with is recorded as options.crossfUsed.
+    crossf = TransTools.FieldOr(options, 'crossf', struct('enabled', false));
+    crossf.enabled = logical(TransTools.FieldOr(crossf, 'enabled', false));
+    crossf.Method = coherenceMethodOf(options, crossf);
+    crossf.enabled = strcmp(crossf.Method, 'newcrossf');   % the older flag, kept true to the method
 
-refIdx = [];
-if ~isempty(strtrim(char(string(refChannel))))
-    refIdx = find(strcmpi(allLabels, strtrim(char(string(refChannel)))), 1);
+    choice = crossf;
+    for name = {'MinFreq', 'MaxFreq', 'TimeStart', 'TimeStop'}
+        choice.(name{1}) = numOr(TransTools.FieldOr(choice, name{1}, []), []);
+    end
+    if any(strcmp(crossf.Method, {'frames', 'newcrossf'}))
+        crossf.WinSize   = TransTools.FieldOr(crossf, 'WinSize', 510);     % samples, matches newcrossf's own 'winsize'
+        crossf.PadRatio  = TransTools.FieldOr(crossf, 'PadRatio', 4);
+        crossf.TimeStart = numOr(TransTools.FieldOr(crossf, 'TimeStart', NaN), NaN);
+        crossf.TimeStop  = numOr(TransTools.FieldOr(crossf, 'TimeStop', NaN), NaN);
+    end
+    if strcmp(crossf.Method, 'newcrossf')
+        if exist('newcrossf', 'file') ~= 2
+            throw(MException('Alakazam:SpectralMeasure', sprintf([ ...
+                'Problem in SpectralMeasure: "coherence via newcrossf" is turned on, but EEGLAB''s ' ...
+                'own newcrossf function isn''t on the path here. Would you initialise EEGLAB first ' ...
+                '(eeglab), or choose the frame-averaged coherence, which needs no EEGLAB?'])));
+        end
+        crossf.TimesOut  = TransTools.FieldOr(crossf, 'TimesOut', 500);
+        crossf.MinFreq   = numOr(TransTools.FieldOr(crossf, 'MinFreq', NaN), min(toneHz) - 8);
+        crossf.MaxFreq   = numOr(TransTools.FieldOr(crossf, 'MaxFreq', NaN), max(toneHz) + 8);
+    end
+    for name = {'WinSize', 'PadRatio', 'TimesOut'}   % no "auto" meaning, so the default is the choice
+        if isfield(crossf, name{1})
+            choice.(name{1}) = crossf.(name{1});
+        end
+    end
+end
+
+function refIdx = referenceIndex(refChannel, allLabels)
+%REFERENCEINDEX  The reference channel's row, [] when none was named.
+    refIdx = [];
+    name = strtrim(char(string(refChannel)));
+    if isempty(name)
+        return;
+    end
+    refIdx = find(strcmpi(allLabels, name), 1);
     if isempty(refIdx)
         throw(MException('Alakazam:SpectralMeasure', ...
             'Reference channel "%s" doesn''t appear to be a channel in this dataset.', refChannel));
     end
 end
 
-nBins = numel(EEG.bindesc);
-
-% The trials each channel's in-phase lag is read from (see IN-PHASE AMPLITUDE).
-lagTrials = [];
-if ~isempty(refIdx)
-    lagTrials = trialsOfBins(EEG, lagLabels, 'The in-phase lag');
+function [draws, counts, equalisedTo] = trialSubsets(EEG, crossf, hasTone, hasReference)
+%TRIALSUBSETS  The random subsets that even out the bins' trial counts, {} when
+%   that was not asked for; the COUNTS themselves; and the number each bin was
+%   brought to (0 for none). Coherence and phase locking rise as the trials
+%   fall, so when the counts differ that is said, and it is evened out on
+%   request (see TransTools.EqualisedDraws), for the ITC and for the frame and
+%   single-window coherence.
+    trialSets = arrayfun(@(b) TransTools.BinTrials(EEG, b), 1:numel(EEG.bindesc), 'UniformOutput', false);
+    [equalDraws, nEqual, counts] = TransTools.EqualisedDraws(EEG, trialSets, ...
+        TransTools.FieldOr(crossf, 'EqualiseDraws', 20));
+    draws = {};
+    if logical(TransTools.FieldOr(crossf, 'EqualiseTrials', false))
+        draws = equalDraws;
+        if strcmp(crossf.Method, 'newcrossf')
+            fprintf(['SpectralMeasure: Equalise trials applies to the ITC here, not to the coherence: ' ...
+                'newcrossf runs as EEGLAB runs it, on every trial.\n']);
+        end
+    elseif hasTone
+        % Only a single frequency measures ITC, and coherence against a reference;
+        % a band's induced power averages each trial's own power, which the number
+        % of trials does not bias, so a node of bands alone has nothing to warn of.
+        remedy = 'tick Equalise trials';
+        if hasReference
+            remedy = 'tick Equalise trials, or compare them on the in-phase amplitude, which has no such bias';
+        end
+        TransTools.TrialCountNote(counts, {EEG.bindesc.label}, 'SpectralMeasure', remedy);
+    end
+    equalisedTo = nEqual * ~isempty(draws);
 end
 
-%% Per-row computation
-% crossfCache: keyed by "<channel members>_<bin>", shared across every row
-% in this call, since several rows commonly name the same channel (e.g.
-% both a 60Hz and a 64Hz row asking about "Oz") -- newcrossf's own
-% time-frequency image for a given channel/bin doesn't depend on which
-% row's target frequency is being read out of it afterwards, so computing
-% it once and letting every row pick its own frequency bin out of the same
-% image is both cheaper and exactly how the source analyses this mirrors
-% (e.g. the RIFT paper's own script) reuse one coherence image per
-% channel/condition across multiple reported frequencies.
-crossfCache = containers.Map('KeyType', 'char', 'ValueType', 'any');
-
-% Trial counts: coherence and phase locking rise as the trials fall. Said when
-% they differ, and evened out on request by repeated random subsets, for the ITC
-% and for the frame and single-window coherence (see TransTools.EqualisedDraws).
-trialSets = arrayfun(@(b) TransTools.BinTrials(EEG, b), 1:nBins, 'UniformOutput', false);
-[equalDraws, nEqual, trialCounts] = TransTools.EqualisedDraws(EEG, trialSets, ...
-    TransTools.FieldOr(crossf, 'EqualiseDraws', 20));
-trialDraws = {};
-if logical(TransTools.FieldOr(crossf, 'EqualiseTrials', false))
-    trialDraws = equalDraws;
-    if strcmp(cohMethod, 'newcrossf')
-        fprintf(['SpectralMeasure: Equalise trials applies to the ITC here, not to the coherence: ' ...
-            'newcrossf runs as EEGLAB runs it, on every trial.\n']);
-    end
-elseif any(~isBand)
-    % Only a single frequency measures ITC, and coherence against a reference;
-    % a band's induced power averages each trial's own power, which the number
-    % of trials does not bias, so a node of bands alone has nothing to warn of.
-    remedy = 'tick Equalise trials';
-    if ~isempty(refIdx)
-        remedy = 'tick Equalise trials, or compare them on the in-phase amplitude, which has no such bias';
-    end
-    TransTools.TrialCountNote(trialCounts, {EEG.bindesc.label}, 'SpectralMeasure', remedy);
-end
-
-measurements = cell(1, numel(rows));
-for w = 1:numel(rows)
-    if isnan(freqHz(w))
-        % Rests on a peak() this dataset does not have (findPeak has said so).
-        measurements{w} = missingRow(rows{w}, isBand(w), allLabels, refIdx, nBins);
-    elseif isBand(w)
-        measurements{w} = computeBandRow(EEG, rows{w}, bands(w, :), allLabels, ...
-            nBins, t, tapers, df, nyq);
-    else
-        measurements{w} = computeRow(EEG, rows{w}, freqHz(w), allLabels, refIdx, ...
-            nBins, t, df, nyq, tapers, snrN, snrGuard, crossf, crossfCache, abs(toneHz), trialDraws, lagTrials);
+function peaks = peakRecord(peakLog)
+%PEAKRECORD  What every peak() and cog() fundamental found, as a struct array.
+    peaks = struct('name', {}, 'kind', {}, 'range', {}, 'channels', {}, 'hz', {}, ...
+        'height', {}, 'above', {}, 'fallback', {}, 'fwhm', {}, 'exponent', {}, 'r2', {}, ...
+        'bins', {}, 'trials', {});
+    for k = 1:peakLog.Count
+        peaks(end + 1) = peakLog(k); %#ok<AGROW>
     end
 end
-EEG.spectralMeasures = measurements;
-peaks = struct('name', {}, 'kind', {}, 'range', {}, 'channels', {}, 'hz', {}, ...
-    'height', {}, 'above', {}, 'fallback', {}, 'fwhm', {}, 'exponent', {}, 'r2', {}, ...
-    'bins', {}, 'trials', {});
-for k = 1:peakLog.Count
-    peaks(end + 1) = peakLog(k); %#ok<AGROW>
-end
-fundNames = keys(fundHz);
-fundStruct = struct();
-for k = 1:numel(fundNames)
-    fundStruct.(matlab.lang.makeValidName(fundNames{k})) = fundHz(fundNames{k});
-end
-EEG.etc.alz.spectralMeasure = struct('options', options, 'phaseReference', phaseReference, ...
-    'trialCounts', trialCounts, 'equalisedTo', nEqual * ~isempty(trialDraws), ...
-    'fundamentalsHz', fundStruct, 'peaks', peaks, ...
-    'inPhaseLagBins', {lagLabels}, 'inPhaseLagTrials', numel(lagTrials));
 
-%% Evoked amplitude spectrum per channel x bin, for the view
-[EEG.spectrum, EEG.specFreqs] = evokedSpectrum(EEG, tapers(:, 1), df);
+function record = fundamentalsRecord(fundHz)
+%FUNDAMENTALSRECORD  Each fundamental's frequency, as a struct.
+    record = struct();
+    names = keys(fundHz);
+    for k = 1:numel(names)
+        record.(matlab.lang.makeValidName(names{k})) = fundHz(names{k});
+    end
 end
 
 % ======================================================================= %
-function m = computeRow(EEG, row, fHz, allLabels, refIdx, nBins, t, df, nyq, tapers, snrN, snrGuard, crossf, crossfCache, rowFreqs, trialDraws, lagTrials)
-%COMPUTEROW  All metrics for one frequency row, per channel x bin. LAGTRIALS
-%   are the trials each channel's in-phase lag is read from.
+function m = computeRow(EEG, row, fHz, allLabels, context)
+%COMPUTEROW  All metrics for one frequency row, per channel x bin. CONTEXT
+%   carries what the rows share: the time axis and tapers (.grid), the
+%   reference, the coherence settings, the trials each channel's in-phase lag
+%   is read from (.lagTrials) and which trials hold some of the same samples
+%   (.sharing, see trialsSharingData).
+    [t, tapers, nyq] = deal(context.grid.t, context.grid.tapers, context.grid.nyq);
+    [refIdx, trialDraws] = deal(context.refIdx, context.trialDraws);
+    frameOptions = struct('Times', TransTools.FieldOr(EEG, 'times', []));
+    for name = {'WinSize', 'TimeStart', 'TimeStop'}
+        frameOptions.(name{1}) = TransTools.FieldOr(context.crossf, name{1}, []);
+    end
+    nBins = numel(EEG.bindesc);
     specs = measureChannelSpecs(row.channels, allLabels, row.label);
     nCh = numel(specs);
 
@@ -432,14 +449,7 @@ function m = computeRow(EEG, row, fHz, allLabels, refIdx, nBins, t, df, nyq, tap
             'Frequency "%s" resolves to %.4g Hz, which falls outside the analysable range ' ...
             '(0, %.4g) Hz for this dataset''s sample rate.'], row.label, fHz, nyq)));
     end
-    % Neighbour frequencies for SNR: past a guard band, within (0, nyq).
-    offs = (snrGuard + (1:snrN)) * df;
-    neigh = [fUse - offs, fUse + offs];
-    neigh = neigh(neigh > 0 & neigh < nyq);
-    clearance = (snrGuard + 1) * df;
-    for other = rowFreqs(abs(rowFreqs - fUse) > 1e-9)
-        neigh = neigh(abs(neigh - other) >= clearance - 1e-9);
-    end
+    neigh = snrFrequencies(fUse, context);
 
     power = nan(nCh, nBins); amplitude = nan(nCh, nBins); snr = nan(nCh, nBins);
     itc = nan(nCh, nBins); phase = nan(nCh, nBins);
@@ -452,14 +462,17 @@ function m = computeRow(EEG, row, fHz, allLabels, refIdx, nBins, t, df, nyq, tap
     % measures (SNR, ITC, coherence) where the taper scale cancels.
     coh1 = 2 / sum(tapers(:, 1));
 
-    % Each electrode's lag behind the reference, from the lag trials, for the
-    % in-phase amplitude; a pool's members each keep their own.
+    % Every trial of each electrode projected onto the electrode's own lag
+    % behind the reference, for the in-phase amplitude.
     lagOf = nan(1, numel(allLabels));
+    projected = nan(numel(allLabels), size(EEG.data, 3));
     if ~isempty(refIdx)
-        unitRef = referencePhasors(EEG, refIdx, lagTrials, fUse, t, tapers(:, 1));
+        everyTrial = 1:size(EEG.data, 3);
+        forLag = ismember(everyTrial, context.lagTrials);
+        unitRef = referencePhasors(EEG, refIdx, fUse, t, tapers(:, 1));
         for member = unique([specs.members])
-            z = TransTools.Tdft(poolWave(EEG, member, lagTrials), fUse, t, tapers(:, 1)) .* unitRef;
-            lagOf(member) = angle(mean(z, 'omitnan'));
+            z = TransTools.Tdft(centred(poolWave(EEG, member, everyTrial)), fUse, t, tapers(:, 1)) .* unitRef;
+            [projected(member, :), lagOf(member)] = inPhaseProjection(z, forLag, context.sharing);
         end
         for c = 1:nCh
             inPhaseLag(c) = angle(mean(exp(1i * lagOf(specs(c).members)), 'omitnan'));
@@ -472,34 +485,22 @@ function m = computeRow(EEG, row, fHz, allLabels, refIdx, nBins, t, df, nyq, tap
             continue;   % combination bins have no trials of their own
         end
         if ~isempty(refIdx)
-            Vref = squeeze(EEG.data(refIdx, :, trials));   % nsamp x nT
-            if size(Vref, 1) == 1   % single trial -> keep nsamp x 1
-                Vref = Vref(:);
-            end
-            % Only the single-window coherence uses this transform; the frame and
-            % newcrossf estimators take the signals themselves.
-            if strcmp(crossf.Method, 'window')
-                Xref = TransTools.Tdft(Vref, fUse, t, tapers);        % K x nT (raw)
-            end
-            unitRefBin = referencePhasors(EEG, refIdx, trials, fUse, t, tapers(:, 1));
+            Vref = poolWave(EEG, refIdx, trials);          % nsamp x nT
+            Xref = TransTools.Tdft(centred(Vref), fUse, t, tapers);   % K x nT (raw)
         end
-        % The subsets of this bin's trials to average over (see the note where
-        % trialDraws is made); by default the one set of them all. A colon on
-        % its own stands for every trial.
+        % The subsets of this bin's trials to average over (trialSubsets); by
+        % default the one set of them all, which a colon stands for.
         subsets = {':'};
         if ~isempty(trialDraws)
             subsets = cellfun(@(d) ismember(trials, d), trialDraws{b}, 'UniformOutput', false);
         end
         for c = 1:nCh
             Vc = poolWave(EEG, specs(c).members, trials);  % nsamp x nT
-            X = TransTools.Tdft(Vc, fUse, t, tapers);                 % K x nT (raw)
+            Vz = centred(Vc);
+            X = TransTools.Tdft(Vz, fUse, t, tapers);                 % K x nT (raw)
 
-            % ArtefactDetect rejects a trial by blanking its data to NaN in
-            % place, not by taking it out of its bin -- so a
-            % rejected trial still reaches tdft here as a fully-NaN column
-            % of X. Every trial-pooling reduction below is 'omitnan' so one
-            % (or many) rejected trials drop out instead of poisoning the
-            % whole bin's result to NaN alongside dozens of good trials.
+            % A rejected trial is NaN, not absent, and stays in its bin: it is a
+            % NaN column of X, which 'omitnan' leaves out of every mean below.
             Ek = mean(X, 2, 'omitnan');                    % K x 1 evoked per taper
             amplitude(c, b) = coh1 * abs(Ek(1));           % calibrated (uV) via taper 0
             power(c, b)     = amplitude(c, b)^2;
@@ -510,43 +511,26 @@ function m = computeRow(EEG, row, fHz, allLabels, refIdx, nBins, t, df, nyq, tap
                 Pf = mean(abs(Ek).^2);                     % raw evoked power (ratio use)
                 np = zeros(1, numel(neigh));
                 for q = 1:numel(neigh)
-                    np(q) = mean(abs(mean(TransTools.Tdft(Vc, neigh(q), t, tapers), 2, 'omitnan')).^2);
+                    np(q) = mean(abs(mean(TransTools.Tdft(Vz, neigh(q), t, tapers), 2, 'omitnan')).^2);
                 end
                 snr(c, b) = Pf / mean(np);
             end
 
             if ~isempty(refIdx)
-                switch crossf.Method
+                switch context.crossf.Method
                     case 'frames'
-                        % The estimator of record: sliding frames, exact frequency,
-                        % see TransTools.FrameCoherence.
-                        [cohs, lags] = cellfun(@(s) TransTools.FrameCoherence( ...
-                            Vc(:, s), Vref(:, s), EEG.srate, fUse, struct('WinSize', crossf.WinSize, ...
-                            'Times', TransTools.FieldOr(EEG, 'times', []), 'TimeStart', crossf.TimeStart, ...
-                            'TimeStop', crossf.TimeStop)), subsets);
-                        coherence(c, b) = mean(cohs);
-                        phaselag(c, b) = angle(mean(exp(1i * lags)));
+                        [coherence(c, b), phaselag(c, b)] = overSubsets(@(s) TransTools.FrameCoherence( ...
+                            Vc(:, s), Vref(:, s), EEG.srate, fUse, frameOptions), subsets);
                     case 'newcrossf'
                         [coherence(c, b), phaselag(c, b)] = crossfCoherence( ...
-                            EEG, specs(c).members, refIdx, b, trials, fUse, crossf, crossfCache);
+                            EEG, specs(c).members, refIdx, b, trials, fUse, context.crossf, context.crossfCache);
                     otherwise    % 'window': one DFT bin per trial over the whole epoch
-                        [cohs, lags] = cellfun(@(s) windowCoherence(X(:, s), Xref(:, s)), subsets);
-                        coherence(c, b) = mean(cohs);
-                        phaselag(c, b) = angle(mean(exp(1i * lags)));
+                        [coherence(c, b), phaselag(c, b)] = overSubsets(@(s) windowCoherence( ...
+                            X(:, s), Xref(:, s)), subsets);
                 end
                 % In-phase amplitude: every trial, no subsets, as it has no
                 % trial-count bias to even out. Each member by its own lag.
-                members = specs(c).members;
-                perMember = nan(1, numel(members));
-                for j = 1:numel(members)
-                    if isscalar(members)
-                        Xm = X(1, :);    % the electrode's own, computed above
-                    else
-                        Xm = TransTools.Tdft(poolWave(EEG, members(j), trials), fUse, t, tapers(:, 1));
-                    end
-                    z = Xm .* unitRefBin * exp(-1i * lagOf(members(j)));
-                    perMember(j) = coh1 * mean(real(z), 'omitnan');
-                end
+                perMember = coh1 * mean(projected(specs(c).members, trials), 2, 'omitnan');
                 inPhase(c, b) = mean(perMember, 'omitnan');
             end
         end
@@ -561,13 +545,56 @@ function m = computeRow(EEG, row, fHz, allLabels, refIdx, nBins, t, df, nyq, tap
         'inPhaseAmplitude', inPhase, 'inPhaseLag', inPhaseLag);
 end
 
-function unit = referencePhasors(EEG, refIdx, trials, fHz, t, taper)
-%REFERENCEPHASORS  conj(R) / |R| for each of TRIALS (1 x nT): the reference's
+function [coh, lag] = overSubsets(estimate, subsets)
+%OVERSUBSETS  A coherence and its lag, averaged over the trial SUBSETS (the lags
+%   on the circle).
+    [cohs, lags] = cellfun(estimate, subsets);
+    coh = mean(cohs);
+    lag = angle(mean(exp(1i * lags)));
+end
+
+function neigh = snrFrequencies(fUse, context)
+%SNRFREQUENCIES  The neighbour frequencies the SNR divides by: a number of
+%   grid steps either side of FUSE past the guard, inside (0, Nyquist), without
+%   those as close to another row's frequency as the guard keeps them from FUSE.
+    df = context.grid.df;
+    offs = (context.snrGuard + (1:context.snrNeighbours)) * df;
+    neigh = [fUse - offs, fUse + offs];
+    neigh = neigh(neigh > 0 & neigh < context.grid.nyq);
+    clearance = (context.snrGuard + 1) * df;
+    for other = context.rowFreqs(abs(context.rowFreqs - fUse) > 1e-9)
+        neigh = neigh(abs(neigh - other) >= clearance - 1e-9);
+    end
+end
+
+function shares = trialsSharingData(EEG)
+%TRIALSSHARINGDATA  Which trials hold some of the same samples (nT x nT,
+%   sparse): each with itself, and epochs that overlap in the recording, when
+%   DefineBins recorded where each began (EEG.etc.alz.epochStart).
+    nT = size(EEG.data, 3);
+    shares = speye(nT) > 0;
+    alz = TransTools.FieldOr(TransTools.FieldOr(EEG, 'etc', struct()), 'alz', struct());
+    starts = reshape(double(TransTools.FieldOr(alz, 'epochStart', [])), 1, []);
+    if numel(starts) ~= nT
+        return;
+    end
+    overlapping = arrayfun(@(s) find(abs(starts - s) < size(EEG.data, 2)), starts, 'UniformOutput', false);
+    trial = repelem(1:nT, cellfun(@numel, overlapping));
+    shares = shares | sparse([overlapping{:}], trial, true, nT, nT);
+end
+
+function V = centred(V)
+%CENTRED  Each trial (column) without its own mean.
+    V = V - mean(V, 1, 'omitnan');
+end
+
+function unit = referencePhasors(EEG, refIdx, fHz, t, taper)
+%REFERENCEPHASORS  conj(R) / |R| for every trial (1 x nT): the reference's
 %   coefficient at FHZ turned into a unit phasor, which a channel's coefficient
 %   is multiplied by to take out the reference's phase in that trial. A trial
 %   in which the reference has no signal at FHZ (a rejected, NaN trial, or a
 %   flat one) has no phase to take out, and is NaN.
-    R = TransTools.Tdft(poolWave(EEG, refIdx, trials), fHz, t, taper);
+    R = TransTools.Tdft(centred(poolWave(EEG, refIdx, 1:size(EEG.data, 3))), fHz, t, taper);
     unit = conj(R) ./ abs(R);
     unit(~(abs(R) > 0)) = NaN;
 end
@@ -583,7 +610,7 @@ function labels = binList(value)
     labels = labels(~cellfun(@isempty, labels));
 end
 
-function m = computeBandRow(EEG, row, band, allLabels, nBins, t, tapers, df, nyq)
+function m = computeBandRow(EEG, row, band, allLabels, grid)
 %COMPUTEBANDROW  A band row (frequency "lo .. hi"): the induced power spectral
 %   density averaged over the band, per channel x bin. Every trial's own power
 %   is taken before averaging, so activity whose phase differs from trial to
@@ -593,13 +620,14 @@ function m = computeBandRow(EEG, row, band, allLabels, nBins, t, tapers, df, nyq
 %   jumping a whole bin at a time.
     specs = measureChannelSpecs(row.channels, allLabels, row.label);
     nCh = numel(specs);
+    nBins = numel(EEG.bindesc);
     lo = band(1); hi = band(2);
-    if lo <= 0 || hi >= nyq
+    if lo <= 0 || hi >= grid.nyq
         throw(MException('Alakazam:SpectralMeasure', sprintf([ ...
             'Band "%s" runs from %.4g to %.4g Hz, which reaches outside the analysable range ' ...
-            '(0, %.4g) Hz for this dataset''s sample rate.'], row.label, lo, hi, nyq)));
+            '(0, %.4g) Hz for this dataset''s sample rate.'], row.label, lo, hi, grid.nyq)));
     end
-    grid = linspace(lo, hi, max(2, ceil((hi - lo) / (df / 4)) + 1));
+    freqs = linspace(lo, hi, max(2, ceil((hi - lo) / (grid.df / 4)) + 1));
     inducedPower = nan(nCh, nBins);
     for b = 1:nBins
         trials = TransTools.BinTrials(EEG, b);
@@ -607,7 +635,7 @@ function m = computeBandRow(EEG, row, band, allLabels, nBins, t, tapers, df, nyq
             continue;   % combination bins have no trials of their own
         end
         for c = 1:nCh
-            P = inducedSpectrum(EEG, specs(c).members, trials, grid, t, tapers);
+            P = inducedSpectrum(EEG, specs(c).members, trials, freqs, grid.t, grid.tapers);
             inducedPower(c, b) = mean(P);
         end
     end
@@ -655,7 +683,7 @@ function P = inducedSpectrum(EEG, members, trials, freqs, t, tapers)
         V = squeeze(EEG.data(members(i), :, trials));
         if isvector(V); V = V(:); end
         for q = 1:numel(freqs)
-            X = TransTools.Tdft(V, freqs(q), t, tapers);  % K x nT
+            X = TransTools.Tdft(centred(V), freqs(q), t, tapers);  % K x nT
             P(i, q) = mean(mean(2 * abs(X) .^ 2 ./ norms(1:K), 1), 'omitnan');
         end
     end
@@ -672,8 +700,9 @@ function hz = findPeak(EEG, kind, lo, hi, chans, name, popts, allLabels, nyq, pe
 %   'peak' is the centre of the highest peak centred in LO..HI. It must stand
 %   POPTS.above times the background (default 1.5) and two SD of the flattened
 %   spectrum above it; a bump in the noise does not. 'cog' is the centre of
-%   gravity of the flattened spectrum in LO..HI.
-%     WITHOUT A PEAK THAT HIGH, the value is the middle of the range, with a
+%   gravity of the flattened spectrum in LO..HI, for a peak of any height that
+%   stands two SD above it.
+%     WITHOUT SUCH A PEAK, the value is the middle of the range, with a
 %   warning: the canonical band, instead of a frequency found in the noise.
 %   What was found is kept in the log (.height, .fwhm, .exponent, .r2,
 %   .fallback, .bins, .trials).
@@ -696,26 +725,30 @@ function hz = findPeak(EEG, kind, lo, hi, chans, name, popts, allLabels, nyq, pe
     if ~isempty(binLabels)
         where = sprintf('%s, in bin%s %s', where, repmat('s', 1, numel(binLabels) > 1), strjoin(binLabels, ', '));
     end
-    fallback = false;
-    switch kind
-        case 'cog'
-            hz = r.cog;
-            fprintf('SpectralMeasure: %s = cog() = %.2f Hz, in %s.\n', name, hz, where);
-        otherwise
-            hz = r.hz;
-            if isfinite(hz)
-                fprintf(['SpectralMeasure: %s = peak() = %.2f Hz, %.2f times the 1/f background, ' ...
-                    '%.1f Hz wide, in %s.\n'], name, hz, r.height, r.fwhm, where);
-            else
-                fallback = true;
-                hz = (lo + hi) / 2;
-                warning('Alakazam:SpectralMeasure:noPeak', ['SpectralMeasure: in %s, no peak stands ' ...
-                    '%.3g times above the 1/f background, so %s is the middle of the range, %.4g Hz, ' ...
-                    'for this dataset.'], where, above, name, hz);
-            end
+    isCog = strcmp(kind, 'cog');
+    fallback = ~isfinite(r.hz);
+    if isCog && fallback   % a peak of any height will do
+        anyHeight = fitPeakFrequency(EEG.data(members, :, trials), EEG.srate, [lo hi], struct('minHeight', 1));
+        fallback = ~isfinite(anyHeight.hz);
+    end
+    if fallback
+        hz = (lo + hi) / 2;
+        needed = sprintf('%.3g times above the 1/f background', above);
+        if isCog
+            needed = 'out of the noise around the 1/f background';
+        end
+        warning('Alakazam:SpectralMeasure:noPeak', ['SpectralMeasure: in %s, no peak stands ' ...
+            '%s, so %s is the middle of the range, %.4g Hz, for this dataset.'], where, needed, name, hz);
+    elseif isCog
+        hz = r.cog;
+        fprintf('SpectralMeasure: %s = cog() = %.2f Hz, in %s.\n', name, hz, where);
+    else
+        hz = r.hz;
+        fprintf(['SpectralMeasure: %s = peak() = %.2f Hz, %.2f times the 1/f background, ' ...
+            '%.1f Hz wide, in %s.\n'], name, hz, r.height, r.fwhm, where);
     end
     height = NaN;
-    if strcmp(kind, 'peak') && ~fallback
+    if ~isCog && ~fallback
         height = r.height;
     end
     peakLog(peakLog.Count + 1) = struct('name', name, 'kind', kind, 'range', [lo hi], ...
@@ -843,11 +876,11 @@ function [coh, phlag] = crossfCoherence(EEG, members, refIdx, b, trials, fUse, c
         return;
     end
 
-    % The nearest frequency in the image is only the answer if the image reaches
-    % FUSE. A row outside the band (a 30 Hz row against a 52 to 68 Hz band) used
-    % to be read at the band edge and reported as if it were the row's own
-    % coherence: 0.065 where the true value was about 0.39, on real data. It is
-    % now missing, with a warning, once per frequency.
+    % The nearest frequency in the image is only the answer if the image
+    % reaches FUSE. A row outside the band (a 30 Hz row against a 52 to 68 Hz
+    % band) would be read at the band edge: 0.065 where the true value was
+    % about 0.39, on real data. It is missing instead, with a warning, once
+    % per frequency.
     [gap, fIdx] = min(abs(img.freqs - fUse));
     if gap > median(diff(img.freqs)) / 2 + 1e-9
         warnKey = sprintf('outside_%.10g', fUse);
@@ -870,8 +903,7 @@ function [coh, phlag] = crossfCoherence(EEG, members, refIdx, b, trials, fUse, c
     % Phase-lag: newcrossf reports this separately per time frame (in
     % radians). An angle wraps at +/-pi, so the frames are averaged on the
     % circle, as FrameCoherence averages its own: the arithmetic mean of 179
-    % and -179 degrees is 0, and an antiphase channel used to read -0.63 rad
-    % here where the true lag is +/-3.14. This is an addition beyond what the
+    % and -179 degrees is 0. This is an addition beyond what the
     % paper itself reports (its own script never uses cohangle).
     phlag = angle(mean(exp(1i * img.angle(fIdx, tIdx)), 2));
 end
@@ -931,10 +963,9 @@ function [t, reference] = phaseTimeAxis(EEG, nsamp)
 %PHASETIMEAXIS  The time axis, in seconds, the DFT measures phase against:
 %   the epoch's own, so that phase is measured from the event (time zero),
 %   as FieldTrip measures it, and the same response reads the same phase
-%   however long before the event the epoch starts. Phase used to be taken
-%   from the epoch's first sample, which moved it by 2*pi*f times the
-%   prestimulus interval. A dataset without a usable time axis falls back to
-%   the first sample, and REFERENCE says which was used.
+%   however long before the event the epoch starts. A dataset without a
+%   usable time axis falls back to the first sample, and REFERENCE says which
+%   was used.
     times = TransTools.FieldOr(EEG, 'times', []);
     if numel(times) == nsamp && all(isfinite(times))
         t = double(times(:)).' / 1000;
@@ -1027,6 +1058,7 @@ function [spectrum, freqs] = evokedSpectrum(EEG, taper, df)
         % 'omitnan': see the matching comment in computeRow -- rejected
         % trials are NaN-blanked in place, not removed from this list.
         evoked = mean(EEG.data(:, :, trials), 3, 'omitnan');   % nChan x nsamp
+        evoked = evoked - mean(evoked, 2, 'omitnan');
         F = fft((evoked .* w).', nsamp).';              % nChan x nsamp
         spectrum(:, :, b) = (2 / g) * abs(F(:, 1:nF));
     end

@@ -4,9 +4,7 @@ function onTransformation(this, entry)
 %   entry file is ENTRY (for example "Fourier.m") on the selected
 %   dataset, stores the result as a new child node, and plots it. The
 %   stem of ENTRY is both the transformation id and the function that
-%   is invoked with feval. Two-arg form (was THIS, ~, ~, ENTRY): a
-%   uibutton's ButtonPushedFcn passes (source, eventdata), not a
-%   Toolstrip gallery item's three -- see BuildToolbarAlakazam.
+%   is invoked.
 %
 %   A transformation returns [EEG, params]; if it instead returns a
 %   graphics handle it was a pure plot and nothing is persisted.
@@ -50,15 +48,12 @@ function onTransformation(this, entry)
 
         % NOTE: the transformation's own options dialog runs INSIDE the
         % feval below, not before it -- a one-argument call makes
-        % TransTools.InitGuard return interactive = true. This comment
-        % used to claim the opposite, and the indicator therefore sat on
-        % top of that dialog: harmless-looking on a local MATLAB, where the
-        % dialog is a separate window, but in MATLAB Online it covered the
-        % settings completely and had to be dismissed by hand. InitGuard
-        % now suspends the indicator for the duration of the dialog and
-        % TransformSettings.set restores it once the settings are accepted,
-        % so raising it here is still correct: it covers the compute, and
-        % steps out of the way for the form. See busyGate.
+        % TransTools.InitGuard return interactive = true. InitGuard
+        % suspends the indicator while that dialog is open (in MATLAB
+        % Online it would cover the form), and TransformSettings.set
+        % restores it once the settings are accepted. So raising it here is
+        % correct: it covers the compute, and steps out of the way for the
+        % form. See busyGate.
         %
         % Figure-wide (every dataset is a tab on the one shared
         % MainFigure), so no per-tab lookup is needed here.
@@ -79,19 +74,15 @@ function onTransformation(this, entry)
             % needs to see an error about. restoreBusy going out of
             % scope at the end of this function closes the busy
             % dialog either way, matching the success/failure paths
-            % below (previously this path left the cursor stuck on
-            % "watch" until manually reset here).
+            % below.
             this.restoreFocus();
             return;
         end
 
         % Record how the result was produced, so it can be re-applied
         % when this branch is later dragged onto another dataset.
-        % Call is just the transformation id (a plain function name,
-        % fed straight to feval on replay -- see evaluateDroppedBranch);
-        % it used to be a fake "EEG=<id>(x.EEG);" command string that
-        % was then re-parsed with strfind, which added a redundant,
-        % error-prone round trip for no benefit.
+        % Call is just the transformation id: a plain function name, fed
+        % straight to feval on replay (see evaluateDroppedBranch).
         result.EEG.Call = transformId;
         if isstruct(usedParams)
             result.EEG.params = usedParams;

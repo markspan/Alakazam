@@ -134,7 +134,9 @@ startAlakazam
 ```
 
 Point the workspace at a folder of recordings (EEGLAB `.set`, BrainVision
-`.vhdr` or ERPLAB `.erp`), or start with the openly available example data
+`.vhdr`, ERPLAB `.erp`, EDF, BioSemi `.bdf`, Neuroscan `.cnt`, EGI `.mff`,
+Lab Streaming Layer `.xdf`, MNE `.fif` and
+[more](src/IO/rawFormats.m)), or start with the openly available example data
 listed in [`DATA.md`](DATA.md). The manual's *Getting started* chapter walks
 through a first analysis, from a raw recording to numbers you can analyse.
 

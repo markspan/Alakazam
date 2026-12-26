@@ -28,13 +28,8 @@ classdef WorkSpace < handle
         %   WORKSPACE(parent, raw, cache, exports) sets them directly. Any
         %   other NARGIN is a caller error.
         %
-        %   NOTE: this used to be a single `if nargin==1||2||4` wrapping a
-        %   nested `if nargin==1||2`, with `elseif nargin==4`/`else`
-        %   attached to the OUTER if. Since the outer condition already
-        %   included nargin==4, that elseif could never be reached -- the
-        %   4-argument form silently left every directory unset. Written
-        %   here as three plain, mutually exclusive branches instead, so
-        %   there is only one place nargin is tested per case.
+        %   Three plain, mutually exclusive branches, so that there is only
+        %   one place nargin is tested per case.
             this.Parent = myParent;
             this.CreateTreeComponent();
             this.Groups = struct('subject', {}, 'group', {}, 'person', {}, ...
@@ -81,14 +76,9 @@ classdef WorkSpace < handle
                 % TransformSettings); absent on an older-format file, or
                 % on the fallback-defaults path above (DIRS was never
                 % assigned), both of which TransformSettings.loadFrom/this
-                % isfield check treat as "none stored". This block runs
-                % after the WHOLE try/catch, not just on failure -- it
-                % used to be accidentally nested inside the catch body
-                % (MATLAB's try/catch has a single closing `end` for both
-                % branches, easy to misread as two separate blocks), so a
-                % workspace's remembered settings were silently never
-                % restored on a normal successful open, only on the
-                % fallback path.
+                % isfield check treat as "none stored". This block belongs
+                % after the WHOLE try/catch: inside the catch body it would
+                % restore the settings on the fallback path only.
                 if exist('DIRS','var') && isstruct(DIRS) && isfield(DIRS, 'TransformSettings')
                     TransformSettings.loadFrom(DIRS.TransformSettings);
                 else

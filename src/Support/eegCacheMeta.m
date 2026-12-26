@@ -13,9 +13,9 @@ function meta = eegCacheMeta(EEG)
 %   correctness risk. This record is a MAT file, so PARAMS comes back exactly
 %   as it went in.
 %
-%   Applying a branch to a dozen recordings used to load every step of the
-%   source branch in full (about 1.7 GB per target for the RIFT chain) to read
-%   .Call and .params from each. This is what it reads instead.
+%   Applying a branch to a dozen recordings needs .Call and .params of every
+%   step of the source branch. It reads this for them, and not the steps in
+%   full (about 1.7 GB per target for the RIFT chain).
 %
 %   FIELDS
 %     version              format number, so a later change is healed, not misread

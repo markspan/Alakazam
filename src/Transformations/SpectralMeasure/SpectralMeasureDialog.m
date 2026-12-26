@@ -445,8 +445,6 @@ function val = pickChoice(want, choices)
     if isempty(hit); val = choices{1}; else; val = choices{hit}; end
 end
 
-% linesFromText/textFromLines (src/Support/) used to be duplicated locally here.
-
 function hz = checkedMidpoint(kind, lo, hi, chans, name, allLabels)
 %CHECKEDMIDPOINT  A peak() or cog() fundamental's stand-in at OK time: its
 %   channels checked against the dataset, its value the middle of its range.

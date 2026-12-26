@@ -1,7 +1,7 @@
 function key = Key(resolvedLabels, opts)
 %KEY  Everything that decides what a source estimate contains.
 %
-%   KEY = SourceEstimateKey(RESOLVEDLABELS, OPTS) builds the struct a stored
+%   KEY = SourceCache.Key(RESOLVEDLABELS, OPTS) builds the struct a stored
 %   estimate carries so that a later analysis can tell whether it may reuse
 %   it. Two keys are interchangeable exactly when isequaln says so.
 %
@@ -22,21 +22,22 @@ function key = Key(resolvedLabels, opts)
 %     regParam     chooses which of the infinitely many solutions is
 %                  returned; two estimates at different regularisation are
 %                  different answers, not different precisions.
-%   WHAT IS DELIBERATELY ABSENT: the time window and the sample rate. They
-%   used to be here, on the grounds that a data-covariance method such as
-%   sLORETA sees only the window under analysis, so an estimate over a wider
-%   one was a different fit rather than a superset that could be cropped.
+%     noiseModel   what dSPM is normalised by: the baseline's covariance or
+%                  the identity.
+%     snr          sets the regularisation with the baseline's covariance,
+%                  and is NaN without it.
 %
-%   That turned out not to describe this code. Every ft_inverse_* spatial
-%   filter is data-independent (bit-identical operators from two entirely
-%   different datasets on one leadfield, for mne, eloreta and sloreta), so
-%   the data covariance never reaches the estimate and cropping commutes
-%   with inverting: measured at a relative 1.5e-16, decimation likewise.
-%   Keeping them here meant a whole-epoch estimate could not answer for
-%   200-400 ms and every subject re-inverted per window tried. Coverage is
-%   checked instead, at the point of use, by SourceCache.Lookup.
+%   WHAT IS DELIBERATELY ABSENT: the time window and the sample rate. Every
+%   ft_inverse_* spatial filter is data-independent (bit-identical operators
+%   from two entirely different datasets on one leadfield, for mne, eloreta
+%   and sloreta), so the data covariance never reaches the estimate and
+%   cropping commutes with inverting: measured at a relative 1.5e-16,
+%   decimation likewise. With them in the key, a whole-epoch estimate could
+%   not answer for 200-400 ms, and every subject would be inverted again for
+%   each window tried. Coverage is checked instead, at the point of use, by
+%   SourceCache.Lookup.
 %
-%   See also SOURCEESTIMATE, SOURCECLUSTERSTATS.
+%   See also SOURCEESTIMATE, SOURCECLUSTERSTATS, SOURCECACHE.LOOKUP.
     key = struct();
     key.channels    = lower(cellstr(string(resolvedLabels(:))))';
     key.sourceSpace = double(TransTools.FieldOr(opts, 'SourceSpace', 20484));

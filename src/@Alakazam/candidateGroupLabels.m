@@ -9,18 +9,10 @@ function groups = candidateGroupLabels(this, candidateFiles)
 %   for the ERP/Spectral export's own .group column, which is already
 %   known to work correctly.
 %
-%   Previously derived the subject by stripping CacheDirectory off the
-%   front of the candidate's own path (string erase + first path segment)
-%   -- fragile, and the actual bug: CacheDirectory as stored on this
-%   WorkSpace and the path dir() returns for a candidate are not
-%   guaranteed to be the identical string (trailing separator, drive-
-%   letter casing, a resolved vs. unresolved path, ...), so erase() could
-%   silently fail to strip anything at all, leaving every subject's own
-%   lookup key wrong -- which is exactly what was reported ("fewer than
-%   two groups assigned" with two real groups assigned). Matching by
-%   UserData against the tree's own node list has no such dependency: both
-%   sides are plain file-path strings produced the same way (dir() /
-%   EEG.File), not one derived from the other by substring surgery.
+%   NOT BY TAKING CacheDirectory OFF THE FRONT OF THE PATH. The folder stored
+%   in the workspace and the path dir() returns need not be spelled alike (a
+%   trailing separator, the drive letter's case, an unresolved path), and a
+%   subject missed that way counts as having no group.
     allNodes = this.Workspace.Tree.allNodes();
     groups = cell(1, numel(candidateFiles));
     for i = 1:numel(candidateFiles)

@@ -1,5 +1,5 @@
 function fmt = inferDataFormat(EEG)
-%INFERDATAFORMAT  'CONTINUOUS', 'EPOCHED' or 'AVERAGED', derived from EEG's
+%INFERDATAFORMAT  'CONTINUOUS', 'EPOCHED' or 'Averaged', derived from EEG's
 %   own shape -- not trusted from a DataFormat field that might not exist at
 %   all (a file not created by Alakazam: a plain EEGLAB .set, or a .mat
 %   someone else saved) or might be stale.
@@ -10,14 +10,11 @@ function fmt = inferDataFormat(EEG)
 %   has been squeezed back to 2 dimensions) -- EEG.trials==1 alone is NOT
 %   enough to call something continuous, since a genuinely continuous
 %   recording also reports trials==1. Epoched data is then EPOCHED (more
-%   than one trial) or AVERAGED (exactly one: an ERP/grand-average waveform
+%   than one trial) or Averaged (exactly one: an ERP/grand-average waveform
 %   set).
 %
-%   Reported directly: an already-epoched .set file dropped into the data
-%   directory was loaded as DataFormat "CONTINUOUS" regardless of its real
-%   shape (loadSETFile.m used to hard-code it), which routed it to
-%   SignalView -- built for 2-D continuous data -- and SignalView's own
-%   y = y.' on the 3-D result threw "TRANSPOSE does not support N-D arrays."
+%   An epoched file taken for CONTINUOUS would go to SignalView, which is
+%   built for 2-D continuous data and cannot draw it.
 %
 %   See also LOADSETFILE, LOADMATFILE.
     isEpoched = ndims(EEG.data) == 3 || (isfield(EEG, 'epoch') && ~isempty(EEG.epoch));
@@ -26,6 +23,6 @@ function fmt = inferDataFormat(EEG)
     elseif isfield(EEG, 'trials') && EEG.trials > 1
         fmt = 'EPOCHED';
     else
-        fmt = 'AVERAGED';
+        fmt = 'Averaged';
     end
 end

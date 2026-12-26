@@ -1,9 +1,9 @@
-function [removed, ok] = RemoveComponentsDialog(icl, icawinv, chanlocs, icaact, srate, dipoleRv)
+function [removed, ok] = RemoveComponentsDialog(icl, icawinv, chanlocs, icaact, srate, dipoleRv, whyNoDipoles)
 %REMOVECOMPONENTSDIALOG  Alakazam-styled manual ICA component selector.
 %
 %   Shows every independent component in a sortable table with the class
-%   ICLabel assigned it, that class's probability, the full per-class
-%   probabilities and a "Remove" tick-box, alongside a live scalp-topography,
+%   ICLabel assigned it, that class's probability, a "Remove" tick-box and the
+%   full per-class probabilities, alongside a live scalp-topography,
 %   activation time-course and power-spectrum preview of the currently
 %   selected component, so the user can inspect and remove components by
 %   hand (the manual counterpart of AutoEyeICA's automatic eye pruning). This
@@ -20,25 +20,32 @@ function [removed, ok] = RemoveComponentsDialog(icl, icawinv, chanlocs, icaact, 
 %   (ncomp x pnts for continuous data, ncomp x pnts x trials for epoched --
 %   EEG.icaact, already guaranteed non-empty by RemoveComponents.m's own
 %   ensureDecomposition), and SRATE is EEG.srate (Hz), used to build the
-%   time axis and the pwelch frequency axis. Returns REMOVED, a row vector of
-%   the component indices to subtract (possibly empty), and OK = true when
-%   the user confirmed, or REMOVED = [] and OK = false on cancel.
+%   time axis and the pwelch frequency axis. DIPOLERV and WHYNODIPOLES are the
+%   two outputs of ComponentDipoles. Returns REMOVED, a row vector of the
+%   component indices to subtract (possibly empty), and OK = true when the
+%   user confirmed, or REMOVED = [] and OK = false on cancel.
     [accentColor, bgColor] = dialogChromeColors();
     removed = [];
     ok = false;
+    if nargin < 6
+        dipoleRv = [];
+    end
+    if nargin < 7
+        whyNoDipoles = '';
+    end
 
     classes = icl.classes(:)';
     probs   = icl.classifications;
     ncomp   = size(probs, 1);
 
-    fig = uifigure('Name', 'Remove ICA components', 'Position', fitOnScreen([100 100 1040 560]), 'Color', bgColor);
+    fig = uifigure('Name', 'Remove ICA components', 'Position', fitOnScreen([100 100 1264 740]), 'Color', bgColor);
     root = uigridlayout(fig, [2 1], 'RowHeight', {40, '1x'}, 'Padding', [0 0 0 0], 'RowSpacing', 0);
     titleBar = uilabel(root, 'Text', '  Remove ICA components', 'FontSize', 14, 'FontWeight', 'bold', ...
         'FontColor', [1 1 1], 'BackgroundColor', accentColor, 'VerticalAlignment', 'center');
     manualButton(titleBar, 'RemoveComponents');
     outer = uigridlayout(root, [3 1], 'RowHeight', {'fit', '1x', 44}, 'Padding', [10 10 10 10]);
 
-    uilabel(outer, 'Text', ['Tick the components to subtract from the data. Select a row to preview ' ...
+    intro = ['Tick the components to subtract from the data. Select a row to preview ' ...
         'its scalp topography, activation time course and power spectrum. Label is the class ' ...
         'ICLabel assigned (its most probable one), with that probability; the per-class ' ...
         'probabilities (%) follow, because a component labelled at 40% against a close ' ...
@@ -46,9 +53,13 @@ function [removed, ok] = RemoveComponentsDialog(icl, icawinv, chanlocs, icaact, 
         'heading to sort, to bring all the eye or muscle components together. ' ...
         'Dipole RV is the share of a component''s scalp map that a single equivalent dipole ' ...
         'cannot explain: values above roughly 15% suggest the component is not one cortical ' ...
-        'source, and "no fit" means no dipole could be fitted at all, which says so more ' ...
-        'strongly still. The column is empty throughout if dipole fitting was unavailable.'], ...
-        'WordWrap', 'on');
+        'source. A low value does not make it brain: one dipole also explains a bad channel or a ' ...
+        'blink well. "no fit" means that the search for the dipole stopped with an error, which ' ...
+        'says nothing about the component.'];
+    if ~isempty(whyNoDipoles)
+        intro = [intro ' The column is blank here, because no dipoles were fitted: ' char(whyNoDipoles)];
+    end
+    uilabel(outer, 'Text', intro, 'WordWrap', 'on');
 
     middle = uigridlayout(outer, [1 2], 'ColumnWidth', {'1x', 380}, 'Padding', [0 0 0 0], 'ColumnSpacing', 10);
     middle.Layout.Row = 2;
@@ -57,13 +68,7 @@ function [removed, ok] = RemoveComponentsDialog(icl, icawinv, chanlocs, icaact, 
     % instead of them. It answers a different question -- could ONE dipole
     % have produced this map -- by a physical argument rather than a trained
     % classifier, so the informative case is the two disagreeing: a component
-    % ICLabel calls brain but no dipole explains is worth a look. Blank when
-    % dipfit could not fit (see ComponentDipoles); componentTableColumns pads
-    % a short or absent vector itself.
-    if nargin < 6
-        dipoleRv = [];
-    end
-
+    % ICLabel calls brain but no dipole explains is worth a look.
     [colNames, colFmt, colEdit, data] = componentTableColumns(classes, probs, dipoleRv);
     % SORTABLE, so "all the eye components" is one click on the Label heading
     % rather than a read down seven numeric columns. Safe only because
@@ -72,14 +77,15 @@ function [removed, ok] = RemoveComponentsDialog(icl, icawinv, chanlocs, icaact, 
     % the wrong components.
     tbl = uitable(middle, 'ColumnName', colNames, 'ColumnFormat', colFmt, ...
         'ColumnEditable', colEdit, 'Data', data, 'RowName', {}, ...
-        'ColumnSortable', true, ...
+        'ColumnWidth', 'fit', 'ColumnSortable', true, ...
         'CellSelectionCallback', @(~, ev) onSelect(ev));
 
-    rightPanel = uigridlayout(middle, [3 1], 'RowHeight', {'1x', 130, 130}, ...
+    rightPanel = uigridlayout(middle, [3 1], 'RowHeight', {'2x', '1x', '1x'}, ...
         'Padding', [0 0 0 0], 'RowSpacing', 8);
 
     ax = uiaxes(rightPanel);
     ax.Color = bgColor; title(ax, 'Component topography');
+    ax.Toolbar = [];
     axis(ax, 'off');
 
     axTime = uiaxes(rightPanel);
@@ -124,7 +130,7 @@ function [removed, ok] = RemoveComponentsDialog(icl, icawinv, chanlocs, icaact, 
             if lim == 0 || isnan(lim); lim = 1; end
             TransTools.DrawScalpMap(ax, vals, chanlocs, lim);
             [~, top] = max(probs(ic, :));
-            title(ax, sprintf('IC %d -- %s (%.0f%%)', ic, classes{top}, probs(ic, top) * 100));
+            title(ax, sprintf('IC %d: %s (%.0f%%)', ic, classes{top}, probs(ic, top) * 100));
         catch err
             cla(ax); axis(ax, 'off');
             title(ax, sprintf('IC %d (no topography: %s)', ic, err.message));
@@ -153,7 +159,7 @@ function [removed, ok] = RemoveComponentsDialog(icl, icawinv, chanlocs, icaact, 
             % t = (0:nShow - 1) / srate;
             t = (0:numel(snippet) - 1) / srate;
             plot(axTime, t, snippet, 'Color', accentColor, 'LineWidth', 1);
-            xlim(axTime, [0, max(t(10*srate), eps)]);
+            xlim(axTime, [0, max(t(nShow), eps)]);
             title(axTime, 'Activation (first 10 s)');
         catch err
             cla(axTime);

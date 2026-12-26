@@ -3,13 +3,10 @@ function label = csvBinLabel(EEG, b)
 %   fallback (EEG.bindesc absent/short/blank at b -- an older or
 %   non-binned dataset).
 %
-%   Previously reimplemented, identically, as exportMeasurementsCSV.m's
-%   and exportSpectralCSV.m's own binLabel, and inline (not even factored
-%   into a function) in exportGrandAveragesCSV.m; consolidated here. Not
-%   the same helper as SpectralMeasureView's own binLabel, which
-%   additionally normalises the result through char(string(...)) for use
-%   in a plot title -- a real behavioural difference, not just a rename,
-%   so left as its own separate, single-use local function there.
+%   Shared by exportMeasurementsCSV, exportSpectralCSV and
+%   exportGrandAveragesCSV. SpectralMeasureView's own binLabel is another one:
+%   it also normalises the result through char(string(...)), for use in a plot
+%   title.
     if isfield(EEG, 'bindesc') && numel(EEG.bindesc) >= b && ~isempty(EEG.bindesc(b).label)
         label = EEG.bindesc(b).label;
     else

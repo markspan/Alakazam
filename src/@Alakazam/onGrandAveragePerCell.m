@@ -23,8 +23,7 @@ function onGrandAveragePerCell(this)
 
     if isempty(specs)
         clear restoreBusy;
-        % LEGACY-JAVA-GUI: msgbox, see the note near onListEvents.
-        msgbox(noSpecsMessage(design, skipped), 'Nothing to average');
+        infoDialog(noSpecsMessage(design, skipped), 'Nothing to average');
         return;
     end
 
@@ -97,11 +96,9 @@ function report(built, failed, skipped)
 
     text = strjoin(parts, sprintf('\n\n'));
     if isempty(failed)
-        % LEGACY-JAVA-GUI: msgbox, see the note near onListEvents.
-        msgbox(text, 'Grand averages per cell');
+        infoDialog(text, 'Grand averages per cell');
     else
-        % LEGACY-JAVA-GUI: warndlg, see the note near onListEvents.
-        warndlg(text, 'Grand averages per cell');
+        infoDialog(text, 'Grand averages per cell', 'warning');
     end
 end
 

@@ -1,10 +1,11 @@
-function [rv, EEG] = ComponentDipoles(EEG)
+function [rv, why] = ComponentDipoles(EEG)
 %COMPONENTDIPOLES  Fit one equivalent current dipole per ICA component, and
 %   report how much of each component's scalp map it fails to explain.
 %
-%   [RV, EEG] = ComponentDipoles(EEG) returns RV, one residual variance per
-%   component as a fraction in [0, 1], and EEG with dipfit's own .dipfit
-%   field populated. Components that could not be fitted come back NaN.
+%   [RV, WHY] = ComponentDipoles(EEG) returns RV, one residual variance per
+%   component as a fraction in [0, 1], NaN for a component whose search for a
+%   dipole stopped with an error. When no component could be fitted at all, RV
+%   is empty and WHY says why, for the user to read.
 %
 %   WHY A DIPOLE FIT BELONGS AT COMPONENT LEVEL AND NOWHERE ELSE HERE. An
 %   equivalent current dipole assumes the activity it explains comes from
@@ -15,103 +16,86 @@ function [rv, EEG] = ComponentDipoles(EEG)
 %   asking "could one dipole have produced this map?" is a well-posed
 %   question with a meaningful answer.
 %
-%   AND THE ANSWER IS USEFUL PRECISELY WHEN IT IS NO. A component that no
-%   single dipole can explain is usually not one cortical source: muscle,
-%   line noise, a bad channel's projection, or two sources ICA failed to
-%   separate. Residual variance is therefore a physical criterion that is
-%   independent of ICLabel's classifier, and the two disagreeing is worth
-%   the user's attention. The convention in the EEGLAB literature is to
-%   treat components above about 15% residual variance as unlikely to be
-%   single cortical sources; that threshold is a convention, not a law, and
-%   is left to the user rather than applied here.
+%   AND THE ANSWER IS USEFUL PRECISELY WHEN IT IS NO. A component that one
+%   dipole explains badly is usually not one cortical source: muscle, line
+%   noise, or two sources ICA failed to separate. A low value does not make it
+%   brain, though: a dipole under one electrode explains a single bad channel
+%   almost entirely, and one near the eyes explains a blink. Residual variance is
+%   a physical criterion that is independent of ICLabel's classifier, and the
+%   two disagreeing is worth the user's attention. The convention in the EEGLAB
+%   literature is to treat components above about 15% residual variance as
+%   unlikely to be single cortical sources; that threshold is a convention, not
+%   a law, and is left to the user rather than applied here.
 %
-%   Uses dipfit's own template BEM head model, which is the model dipfit
-%   ships and is coregistered to its own electrode template. Note this is a
-%   different head model from the one the source cluster test uses
-%   (FieldTrip's), and deliberately so: each toolbox's inverse is used with
-%   the head model it was built and tested against.
+%   NO ANSWER SAYS NOTHING. Every map has a dipole that fits it best, however
+%   badly, so a search that stops with an error is about the optimiser and not
+%   about the component.
 %
-%   NOT EVERY COMPONENT CAN BE FITTED, and that is a result rather than a
-%   gap. On a 63-component decomposition dipfit returned a residual variance
-%   for 36 of them; the rest failed outright. Seeding the search with a
-%   custom grid before pop_multifit was tried and made it worse (27 of 63
-%   with a 17 mm grid), so pop_multifit's own seeding is left alone. Callers
-%   should present a failure explicitly instead of as a blank: a component
-%   that no single dipole can be fitted to at all is stronger evidence of a
-%   non-dipolar source than any high residual variance.
+%   THE FIT is FieldTrip's (ft_dipolefitting: a grid search, refined for each
+%   component), on the template head the source estimates use, with the
+%   electrodes placed on it by name (TransTools.TemplateHead). Channels that
+%   are not in the 10-5 template take no part.
 %
-%   BEST EFFORT BY DESIGN. Fitting is slow enough to be noticeable and can
-%   fail on an unusual channel set, and nothing downstream depends on it: a
-%   failure returns NaNs, which the caller renders as "no fit", rather than
-%   taking down a component-selection dialog that is useful without it.
+%   FieldTrip is used when it is installed and never downloaded for this, and
+%   an error costs a column and not the dialog that shows it: the selector is
+%   useful without it.
 %
-%   See also REMOVECOMPONENTS, TRANSTOOLS.TEMPLATE1005FILE.
+%   See also REMOVECOMPONENTS, TRANSTOOLS.TEMPLATEHEAD.
     rv = [];
+    why = '';
     if ~isfield(EEG, 'icaweights') || isempty(EEG.icaweights)
+        why = 'This dataset has no ICA decomposition.';
         return;
     end
-    nComp = size(EEG.icaweights, 1);
-    rv = nan(nComp, 1);
-
+    if ~TransTools.isFieldTripAvailable()
+        why = 'FieldTrip, which fits the dipoles, is not installed.';
+        return;
+    end
     try
-        EEG = fitDipoles(EEG, nComp);
-        if isfield(EEG, 'dipfit') && isfield(EEG.dipfit, 'model') && ...
-                ~isempty(EEG.dipfit.model)
-            fitted = min(nComp, numel(EEG.dipfit.model));
-            for k = 1:fitted
-                if ~isempty(EEG.dipfit.model(k).rv)
-                    rv(k) = EEG.dipfit.model(k).rv;
-                end
-            end
-        end
-    catch
-        % See the header: a failed fit costs a column, not the dialog.
+        rv = fitDipoles(EEG);
+    catch err
+        why = err.message;
     end
 end
 
 % ======================================================================= %
-function EEG = fitDipoles(EEG, nComp)
-%FITDIPOLES  dipfit's own settings and multi-fit, on the decomposed channels.
-%   Fitted on the channel subset the decomposition actually used, the same
-%   way ICLabel is run in RemoveComponents: dipfit indexes chanlocs by the
-%   component weights' own channel set, and handing it the full montage
-%   would misalign them.
-    defaults = dipfitDefaults();
+function rv = fitDipoles(EEG)
+%FITDIPOLES  One dipole for each column of the decomposition's scalp maps.
+    labels = {EEG.chanlocs(EEG.icachansind).labels};
+    [elec, headmodel] = TransTools.TemplateHead(labels, 'Alakazam:ComponentDipoles');
+    % A dipole has six parameters, and the average reference takes one more.
+    if numel(elec.label) < 8
+        throw(MException('Alakazam:ComponentDipoles', ['One dipole fits any scalp map of %d channels, ' ...
+            'so it takes at least 8 with a 10-5 position to tell.'], numel(elec.label)));
+    end
 
-    subset = pop_select(EEG, 'channel', EEG.icachansind);
-    subset.icaweights  = EEG.icaweights;
-    subset.icasphere   = EEG.icasphere;
-    subset.icawinv     = EEG.icawinv;
-    subset.icachansind = 1:numel(EEG.icachansind);
-    subset.icaact      = [];
-    subset = eeg_checkset(subset);
+    [~, rows] = ismember(lower(elec.label), lower(labels));
+    maps = double(EEG.icawinv(rows, :));
+    nComp = size(maps, 2);
+    names = compose('IC%d', (1:nComp)');
+    components = struct('topo', maps, 'unmixing', pinv(maps), 'topolabel', {elec.label}, 'label', {names}); %#ok<NASGU> used in evalc
+    cfg = struct('component', 1:nComp, 'model', 'moving', 'elec', elec, 'headmodel', headmodel, ...
+        'resolution', 10, 'feedback', 'no', ...
+        'dipfit', struct('display', 'off', 'optimfun', optimiser())); %#ok<NASGU> used in evalc
+    [~, source] = evalc('ft_dipolefitting(cfg, components);');
 
-    subset = pop_dipfit_settings(subset, ...
-        'hdmfile',      defaults.hdmfile, ...
-        'mrifile',      defaults.mrifile, ...
-        'chanfile',     defaults.chanfile, ...
-        'coordformat',  'MNI', ...
-        'chansel',      1:numel(EEG.icachansind));
-
-    % threshold 100 fits every component rather than only those already
-    % below some residual variance: the residual variance is the output we
-    % want, so pre-filtering on it would leave the interesting ones blank.
-    subset = pop_multifit(subset, 1:nComp, 'threshold', 100, 'dipoles', 1);
-
-    EEG.dipfit = subset.dipfit;
+    rv = nan(nComp, 1);
+    for k = 1:nComp
+        % Without a residual variance this is the grid search's best point.
+        if isfield(source.dip, 'rv') && ~isempty(source.dip(k).rv)
+            rv(k) = source.dip(k).rv;
+        end
+    end
 end
 
-function defaults = dipfitDefaults()
-%DIPFITDEFAULTS  The template BEM files dipfit ships, resolved from the
-%   plugin itself rather than hard-coded, since its folder carries a version.
-    dipfitPath = fileparts(which('dipfitdefs'));
-    if isempty(dipfitPath)
-        throw(MException('Alakazam:ComponentDipoles', ...
-            'dipfit is not installed, so components cannot be dipole-fitted.'));
+function name = optimiser()
+%OPTIMISER  fminunc with the Optimization Toolbox and fminsearch without it.
+%   That is FieldTrip's own rule, but FieldTrip takes any fminunc for the
+%   toolbox, and MATLAB R2026a has one without it that ends many searches with
+%   "Unable to load a message catalog".
+    if isempty(ver('optim'))
+        name = 'fminsearch';
+    else
+        name = 'fminunc';
     end
-    bem = fullfile(dipfitPath, 'standard_BEM');
-    defaults = struct( ...
-        'hdmfile',  fullfile(bem, 'standard_vol.mat'), ...
-        'mrifile',  fullfile(bem, 'standard_mri.mat'), ...
-        'chanfile', fullfile(bem, 'elec', 'standard_1005.elc'));
 end

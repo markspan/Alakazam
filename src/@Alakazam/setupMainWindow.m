@@ -78,11 +78,10 @@ function setupMainWindow(this)
     this.ToolbarGrid = uigridlayout(this.MainGrid, [1 1], "Padding", [0 0 0 0]);
     this.ToolbarGrid.Layout.Row = 1;
     this.ToolbarGrid.Layout.Column = [1 3];
-    % A group with more items than fit in one row now opens as a floating
+    % A group with more items than fit in one row opens as a floating
     % popup positioned over the plots area (see AlakazamRibbon's
-    % PopupComponent), instead of resizing this row -- the ribbon row
-    % height is therefore fixed for the app's lifetime, no ExpandChangedFcn
-    % needed here any more.
+    % PopupComponent), instead of resizing this row: the ribbon row height
+    % is fixed for the app's lifetime.
     this.Ribbon = AlakazamRibbon(this.ToolbarGrid, Plugins.roots(fullfile(this.RootDir, "Transformations")), ...
         "ItemPushedFcn", @(id) this.onRibbonAction(id), ...
         "ContentWidthMeasuredFcn", @(w) this.onRibbonWidthMeasured(w));
@@ -136,10 +135,8 @@ function setupMainWindow(this)
     % TileGrid is a sibling in the exact same cell, toggled via
     % Visible instead of ever both showing at once (see
     % setPlotsViewMode) -- the "tile" view for multiple open plots
-    % at a time that the old Java-Swing MDI desktop's
-    % desktop.setDocumentArrangement(...TILED...) used to provide
-    % (see migration.md); neither AppContainer nor MATLAB's own
-    % Tabbed Figure Container ever had an equivalent, so this is
+    % at a time. Neither AppContainer nor MATLAB's own Tabbed Figure
+    % Container has such a view (see migration.md), so this is
     % hand-rolled by reparenting each tab's content into a grid
     % cell and back (see retile/untile).
     this.TileGrid = uigridlayout(this.MainGrid, [1 1], ...

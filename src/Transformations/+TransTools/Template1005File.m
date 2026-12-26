@@ -24,12 +24,10 @@ function elcFile = Template1005File(errorId)
 %   must not trigger that download, so dipfit's copy remains the fallback
 %   and the positions are the same either way.
 %
-%   ONE ACCESSOR RATHER THAN TWO PATHS. Before this, most callers went
-%   through Dipfit1005File while BuildSourceForwardModel resolved
-%   FieldTrip's copy inline, and nothing checked that the two agreed. They
-%   do; the point of routing everything here is that a future divergence
-%   would fail a test instead of quietly producing two different sets of
-%   electrode positions in one application.
+%   ONE ACCESSOR RATHER THAN TWO PATHS. dipfit and FieldTrip each ship a copy
+%   of this template. The two agree, and with everything routed through here
+%   a future divergence fails a test instead of quietly producing two
+%   different sets of electrode positions in one application.
 %
 %   See also TRANSTOOLS.DIPFIT1005FILE, TRANSTOOLS.BUILDSOURCEFORWARDMODEL.
     if nargin < 1 || isempty(errorId)

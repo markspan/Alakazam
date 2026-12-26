@@ -34,7 +34,7 @@ function exportTrialMeasurementsCSV(entries, targetFile)
 %   exportMeasurementsCSV, so the two files cannot disagree about which
 %   measure types a window produces or how a value is spelled.
 %
-%   See also EXPORTMEASUREMENTSCSV, MEASURE, TRIALBINS.
+%   See also EXPORTMEASUREMENTSCSV, MEASURE, TRANSTOOLS.BINTRIALS.
     fid = fopen(targetFile, 'w');
     if fid < 0
         throw(MException('Alakazam:exportTrialMeasurementsCSV', '%s', sprintf( ...

@@ -136,13 +136,13 @@ if (nrow(ged) > 0) {
   # this text that called SENSAI unbounded was wrong. ENOVA runs 0 to
   # 1 and higher is worse; AutoGEDAI rejects above its own threshold,
   # 0.9 by default.
-  # WHAT COUNTS AS AN ARTIFACT, AND WHY THAT DIFFERS FROM A PLAIN
+  # WHAT COUNTS AS AN ARTEFACT, AND WHY THAT DIFFERS FROM A PLAIN
   # VARIANCE THRESHOLD (ASR): checked against the method paper itself
   # (Ros et al., 2025, bioRxiv preprint 2025.10.04.680449 -- Docs/
   # 2025.10.04.680449v1.full.pdf in this repository), not only the
   # code. The paper states plainly: components with a spatial
   # covariance inconsistent with the leadfield-based brain model are
-  # identified as artifacts (large generalized eigenvalues), while
+  # identified as artefacts (large generalized eigenvalues), while
   # consistent ones are treated as neural signal (small ones) -- so a
   # component earns a large eigenvalue by looking spatially wrong for
   # a brain source, not merely by being large. A genuinely big brain
@@ -151,7 +151,7 @@ if (nrow(ged) > 0) {
   # an eyeblink of similar size. The paper also states there is no
   # separate bad-channel step: a compromised channel is not excluded
   # outright, its contaminated activity is folded into the same
-  # per-epoch artifact subspace as everything else and subtracted the
+  # per-epoch artefact subspace as everything else and subtracted the
   # same way -- which is why a chronically bad channel shows up here
   # as a high ENOVA across most epochs rather than as a channel-level
   # flag, and the paper itself notes this per-channel behaviour was

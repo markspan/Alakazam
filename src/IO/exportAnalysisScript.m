@@ -91,12 +91,11 @@ function [code, sidecars] = exportAnalysisScript(subjects, grandAverages, option
     groups  = groupByPipeline(subjects);
     optbook = buildOptionBook(subjects);
 
-    % The body is built at one level of indentation (it used to be wrapped
-    % in a function) and then shifted out to column 0, which is where a
-    % script's own code belongs. Done as one shift at the end rather than by
-    % threading a base indent through every emitter: the relative structure
-    % inside loops, try blocks and multi-line literals is already correct,
-    % and only the outermost level changes.
+    % The body is built at one level of indentation and then shifted out to
+    % column 0, which is where a script's own code belongs. Done as one shift
+    % at the end rather than by threading a base indent through every emitter:
+    % the relative structure inside loops, try blocks and multi-line literals
+    % is already correct, and only the outermost level changes.
     % The pipeline is built BEFORE the options block so the latter can drop
     % anything the former never mentions. A step emitted as a native library
     % call takes its arguments as literals and never reads its hoisted
@@ -194,10 +193,12 @@ function [subjects, functions] = extractCodeFunctions(subjects)
 %   unreadable, and the exported script would ask for an approval nobody
 %   can give in a batch run.
 %
-%   Identical functions are written once. Two different functions with the
-%   same name cannot both be local functions, so each later one is renamed
-%   name_2, name_3, ... in its declaration and in the step that calls it.
-    functions = struct('name', {}, 'code', {});
+%   Identical steps are written once. Two different functions with the same
+%   name cannot both be local functions, and that goes for the functions a
+%   step defines for itself as well, so a later one is renamed name_2, name_3,
+%   ... where it is declared and where it is called (asLocalFunctions).
+    functions = struct('name', {}, 'code', {}, 'original', {});
+    taken = [{'requireFunctions', 'filesFor'}, reshape(uniqueTransformIds(subjects), 1, [])];
     for s = 1:numel(subjects)
         steps = subjects(s).steps;
         for k = 1:numel(steps)
@@ -207,20 +208,14 @@ function [subjects, functions] = extractCodeFunctions(subjects)
             end
             params = steps(k).params;
             code = char(string(params.code));
-            name = char(string(TransTools.FieldOr(params, 'name', '')));
-            match = find(arrayfun(@(f) strcmp(f.code, code), functions), 1);
+            match = find(strcmp({functions.original}, code), 1);
             if isempty(match)
-                chosen = name;
-                n = 1;
-                while any(strcmp({functions.name}, chosen))
-                    n = n + 1;
-                    chosen = sprintf('%s_%d', name, n);
+                [local, names] = asLocalFunctions(code, taken);
+                if isempty(names)
+                    names = {char(string(TransTools.FieldOr(params, 'name', '')))};
                 end
-                if ~strcmp(chosen, name)
-                    code = regexprep(code, ['(function\s+\w+\s*=\s*)' name '(\s*\()'], ...
-                        ['$1' chosen '$2'], 'once');
-                end
-                functions(end + 1) = struct('name', chosen, 'code', code); %#ok<AGROW>
+                taken = [taken, names]; %#ok<AGROW>
+                functions(end + 1) = struct('name', names{1}, 'code', local, 'original', code); %#ok<AGROW>
                 match = numel(functions);
             end
             params.name = functions(match).name;
@@ -987,8 +982,7 @@ function line = loadLine(subject, nameExpression)
 %   NAMEEXPRESSION, when given, replaces the file name literal, so one
 %   builder serves both a single recording and a loop over several.
 %   Returned WITHOUT indentation; the caller pads it to match the block it
-%   sits in. It used to carry its own four spaces, which left it hanging out
-%   of the try block it belongs to.
+%   sits in.
     if nargin < 2 || isempty(nameExpression)
         nameExpression = matlabLiteral(cacheNameFor(subject));
     end

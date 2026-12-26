@@ -7,7 +7,8 @@ function options = SelectDataDialog(chanlocs, npnts, ntrials, stored, timeUnit)
 %   a multi-select channel list, a time range, a point range (samples), or a
 %   list of trial indices. An axis left "(off)" is not applied. CHANLOCS is
 %   the dataset's channels, NPNTS/NTRIALS its sample and trial counts (for
-%   labels/limits), STORED a previous run's options (or [] on first use), and
+%   labels/limits; with fewer than two trials, as in a recording or an average,
+%   the trials cannot be chosen), STORED a previous run's options (or [] on first use), and
 %   TIMEUNIT the unit the time range is entered in -- 's' for continuous data,
 %   'ms' for epoched/averaged data (SelectData converts to pop_select's seconds
 %   and keeps the result's own axis in that unit).
@@ -27,6 +28,9 @@ function options = SelectDataDialog(chanlocs, npnts, ntrials, stored, timeUnit)
         'points',   struct('mode', '(off)', 'range', [1 npnts]), ...
         'trials',   struct('mode', '(off)', 'indices', []));
     seed = mergeSeed(seed, stored);
+    if ntrials < 2
+        seed.trials = struct('mode', '(off)', 'indices', []);
+    end
 
     fig = uifigure('Name', 'SelectData', 'Position', fitOnScreen([100 100 460 490]), 'Color', bgColor);
     root = uigridlayout(fig, [2 1], 'RowHeight', {40, '1x'}, 'Padding', [0 0 0 0], 'RowSpacing', 0);
@@ -59,6 +63,10 @@ function options = SelectDataDialog(chanlocs, npnts, ntrials, stored, timeUnit)
     trialMode = uidropdown(trialGrid, 'Items', MODES, 'Value', seed.trials.mode);
     trialField = uieditfield(trialGrid, 'text', 'Value', indicesText(seed.trials.indices), ...
         'Placeholder', sprintf('e.g. 1:10, 15  (1-%d)', ntrials));
+    if ntrials < 2
+        set([trialMode, trialField], 'Enable', 'off');
+        trialField.Placeholder = 'this dataset has no single trials';
+    end
 
     buttons = uigridlayout(outer, [1 3], 'ColumnWidth', {'1x', 90, 90}, 'Padding', [0 4 0 0]);
     buttons.Layout.Row = 6;
@@ -121,8 +129,6 @@ function [out, err] = readRange(g, name)
         err = sprintf('For the %s range, the second value would need to be greater than the first.', name);
     end
 end
-
-% intersectLabels/asCell (src/Support/) used to be duplicated locally here.
 
 function idx = parseIndices(text)
 %PARSEINDICES  "1:10, 15" -> [1..10 15]; tolerant of blanks. No eval.

@@ -38,21 +38,16 @@ classdef ReportView < AlakazamView
         %   particular -- see generateQuartoReport's own preamble for the
         %   matching fix on the page's own CSS side).
         %
-        %   THE ENGINE IS NOT THE PROBLEM, which took a while to establish.
-        %   This comment used to say the embedded browser was an old CEF
-        %   several versions behind, and used that to explain why Quarto's
-        %   theme rendered differently here. A probe page loaded into a real
-        %   uihtml reported Chrome 141, so that was wrong.
-        %
-        %   What differs is how the page is served. uihtml does not open a
-        %   local file: MATLAB serves it from its own connector, over
-        %   https://127.0.0.1:<port>/static/..., and that server's
-        %   Content-Security-Policy refuses data: stylesheets and data:
-        %   scripts, which is exactly the form a self-contained Quarto
-        %   report ships its theme in. Every report was therefore rendering
-        %   here with no Bootstrap at all. renderQuartoReport now inlines
-        %   those resources (see inlineDataUriResources), and the theme
-        %   applies here as it does in a browser.
+        %   THE ENGINE IS NOT WHAT DIFFERS from a browser: a probe page
+        %   loaded into a real uihtml reported Chrome 141. How the page is
+        %   served is. uihtml does not open a local file: MATLAB serves it
+        %   from its own connector, over https://127.0.0.1:<port>/static/...,
+        %   and that server's Content-Security-Policy refuses data:
+        %   stylesheets and data: scripts, which is exactly the form a
+        %   self-contained Quarto report ships its theme in.
+        %   renderQuartoReport therefore inlines those resources (see
+        %   inlineDataUriResources), so that the theme applies here as it does
+        %   in a browser.
         %
         %   "Open in browser" stays, for the reasons that remain true: the
         %   pane is narrower than a window, so a sticky table of contents

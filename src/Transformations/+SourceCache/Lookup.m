@@ -1,10 +1,13 @@
 function [values, info] = Lookup(EEG, binLabel, wantedKey, request)
 %LOOKUP  A stored source estimate for one bin, if and only if it is usable.
 %
-%   [VALUES, INFO] = Lookup(EEG, BINLABEL, WANTEDKEY) returns the whole
-%   stored estimate for that bin. With a fourth argument REQUEST, a struct
-%   carrying TimeWindow and ResampleHz, the estimate is cropped and thinned
-%   to what was asked for, and refused unless it can cover it.
+%   [VALUES, INFO] = SourceCache.Lookup(EEG, BINLABEL, WANTEDKEY) returns the
+%   whole stored estimate for that bin, over the latencies in INFO.times,
+%   which need not be the dataset's own. With a fourth argument REQUEST, a
+%   struct carrying TimeWindow and ResampleHz, the estimate is cropped and
+%   thinned to what was asked for, and refused unless it can cover it. Both
+%   empty asks for the whole epoch at the dataset's own rate, which is what a
+%   caller needs that indexes VALUES by the dataset's samples.
 %
 %   Returns [] for VALUES whenever anything does not line up. Every one of
 %   those cases is a situation where reusing would answer a different
@@ -20,27 +23,22 @@ function [values, info] = Lookup(EEG, binLabel, wantedKey, request)
 %   inherit an estimate belonging to its parent while the settings still
 %   match perfectly.
 %
-%   WHY THE WINDOW IS NOT ONE OF THOSE GATES ANY MORE. It used to be. The
-%   key carried timeWindow and resampleHz, on the stated grounds that a
-%   data-covariance method such as sLORETA sees only the window under
-%   analysis, so an estimate over a wider window was "a different fit rather
-%   than a superset that could be cropped afterwards".
-%
-%   That is not what the code does. Every ft_inverse_* spatial filter is
-%   data-independent: computing one from two entirely different datasets on
-%   the same leadfield gives bit-identical operators, for mne, eloreta and
-%   sloreta alike, so the data covariance never reaches the estimate. The
-%   source value at an instant therefore depends only on the scalp data at
-%   that instant, and cropping commutes with inverting. Measured directly:
-%   max|crop(invert) - invert(crop)| is 9.1e-13 for mne, 3.6e-15 for
-%   sloreta and 1.4e-14 for eloreta, relative to the values themselves
-%   ~1.5e-16 in every case, and decimation commutes just as exactly.
+%   WHY THE WINDOW IS NOT ONE OF THOSE GATES. Every ft_inverse_* spatial
+%   filter is data-independent: computing one from two entirely different
+%   datasets on the same leadfield gives bit-identical operators, for mne,
+%   eloreta and sloreta alike, so the data covariance never reaches the
+%   estimate. The source value at an instant therefore depends only on the
+%   scalp data at that instant, and cropping commutes with inverting.
+%   Measured directly: max|crop(invert) - invert(crop)| is 9.1e-13 for mne,
+%   3.6e-15 for sloreta and 1.4e-14 for eloreta, relative to the values
+%   themselves ~1.5e-16 in every case, and decimation commutes just as
+%   exactly.
 %
 %   The practical difference is large. Keyed on the window, an estimate over
 %   a whole epoch could not serve an analysis of 200-400 ms, so every
-%   subject re-inverted for each window tried. Checked for COVERAGE instead,
-%   one whole-epoch estimate per subject serves every window and rate later
-%   asked of it.
+%   subject would be inverted again for each window tried. Checked for
+%   COVERAGE instead, one whole-epoch estimate per subject serves every
+%   window and rate later asked of it.
 %
 %   COVERAGE IS TESTED AGAINST THE LATENCIES THE COMPUTE PATH WOULD PICK,
 %   not against the requested window's endpoints, and the difference is not
@@ -72,10 +70,8 @@ function [values, info] = Lookup(EEG, binLabel, wantedKey, request)
     values = [];
     info = struct();
     % NO REQUEST MEANS NO CROPPING, which is a different thing from a
-    % request whose fields are empty. Brain3DView and the report assets ask
-    % for whatever the estimate holds and slice it themselves; a caller that
-    % passes a request with TimeWindow [] is saying "the whole epoch", and a
-    % stored estimate narrower than the epoch genuinely cannot answer that.
+    % request whose fields are empty: that one asks for the whole epoch, and a
+    % stored estimate narrower or coarser than the epoch cannot answer it.
     hasRequest = nargin >= 4;
     if ~hasRequest
         request = struct();
@@ -130,17 +126,16 @@ function [values, info] = Lookup(EEG, binLabel, wantedKey, request)
                 info.(names{i}) = stored.(names{i});
             end
         end
-        if numel(times) ~= numel(storedTimes) && isfield(info, 'ResidualVariance')
+        if numel(times) ~= numel(storedTimes) && isfield(info, 'residualVariance')
             % RESIDUAL VARIANCE BELONGS TO THE WINDOW IT WAS MEASURED OVER.
             % It is the share of the scalp data this current estimate fails
             % to explain, summed across the samples it saw, so the stored
             % figure describes the whole epoch and not the slice being
-            % returned. Reporting it against a narrower window would be a
-            % number that looks like a measurement of this analysis and is
-            % not. NaN rather than a recomputation because the report
-            % already renders an absent RV (sLORETA has none by
-            % construction, for its own units reason).
-            info.ResidualVariance = NaN;
+            % returned. Reported against a narrower window it would look
+            % like a measurement of that window. NaN rather than a
+            % recomputation, because a caller has to allow for an absent one
+            % already: sLORETA has none, for its units.
+            info.residualVariance = NaN;
         end
         return;
     end

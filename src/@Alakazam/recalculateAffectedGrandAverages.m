@@ -52,11 +52,10 @@ function recalculateAffectedGrandAverages(this, touchedFiles)
         try
             this.saveGrandAverage(spec, gaNodes(i));
         catch err
-            % LEGACY-JAVA-GUI: warndlg, see the note near onListEvents.
-            warndlg(sprintf( ...
+            infoDialog(sprintf( ...
                 ['Could not refresh Grand Average "%s" after recalculating ' ...
                  'an upstream branch:\n\n%s'], gaEEG.id, err.message), ...
-                'Could not recalculate Grand Average');
+                'Could not recalculate Grand Average', 'warning');
         end
     end
 end

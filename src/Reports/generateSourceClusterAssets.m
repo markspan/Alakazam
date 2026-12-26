@@ -665,9 +665,7 @@ function rgb = blueWhiteRed(scaled)
 
     % Toward blue for negative, toward red for positive; white at zero. Both
     % off-channels fall together, so a full-strength positive vertex is red
-    % rather than orange. An earlier version damped green by 0.55, which
-    % made every strong positive cluster render orange and quietly turned
-    % this into a different colour scale from the one its name claims.
+    % rather than orange.
     rgb(negative, 1) = 1 - magnitude(negative);
     rgb(negative, 2) = 1 - magnitude(negative);
     rgb(~negative, 2) = 1 - magnitude(~negative);

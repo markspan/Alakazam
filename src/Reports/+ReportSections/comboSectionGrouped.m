@@ -28,9 +28,8 @@ function block = comboSectionGrouped(windowLabel, measureType, comboLabel, recip
 %   prints each combined table once, after the channel loop.
 %
 %   A CIRCULAR measure is summarised per group by its mean angle and resultant
-%   length, with no plot, as circularSection does for the ordinary bins. It
-%   used to get a linear mean, SD and violin, under a sentence saying linear
-%   statistics are not valid for it.
+%   length, with no plot, as circularSection does for the ordinary bins:
+%   linear statistics are not valid for it.
     circular = ReportSections.isCircularType(measureType);
     if circular
         descrLines = { ...

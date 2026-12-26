@@ -1,8 +1,8 @@
 function editSubjects(this, ~, ~)
-%EDITSUBJECTS  "Edit Subjects" dialog (formerly "Edit Groups"): one row
-%   per raw file (every root node in Tree -- Data & Analyses' own
-%   per-subject branches, the same identity collectEntriesWithField
-%   resolves as .subject via Tree.rootOf), with three editable fields:
+%EDITSUBJECTS  "Edit Subjects" dialog: one row per raw file (every root
+%   node in Tree -- Data & Analyses' own per-subject branches, the same
+%   identity collectEntriesWithField resolves as .subject via Tree.rootOf),
+%   with three editable fields:
 %
 %     - Person ID: which real person this raw file belongs to. Pre-filled
 %       with the raw file's own name (today's implicit behaviour: every

@@ -102,10 +102,7 @@ function result = DefineBinsDialog(defaultScript, prevEpoch, opts)
             figure(syntaxFig);
             return;
         end
-        % A sibling now: this dialog lives in its own transformation's
-        % folder, alongside the language reference it opens. It previously
-        % lived in src/Dialogs and walked up to src and back down, which
-        % broke the moment the file moved.
+        % The language reference is in this dialog's own folder.
         mdFile = fullfile(fileparts(mfilename('fullpath')), 'bin_language.md');
         try
             syntaxFig = MarkdownDialog('Bin-definition language', mdFile, fig);

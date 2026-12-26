@@ -7,10 +7,9 @@ function home = userHomeFolder()
 %   relative to is under this one: EEGLAB and the pinned toolkits
 %   (EEGLabEnvironment), the plugins (Plugins.folder), GEDAI
 %   (ensureLatestGEDAI) and a workspace's home-relative folders
-%   (WorkSpace.userHome). Each used to look it up itself, and four of them
-%   skipped HOME, so on macOS and Linux they asked Java, which a MATLAB
-%   started without it (startAlakazam's "Start without Java") does not
-%   have. Asked here, they cannot disagree or fall behind one another.
+%   (WorkSpace.userHome). Asked here, they cannot disagree, and none depends on
+%   Java, which a MATLAB started without it (startAlakazam's "Start
+%   without Java") does not have.
 %
 %   THE ORDER. USERPROFILE first, on every system: tests point it at a
 %   temporary folder to keep installs out of the real home folder

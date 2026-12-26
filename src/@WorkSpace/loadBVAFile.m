@@ -24,10 +24,8 @@ function loadBVAFile(this, name)
     else
         % No cache yet, or the raw file is newer: (re)read it.
         EEG = pop_loadbv(this.RawDirectory, name);
-        % eeg_checkset on every fresh read, not just a cache refresh: this
-        % used to be commented out on the "no cache yet" path only, so a
-        % freshly-imported recording silently skipped EEGLAB's structure
-        % validation/fixup that a re-imported (stale-cache) one got.
+        % On every fresh read, the first import as well as a refresh of the
+        % cache, so that EEGLAB has checked and completed the structure.
         EEG = eeg_checkset(EEG);
         EEG = recordRawFile(EEG, bvafilename);   % for steps that need files beside it
         EEG.times = ((1:EEG.pnts) - 1) / EEG.srate;
@@ -36,11 +34,7 @@ function loadBVAFile(this, name)
         EEG = TransTools.AlignUrevents(EEG);   % pop_loadbv makes the table; kept as it is
         EEG.id = id;
         EEG.File = matfilename;
-        % -v7.3 on every save, not just the first one: this used to only
-        % be passed on the "no cache yet" branch: a recording large enough
-        % to need it would save fine on first import, then fail (or
-        % silently hit the default format's 2GB variable limit) the first
-        % time its cache went stale and got refreshed.
+        % saveEegCache picks the file format by the size of the data.
         saveEegCache(matfilename, EEG);
     end
     EEG.id = id;

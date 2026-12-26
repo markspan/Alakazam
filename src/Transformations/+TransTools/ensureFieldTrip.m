@@ -1,21 +1,16 @@
 function ensureFieldTrip(featureLabel)
 %ENSUREFIELDTRIP  Make sure FieldTrip is on the path, with consent.
 %   FEATURELABEL names the calling feature in the consent dialog (default
-%   'Source-estimate mode', Brain3DView's own wording, kept as the default
-%   so its two existing call sites need no change); ClusterStats passes its
-%   own name so the prompt reads correctly there too -- FieldTrip is a
-%   single shared, already-lazily-installed dependency, not a
-%   per-feature one, so this stays one function rather than a copy per
-%   caller.
+%   'Source-estimate mode', Brain3DView's own wording). FieldTrip is a
+%   single shared dependency, so this is one function for every caller: the
+%   source estimates (TransTools.BuildSourceForwardModel), both cluster
+%   statistics (ClusterStats, SourceClusterStats) and the region names
+%   (TransTools.AtlasVertexLabels).
 %
-%   FieldTrip is only needed for Brain3DView's optional "Source estimate"
-%   mode (TransTools.BuildSourceForwardModel/ComputeSourceEstimate) -- the
-%   default "Scalp projection" mode (TransTools.DrawBrainMap) needs
-%   nothing beyond what Alakazam already ships. Like AutoGEDAI's GEDAI
-%   (ensureLatestGEDAI), this is installed lazily on first use, only after the
-%   user explicitly agrees: unlike the small EEGLAB registry plugins
-%   EEGLabEnvironment installs quietly at startup, this is a ~400 MB
-%   download every user should get to decline.
+%   Like AutoGEDAI's GEDAI (ensureLatestGEDAI), this is installed lazily on
+%   first use, only after the user explicitly agrees: unlike the small EEGLAB
+%   registry plugins EEGLabEnvironment installs quietly at startup, this is a
+%   ~400 MB download every user should get to decline.
 %
 %   The FULL FieldTrip release (fieldtrip-<date>.zip, ~400 MB) is used,
 %   NOT the "lite" build (~90 MB): lite strips out exactly the template
@@ -64,10 +59,7 @@ function ensureFieldTrip(featureLabel)
             ' is not the build Alakazam uses now; it stays where it is.'];
     end
 
-    % LEGACY-JAVA-GUI: questdlg, matching AutoGEDAI's ensureLatestGEDAI:
-    % the same "optional heavy download, consent-gated" pattern, not
-    % (yet) migrated to a uiconfirm anywhere in this codebase.
-    answer = questdlg([ ...
+    install = confirmAction([], [ ...
         featureLabel ' needs FieldTrip ', strrep(release, 'fieldtrip-', ''), ...
         ', which was not found on the MATLAB path.', older, newline, newline, ...
         'FieldTrip is free, open-source (GPLv2/v3) research software from the ', ...
@@ -76,9 +68,9 @@ function ensureFieldTrip(featureLabel)
         'folder.', newline, newline, ...
         'Download and install FieldTrip now?'], ...
         'FieldTrip not found', ...
-        'Download and install', 'Cancel', 'Download and install');
+        'Download and install', 'Cancel');
 
-    if ~strcmp(answer, 'Download and install')
+    if ~install
         throw(MException('Alakazam:FieldTripMissing', sprintf([ ...
             'I''m afraid FieldTrip is required for %s, and could not be found ' ...
              'on the MATLAB path. As its installation was declined, please install it ' ...

@@ -1,14 +1,12 @@
 classdef TimeScrubStrip < handle
 %TIMESCRUBSTRIP  The bin-dropdown + "t = ... ms" readout + Play-button/
 %   slider scaffolding ScalpDistributionView and Brain3DView both build
-%   below their single plot. Previously duplicated ~150 lines between the
-%   two (already drifted: a dead PlayFrameSeconds constant survived in
-%   one, was dropped from the other); consolidated here.
+%   below their single plot.
 %
 %   A dumb UI component, not a state owner: BINLABELS/TIMES are read once
 %   at construction (to size the dropdown/slider), but which bin/instant
 %   is currently selected stays the OWNING view's own business, tracked in
-%   its own SelectedBin property exactly as before this consolidation.
+%   its own SelectedBin property.
 %   Every user action here (drag the slider, press Play, switch the bin
 %   dropdown) is reported back to the owner via the callbacks passed into
 %   the constructor, the same closure-callback pattern ZoomSliders uses
@@ -165,9 +163,7 @@ classdef TimeScrubStrip < handle
         %   with handle's own built-in, PUBLIC notify() method: a private
         %   method here named notify() is a real MATLAB class-definition
         %   error ("uses different access permissions than its
-        %   superclass"), not just a style clash -- confirmed the hard
-        %   way, it broke construction of every view built on this class
-        %   (ScalpDistributionView, Brain3DView) outright.
+        %   superclass"), not just a style clash.
             if ~isempty(this.ActivatedFcn)
                 this.ActivatedFcn();
             end

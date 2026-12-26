@@ -43,12 +43,20 @@ classdef ClusterStatsDialogSelectionTest < matlab.unittest.TestCase
 
             testCase.verifyEqual(sort(selected), files);
         end
+
+        function tooFewSubjectsAreSaidBeforeTheTestRuns(testCase)
+            files = arrayfun(@(k) sprintf('s%d.mat', k), 1:6, 'UniformOutput', false);
+            [~, labels] = testCase.selectionAtStart(files, [true true true true true false]);
+            testCase.verifyTrue(any(contains(labels, 'cannot be significant at .05')), 'Five subjects.');
+            [~, labels] = testCase.selectionAtStart(files, []);
+            testCase.verifyFalse(any(contains(labels, 'cannot be significant')), 'Six subjects.');
+        end
     end
 
     methods (Access = private)
-        function selected = selectionAtStart(testCase, files, included)
+        function [selected, texts] = selectionAtStart(testCase, files, included)
         %SELECTIONATSTART  Open the dialog on FILES, read the subject list's
-        %   selection once it is up, and cancel.
+        %   selection and the dialog's labels once it is up, and cancel.
             try
                 probe = uifigure('Visible', 'off');
                 delete(probe);
@@ -57,13 +65,15 @@ classdef ClusterStatsDialogSelectionTest < matlab.unittest.TestCase
             end
             labels = strcat(files, ': Average (A, B)');
             selected = {};
+            texts = {};
+            none = repmat({''}, 1, numel(files));
             timerObj = timer('StartDelay', 6, 'TimerFcn', @(~, ~) drive());
             cleanup = onCleanup(@() cleanupTimer(timerObj));
             start(timerObj);
             if isempty(included)
-                ClusterStatsDialog(files, labels, {'A', 'B'}, {'', '', ''});
+                ClusterStatsDialog(files, labels, {'A', 'B'}, none);
             else
-                ClusterStatsDialog(files, labels, {'A', 'B'}, {'', '', ''}, 'scalp', [], included);
+                ClusterStatsDialog(files, labels, {'A', 'B'}, none, 'scalp', [], included);
             end
             clear cleanup;
 
@@ -72,6 +82,7 @@ classdef ClusterStatsDialogSelectionTest < matlab.unittest.TestCase
                 if isempty(f)
                     return;
                 end
+                texts = get(findall(f(1), 'Type', 'uilabel'), 'Text');
                 lists = findall(f(1), 'Type', 'uilistbox');
                 for k = 1:numel(lists)
                     if isequal(lists(k).ItemsData, files)

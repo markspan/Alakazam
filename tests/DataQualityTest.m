@@ -22,6 +22,10 @@ classdef DataQualityTest < matlab.unittest.TestCase
         function addSourceToPath(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
+                fullfile(root, 'src', 'Transformations', 'Measure')));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
+                fullfile(root, 'src', 'Transformations')));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(root, 'src', 'Reports')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(root, 'src', 'Support')));
@@ -430,6 +434,35 @@ classdef DataQualityTest < matlab.unittest.TestCase
             testCase.verifySubstring(with, '| % trials with a blink **per bin** |');
             testCase.verifySubstring(with, 'read_csv("b.csv"');
             testCase.verifySubstring(with, 'read_csv("v.csv"');
+        end
+
+        function theReportSaysWhenTheEogWasCorrected(testCase)
+            entries = testCase.twoSubjectEntries();
+            report = @(e) generateDataQualityReport(e, 'q.csv', 't.csv', '', '', '', {'b.csv', 'v.csv'});
+            testCase.verifySubstring(report(entries), 'The EOG here is the EOG as recorded');
+
+            blink = struct('bin', 'A', 'source', 'VEOG', 'corrected', 'VEOG', 'n_trials', 10, ...
+                'n_assessed', 10, 'n_blinks', 1, 'pct_blinks', 10);
+            entries(1).quality.blinks = blink;
+            text = report(entries);
+            testCase.verifySubstring(text, ['corrected in ' entries(1).subject ' (VEOG)']);
+            testCase.verifySubstring(text, 'too low');
+            testCase.verifyFalse(contains(text, 'The EOG here is the EOG as recorded'));
+        end
+
+        function theReportSaysWhatItCouldNotMeasureAsNamed(testCase)
+        %   Epochs empty because of a break in the recording, and noise from
+        %   an epoch with no pre-stimulus period.
+            entries = testCase.twoSubjectEntries();
+            text = generateDataQualityReport(entries, 'q.csv', 't.csv');
+            testCase.verifyFalse(contains(text, 'they cross a break'));
+            testCase.verifyFalse(contains(text, 'no pre-stimulus period'));
+            entries(1).quality.subject.n_trials_break = 4;
+            entries(2).quality.subject.noise_prestimulus = false;
+            text = generateDataQualityReport(entries, 'q.csv', 't.csv');
+            testCase.verifySubstring(text, sprintf('%s (4)', entries(1).subject));
+            testCase.verifySubstring(text, 'they cross a break');
+            testCase.verifySubstring(text, sprintf('no pre-stimulus period in %s', entries(2).subject));
         end
 
         function symbolsAndPipeEscapesSurviveIntoTheReport(testCase)

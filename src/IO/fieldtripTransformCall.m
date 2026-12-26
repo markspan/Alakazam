@@ -130,7 +130,7 @@ function step = reref(params, ctx, names)
             sprintf('%s = ft_selectdata(cfg, %s);', names.out, names.out)}];
     end
     step = result('exact', summary, lines);
-    if ~isempty(ctx) && strcmp(ctx.format, 'AVERAGED')
+    if ~isempty(ctx) && strcmpi(ctx.format, 'Averaged')
         step = untranslated('ReRef', params, names, 'it ran on averaged data');
     end
 end
@@ -229,7 +229,7 @@ function step = filterStep(params, ctx, names)
         step = untranslated('Filter', params, names, 'it applies a filter from the Filter Designer');
         return;
     end
-    if strcmp(ctx.format, 'AVERAGED')
+    if strcmpi(ctx.format, 'Averaged')
         step = untranslated('Filter', params, names, 'it ran on averaged data');
         return;
     end
@@ -276,13 +276,18 @@ function step = defineBins(params, ctx, names)
     end
     script = char(string(TransTools.FieldOr(params, 'script', '')));
     columns = arrayfun(@(b) sprintf('bin_%d', b.index), d.bins, 'UniformOutput', false);
+    withoutBroken = {};
+    if any(TransTools.FieldOr(d, 'spansBreak', false))
+        withoutBroken = {'% Without the trials that cross a break in the recording.', ...
+            sprintf('cfg.trl = cfg.trl(%s.spans_break == 0, :);', names.trials)};
+    end
     lines = [{'% FieldTrip has no bin language, so the trials Alakazam cut are read back:', ...
         '% each one''s first and last sample and the bins it belongs to. Its bin script:'}, ...
         strcat({'%   '}, strsplit(strtrim(script), newline)), ...
         {'cfg = [];', ...
         sprintf('cfg.trl = [%s.begsample, %s.endsample, %s.offset, %s{:, %s}, %s.trial];', ...
-            names.trials, names.trials, names.trials, names.trials, matlabLiteral(columns), names.trials), ...
-        sprintf('%s = ft_redefinetrial(cfg, %s);', names.out, names.in)}];
+            names.trials, names.trials, names.trials, names.trials, matlabLiteral(columns), names.trials)}, ...
+        withoutBroken, {sprintf('%s = ft_redefinetrial(cfg, %s);', names.out, names.in)}];
     status = 'decision';
     summary = 'trials and their bins, read from the trial table';
     detail = sprintf('%d trials in %d bins', size(d.membership, 1), numel(d.bins));
@@ -295,7 +300,7 @@ end
 
 % ======================================================================= %
 function step = baseline(params, ctx, names)
-    if strcmp(ctx.format, 'AVERAGED')
+    if strcmpi(ctx.format, 'Averaged')
         step = untranslated('Baseline', params, names, 'it ran on averaged data');
         return;
     end
@@ -427,8 +432,9 @@ function step = icaRerun(transformId, d, names)
 %   learning rate, 0.00065/log(channels), where FieldTrip would use 0.001),
 %   the same channels and as many components. ICLabel has no counterpart in
 %   FieldTrip, so the components removed are those whose topographies match
-%   the ones Alakazam removed (matchComponents, carried in the script). ICA
-%   is not seeded, so the decomposition is FieldTrip's, not Alakazam's.
+%   the ones Alakazam removed (matchComponents, carried in the script). It
+%   starts from random numbers of its own, so the decomposition is
+%   FieldTrip's, not Alakazam's.
     n = size(d.unmixing, 1);
     code = TransTools.FieldOr(names, 'icaCode', '');
     if isempty(code)

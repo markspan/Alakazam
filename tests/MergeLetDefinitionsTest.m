@@ -18,7 +18,7 @@ classdef MergeLetDefinitionsTest < matlab.unittest.TestCase
 %
 %   Run with: runtests('tests/MergeLetDefinitionsTest.m').
 %
-%   See also MERGELETDEFINITIONS, MEASUREDIALOG, MEASUREDERIVATIONS.
+%   See also MERGELETDEFINITIONS, MEASUREDIALOG, TRANSTOOLS.APPLYDERIVATIONS.
 
     methods (TestClassSetup)
         function addSourceToPath(testCase)

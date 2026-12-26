@@ -86,7 +86,6 @@ function onSaveTemplate(this)
         return;
     end
 
-    % LEGACY-JAVA-GUI: msgbox, see the note near onListEvents.
-    msgbox(sprintf('Saved template "%s" (%d step(s)) to:\n%s', node.Name, numel(nodes), ...
+    infoDialog(sprintf('Saved template "%s" (%d step(s)) to:\n%s', node.Name, numel(nodes), ...
         fullfile(pathName, fileName)), 'Template saved');
 end

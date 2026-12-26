@@ -46,7 +46,7 @@ decision before anything changes), **won't fix** (decided to leave as is).
 | M33 | fixed | Grand Average | Channels paired by position; time axes unchecked; empty bins blanked in silence |
 | M34 | fixed | Coherence | CohTopo after a rejected trial; filter-Hilbert edges; window coherence; newcrossf lag; trial counts |
 | M35 | fixed | Spectra | Welch across boundaries; SNR neighbours held other tags; Fourier rejection and phase |
-| M36 | open | Fourier | The Volt scale depends on the other channels and on the taper (the user is checking it against Analyzer) |
+| M36 | fixed | Fourier | The Volt scale depended on the other channels and on the data |
 
 ---
 
@@ -545,14 +545,21 @@ CHANGELOG entry, and the tests in `TwoTailedClusterTest`, `GrandAverageLineUpTes
 
 ### M36. The Volt scale
 
-*Status: open, left as it was at the user's request: they are checking it against
-BrainVision Analyzer.*
+*Status: fixed. `src/Transformations/Fourier/Fourier.m`; tests
+`tests/FourierTest.m` `theTaperCorrectionKeepsTheTotalVariance` and
+`aChannelsSpectrumDoesNotDependOnTheOthers` (both fail on the old code).*
 
-`Fourier`'s Volt, Power and density outputs divide the window by `var(x) / var(w .* x)`,
+`Fourier`'s Volt, Power, density and Complex outputs divided the window by `var(x) / var(w .* x)`,
 where `var` of a matrix runs across CHANNELS at each sample and `/` is matrix right
-division, so one number per segment. An amplitude-1 sine at an FFT bin reads .188
+division, so one number per segment. An amplitude-1 sine at an FFT bin read .188
 alone under the default Hanning taper, .348 with white noise on a second channel,
 .0012 or .496 with a burst on a second channel at the epoch's edge or centre, and 1.000
-untapered. The manual (chapter 10) says a sinusoid of amplitude *A* reads *A*, which
-holds only untapered. PSD does not use this scale and is not affected. Analyzer's manual
-in `Docs/` does not describe such a ratio.
+untapered. PSD does not use this scale and was not affected.
+
+Analyzer's manual (`Docs/Analyzer.pdf`, p. 83) describes a factor calculated "for the
+data window and window width used", after which the total variance matches that of the
+original signal. That is `1 / rms(window)`, the same for every channel and segment, and
+it is what Fourier now uses. The sine then reads .816 under a full Hanning window. To
+check it in Analyzer itself: a sine of 100 µV, a 100% Hanning window, Voltage, and Use
+Full Spectrum on should read 81.6 µV. Tapered spectra made before this have another
+scale and should be recalculated.

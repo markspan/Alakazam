@@ -9,15 +9,14 @@ classdef CoherenceTopographyView < AlakazamView
 %   the ticked bins are drawn side by side, up to three to a row, and all of
 %   them start ticked.
 %
-%   WHY SIDE BY SIDE, not one at a time. The view used to show one bin
-%   behind a dropdown. The question a coherence topography answers is
-%   comparative (does the 64 Hz condition focus where the 60 Hz one does, is
-%   the SSVEP control's map different), and one map at a time made the
-%   reader carry the last one in memory. Drawn together on one colour scale
-%   (0 to the largest coherence of any bin), the maps compare as they stand,
-%   which is how Dimigen et al. (2025, Figure 1C) show them. The tickboxes
-%   keep a study with many conditions readable: untick what is not being
-%   compared.
+%   WHY SIDE BY SIDE, not one at a time. The question a coherence topography
+%   answers is comparative (does the 64 Hz condition focus where the 60 Hz
+%   one does, is the SSVEP control's map different), and one map at a time
+%   would make the reader carry the last one in memory. Drawn together on one
+%   colour scale (0 to the largest coherence of any bin), the maps compare as
+%   they stand, which is how Dimigen et al. (2025, Figure 1C) show them. The
+%   tickboxes keep a study with many conditions readable: untick what is not
+%   being compared.
 %
 %   Uses TransTools.DrawScalpMap for the head and interpolation, then
 %   replaces its signed, diverging colour scale with a sequential 0..max
@@ -65,8 +64,7 @@ classdef CoherenceTopographyView < AlakazamView
             this.redraw();
 
             % Built AFTER the first redraw() above -- see Brain3DView's own
-            % constructor comment for why (a real reported regression when
-            % this order was briefly swapped for cross-file consistency).
+            % constructor comment for why.
             TransTools.AddSharedColorbar(this.Grid, 1, 2, parula, [0, this.EEG.CohTopoLimit], ...
                 sprintf('Coherence to %s (%s)', this.EEG.CohTopoRef, methodLabel(this.EEG)));
         end

@@ -4,6 +4,8 @@
 
 A scalp ERP workbench measured against EEGLAB, FieldTrip, ERPLAB, BrainVision Analyzer and MNE-Python: what it does better than any of them, what it is missing, and what it is deliberately not trying to be.
 
+> **Corrected on 25 December 2026.** Two statements about other packages, checked on their own pages, and gap 03. BrainVision Analyzer does take new transformations. ERPLAB Studio and Brainstorm were missing, and now have [a section of their own](#two-programs-the-table-leaves-out). Alakazam has a plugin catalogue since this pass was written. The rest is as it was on 4 October.
+
 ## Since the fifth pass (28 September)
 
 - **Four gaps closed.** Standard cleaning: PREP and ASR wrap the reference implementations, AutoReject implements autoreject's algorithm (a Python package) and is tested against a literal evaluation of its criterion, and ArtefactDetect has a flat-line detector. A scaffold: `newTransformation` writes a transformation that runs under the contract from the start, and the developer guide says what a transformation may do to the dataset it is given. A field library for the generated dialog: 22 of the 38 transformations with settings now use it, against 14 of 32. And file formats: every major one opens, from one registry.
@@ -59,7 +61,7 @@ The omissions are the point. The author writes no menu registration, no settings
 
 What arrives with those three files: a ribbon button in the correct group, a generated settings dialog, settings remembered between runs, replay by dragging the branch onto another dataset, **Apply to All Raw Files** (spread over worker processes), template replay, a node in the provenance tree, and a line in the exported analysis script. Every call also passes one seam, `TransTools.invoke`, which checks what the plugin returns and names the plugin when it breaks the contract.
 
-The comparison that matters is EEGLAB, the only one of the five with a real plugin system. There, a plugin is an `eegplugin_*.m` that registers its own menus through `uimenu` callbacks, plus a `pop_*` function carrying a hand-written dialog and argument parsing, plus the correct `com` history string that `eegh` needs for the operation to be reproducible, plus the algorithm. Two of those files are plumbing the author writes and can get wrong, and history-string correctness in particular is a well-known source of silently unreproducible analyses. FieldTrip and MNE-Python have no plugin system at all: they are libraries, so extending means writing a function, which is simpler still and arrives with no interface, no discovery, no dialog and no provenance. BrainVision Analyzer does not admit new first-class transforms.
+The comparison that matters is EEGLAB, the only one of the five with a real plugin system. There, a plugin is an `eegplugin_*.m` that registers its own menus through `uimenu` callbacks, plus a `pop_*` function carrying a hand-written dialog and argument parsing, plus the correct `com` history string that `eegh` needs for the operation to be reproducible, plus the algorithm. Two of those files are plumbing the author writes and can get wrong, and history-string correctness in particular is a well-known source of silently unreproducible analyses. FieldTrip and MNE-Python have no plugin system at all: they are libraries, so extending means writing a function, which is simpler still and arrives with no interface, no discovery, no dialog and no provenance. BrainVision Analyzer takes new steps through its Solutions, macros that are run like its own transformations, and through a MATLAB transformation, which hands the data to MATLAB and puts the result in the history tree as a node.
 
 On the ratio of algorithm code to plumbing code, Alakazam is the best of the six. The last fortnight is the evidence: Deconvolve, EyeTracking, RESS, PREP, ASR, AutoReject, Source Regions, Dipole Fit and Beamformer each wrap or implement a substantial published method, and each is a folder, not a change to the host. That is a real architectural achievement and it is the thing to defend.
 
@@ -183,10 +185,17 @@ Legend: ● yes · ◐ partial · ○ no
 | Overlap correction (rERP) | ● | ◐ | ◐ | ○ | ○ | ● |
 | Standard cleaning pipelines | ● | ● | ◐ | ○ | ◐ | ● |
 | BIDS | ○ | ● | ◐ | ○ | ○ | ● |
-| Plugin distribution channel | ◐ | ● | ○ | ◐ | ○ | ● |
+| Plugin distribution channel | ● | ● | ○ | ◐ | ○ | ● |
 | Versioned plugin API | ○ | ◐ | ◐ | ◐ | ◐ | ● |
 
-*Moved in this pass: standard cleaning pipelines from no to yes (PREP, ASR, AutoReject); source estimation from partial to yes, on template anatomy, which is the scope this review sets (individual head models stay out by design); and the plugin channel from no to partial (installing, but not finding). Only the Alakazam column was re-checked; the others are carried over from the fourth pass.*
+*Moved in this pass: standard cleaning pipelines from no to yes (PREP, ASR, AutoReject); source estimation from partial to yes, on template anatomy, which is the scope this review sets (individual head models stay out by design); and the plugin channel from no to partial (installing, but not finding), and since then to yes, with the catalogue. Only the Alakazam column was re-checked; the others are carried over from the fourth pass.*
+
+### Two programs the table leaves out
+
+Added on 25 December 2026 from their own documentation, not from use.
+
+- **[ERPLAB Studio](https://github.com/ucdavis/erplab/wiki/ERPLAB-Studio-Overview)** is ERPLAB with a window of its own, and the closest neighbour of what Alakazam does. The waveforms stay visible beside the controls, one step can run on several selected datasets at once, and it does decoding (gap 05). Its overview does not mention a written statistical report.
+- **[Brainstorm](https://neuroimage.usc.edu/brainstorm/Tutorials/PipelineEditor)** is a MATLAB application for EEG and MEG with source estimation on individual anatomy, which is out of scope here. Its pipeline editor puts the steps together before running them, and saves them as a script; Alakazam's templates and exported scripts are made from an analysis that has been run. It reads BIDS (gap 01).
 
 ## What the audit found
 
@@ -237,11 +246,13 @@ And a plugin cannot bring a view. The plotter chooses a result's view from a lis
 
 **Cost to close:** small for the contract: an API version checked at scan time, `Requires` checked when the ribbon is built, and a conformance function an author runs, JSON round trip included. Moderate for views: a manifest field naming the view class and the field it draws, read by the plotter.
 
-### 03. No way to find a plugin
+### 03. No way to find a plugin (closed)
 
 *Architectural*
 
 Half of this gap closed in this pass. **Install** takes a plugin from a zip file or a link (a zip on the web, or a GitHub repository, release or folder), checks it before anything is installed (a complete manifest, a name that hides nothing, a zip that writes nowhere else), shows what it found and that it is code that will run with the user's rights, and installs it outside the application, where an update leaves it. **Installed** lists each plugin with its version and where it came from, and updates or uninstalls it.
+
+*Closed since: a catalogue on GitHub lists the known plugins, and the application reads it. What follows is how it stood on 4 October.*
 
 What is still missing is finding one. EEGLAB has a plugin manager with a catalogue, MNE-Python has PyPI; Alakazam installs a plugin whose link someone has given you, and nothing tells you a plugin exists, or that an installed one has a newer release. The model makes extensions cheap to write and now cheap to install; circulating them still depends on word of mouth.
 
@@ -291,7 +302,7 @@ The eye track is joined so that it can supply events and covariates to the EEG. 
 
 **An eye-movement, reading or fast-presentation lab.** A real option. Join an EyeLink track, take its saccades and fixations as events with their measures, fit fixation-related potentials with a spline on saccade amplitude, and look at the overlap-corrected trials in a sorted ERP image, without writing code. The limits: EyeLink only, events rather than continuous regressors, and one published figure and one participant as the check so far.
 
-**A lab that wants its own methods in the tool.** The cheapest of the six to extend, by a clear margin, and the only one where the plumbing is free rather than boilerplate; the fortnight since the fourth pass added nine substantial methods, each as a folder. The return contract is enforced, the developer guide says what the rest of it is, a generator writes the first files, the dialog fields cover what used to force a hand-written dialog, and a plugin written elsewhere now installs from its zip or its GitHub page, checked before it runs. The qualifications: there is no versioned contract, nothing to find plugins with, and a plugin cannot bring a view of its own, so a method whose result needs a new kind of picture still needs the host changed.
+**A lab that wants its own methods in the tool.** The cheapest of the six to extend, by a clear margin, and the only one where the plumbing is free rather than boilerplate; the fortnight since the fourth pass added nine substantial methods, each as a folder. The return contract is enforced, the developer guide says what the rest of it is, a generator writes the first files, the dialog fields cover what used to force a hand-written dialog, and a plugin written elsewhere now installs from its zip or its GitHub page, checked before it runs. The qualifications: there is no versioned contract, and a plugin cannot bring a view of its own, so a method whose result needs a new kind of picture still needs the host changed.
 
 **A methods developer.** Not the right home, and it should not try to be. FieldTrip and MNE-Python have the depth, individual anatomy, MEG, the connectivity and the ecosystem; Alakazam's source analysis now covers FieldTrip's main methods on a template head, but through FieldTrip, not beyond it. Alakazam's contribution is upstream of that: making a rigorous, reproducible, well-documented scalp ERP analysis something an ordinary researcher can complete correctly, overlap-corrected ones included.
 
@@ -299,7 +310,7 @@ The eye track is joined so that it can supply events and covariates to the EEG. 
 >
 > One thing the 30 September addendum said was too strong. It said the reports' tests check their text and not the rendered page; tests that render the ERP statistics and data-quality reports already existed, though tagged slow. Its conclusion holds for the cluster reports, which no test renders, and the box at the top says so.
 >
-> The other five packages are from training knowledge and are not verified. They move quickly, my information has a cutoff, and the commercial one is hardest to stay current on. Treat those columns as orientation and confirm any cell a decision rests on, particularly a ○ that would be awkward if it had since become a ●.
+> Apart from what was added on 25 December, the other five packages are from training knowledge and are not verified. They move quickly, my information has a cutoff, and the commercial one is hardest to stay current on. Treat those columns as orientation and confirm any cell a decision rests on, particularly a ○ that would be awkward if it had since become a ●.
 
 ---
 

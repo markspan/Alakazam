@@ -18,17 +18,14 @@ function sourcePower = ComputeSourceEstimate(values, leadfield)
 %   1:1 with TransTools.DrawSourceMap's mesh), NaN at any vertex
 %   LEADFIELD marked outside.
 %
+%   AN INDEPENDENT CHECK. The app's own source estimates come from
+%   TransTools.InverseSolution, which asks FieldTrip for the spatial filter.
+%   This is the same minimum norm written out, and the tests hold the two
+%   together (tests/SourceInverseTest.m).
+%
 %   METHOD: a Tikhonov-regularized minimum-norm inverse, computed directly
 %   with the standard closed-form formula --
 %       M = L' * inv(L*L' + lambda*I),   J = M * VALUES
-%   -- rather than calling FieldTrip's own ft_sourceanalysis. Two reasons:
-%   (1) ft_prepare_leadfield's own output shape (.leadfield/.inside) is
-%   one of FieldTrip's oldest, most stable structures, used identically
-%   for decades; ft_sourceanalysis's own cfg options for MNE regularisation
-%   have shifted somewhat across versions, and could not be verified
-%   without a FieldTrip installation available while writing this. (2) a
-%   direct, transparent formula is easier to audit and debug than trusting
-%   an opaque cfg struct's exact expected shape.
 %
 %   NOISE NORMALIZATION (dSPM, Dale et al. 2000): raw minimum-norm J is
 %   biased toward superficial sources (electrically closer to the
@@ -44,18 +41,13 @@ function sourcePower = ComputeSourceEstimate(values, leadfield)
 %   µV-like physical scale -- it is a statistic, not an amplitude -- see
 %   Brain3DView's own Source-estimate mode UI for how this is labelled.
 %
-%   SIMPLIFICATION, stated plainly: Cnoise = lambda*I (the SAME lambda the
-%   regularization above already uses, not a separately estimated
-%   quantity) -- Alakazam's Brain3D/ScalpDistribution pipeline runs on
-%   already-averaged ERPs (post Average.m), not single-trial epoched data,
-%   so there is no pre-stimulus baseline available at this stage to
-%   estimate a real noise covariance from. This is the same "assume
-%   white/identity noise" simplification widely used when no separate
-%   baseline/empty-room recording exists; it is a coarser assumption than
-%   a real noise-covariance-based inverse (dSPM normally uses an
-%   independently estimated Cnoise, not the regularization's own
-%   assumption reused for both jobs), and this should be labelled as such
-%   wherever the result is shown.
+%   SIMPLIFICATION, stated plainly: Cnoise = lambda*I, the SAME lambda the
+%   regularization above already uses, and not a separately estimated
+%   quantity. This is the "assume white/identity noise" simplification widely
+%   used when no baseline or empty-room recording exists, and what
+%   InverseSolution does without a noise covariance. dSPM normally uses an
+%   independently estimated Cnoise, which InverseSolution takes from the
+%   baseline (TransTools.BinNoiseCovariance).
 %
 %   Free-orientation dipole moments (raw J and the noise-normalized
 %   statistic alike) are collapsed to a single per-vertex, per-instant
@@ -63,17 +55,11 @@ function sourcePower = ComputeSourceEstimate(values, leadfield)
 %   FieldTrip's own source.avg.pow convention for a free-orientation MNE
 %   solution).
 %
-%   NOTE: written without a FieldTrip installation available to validate
-%   against -- see BuildSourceForwardModel's own header comment.
-%
-%   See also TRANSTOOLS.BUILDSOURCEFORWARDMODEL, TRANSTOOLS.DRAWSOURCEMAP.
-    % lambda as a fraction of L*L''s own average diagonal power. Placeholder:
-    % this has not been validated against any real FieldTrip run or known
-    % tutorial output (see this file's own NOTE below) -- a too-small value
-    % under-regularizes (noisy, spiky source maps), too-large over-smooths
-    % (a blurry map that still LOOKS plausible, with no error to catch it
-    % either way). Revisit once real end-to-end output is available to
-    % check against.
+%   See also TRANSTOOLS.INVERSESOLUTION, TRANSTOOLS.BUILDSOURCEFORWARDMODEL.
+    % lambda as a fraction of L*L''s own average diagonal power, the default
+    % RegParam of InverseSolution. Too small a value under-regularizes
+    % (noisy, spiky source maps), too large a one over-smooths (a blurry map
+    % that still LOOKS plausible, with no error to catch it either way).
     RegParam = 0.05;
 
     insideIdx = find(leadfield.inside);

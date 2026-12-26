@@ -58,11 +58,8 @@ function html = runPandoc(exe, mdFile)
 %
 %   WRITTEN TO A FILE, NOT READ FROM STDOUT. MATLAB's system() merges the
 %   child's stderr into the output it returns, so anything pandoc says on
-%   the way past ends up at the top of the page as literal text. That is not
-%   hypothetical: an earlier version passed --no-highlight, pandoc 3.8
-%   deprecated it, and its "[WARNING] Deprecated: --no-highlight" was
-%   rendered as the document's first line. Taking the HTML from --output
-%   makes any future warning harmless rather than visible.
+%   the way past (that an option is deprecated, say) would end up at the top of
+%   the page as literal text. Taking the HTML from --output keeps it out.
 %
 %   (--no-highlight is gone rather than replaced. It was there to stop
 %   pandoc injecting a stylesheet that would fight this dialog's own, but a

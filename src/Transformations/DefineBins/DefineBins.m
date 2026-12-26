@@ -4,10 +4,10 @@ function [EEG, options] = DefineBins(input, varargin)
 % DefineBins replaces the ERPLAB EVENTLIST + BINLISTER step with a small,
 % readable event-selection language. Each statement defines one bin as a
 % predicate over the events in the recording; every event that satisfies the
-% predicate becomes a time-locked point for that bin. Nothing is reshaped
-% here (the data stays CONTINUOUS): DefineBins only tags events with their
-% bin membership, so a later EpochBins step can cut the epochs and an
-% AverageBins step can average per bin.
+% predicate becomes a time-locked point for that bin. Without an epoch window
+% nothing is reshaped (the data stays CONTINUOUS): events are tagged with their
+% bin membership. With an epoch window it also cuts the epochs, which
+% Average then averages per bin.
 %
 % TOOLBOX OR OWN CODE. This replaces ERPLAB's EVENTLIST and BINLISTER, which
 % Alakazam does not install; ERPLAB bin descriptor files are translated into
@@ -139,6 +139,13 @@ function [EEG, options] = DefineBins(input, varargin)
 % starts at. Run on data that is already epoched, without a window, it tags
 % the events again and copies their tags onto the trials.
 %
+%% BREAKS IN THE RECORDING
+%
+% An epoch that crosses a boundary event, EEGLAB's mark for a pause or a
+% stretch cut out, is left empty (NaN), as a rejected trial is, by the rule
+% EEGLAB's pop_epoch and ERPLAB's pop_epochbin drop it by (see cutEpochs). It
+% stays in its bin and in the bin's .n, and does not enter the average.
+%
 %% WHICH SAMPLE IS t = 0
 %
 % Event latencies are fractional once a recording has been resampled (a
@@ -183,86 +190,26 @@ function [EEG, options] = DefineBins(input, varargin)
     epochNote = '';
 
     if interactive
-        template = [ ...
-            '% Codes are markers; ? = any char; { } lists alternatives; | is or.'              newline ...
-            '% Relations: next(c) prev(c) adjacent(c) any(c) within (lo,hi] ms/samples/events.' newline ...
-            '% let names a reusable expression (codes or relations); = makes a difference bin.' newline ...
-            'let related = {"s11" "s22" "s33" "s44" "s55"}'                                    newline ...
-            'bin 1 "Related"    related           and next("S201") within (200,1200] ms'       newline ...
-            'bin 2 "Unrelated"  "s??" not related and next("S201") within (200,1200] ms'       newline ...
-            'bin 3 "Effect"     = bin 1 - bin 2' ];
-
-        % Prefill with the last script and epoch bounds run in this workspace
-        % (see TransformSettings), falling back to the built-in template on
-        % first use.
-        stored = TransformSettings.get('DefineBins');
-        if isempty(stored); stored = struct(); end
-        if isfield(stored, 'script'); default = stored.script; else; default = template; end
-        if isfield(stored, 'epochStart')
-            prevEpoch = {stored.epochStart, stored.epochStop};
-        else
-            prevEpoch = {'-200', '800'};
-        end
-
-        result = DefineBinsDialog(default, prevEpoch);
-        if isempty(result)
-            % Cancel is not a failure. Returning an empty EEG is how every
-            % other transformation says "the user changed their mind":
-            % Alakazam.onTransformation reads it as cancelled, persists
-            % nothing and shows nothing. This used to throw instead, so
-            % backing out of the dialog raised an error the user then had
-            % to dismiss -- a second click to undo a decision they had
-            % already made.
-            EEG = [];
+        [options, epochNote] = askForBins();
+        if isempty(options)
+            EEG = [];   % cancelled: Alakazam.onTransformation keeps nothing and says nothing
             options = [];
             return;
         end
-
-        script   = result.script;
-        fieldWin = DefineBinsEngine.parseEpochBounds(result.start, result.stop);   % may throw parse errors
-        spec     = DefineBinsEngine.parseSpec(script);                            % may throw parse errors
-        [epochWin, epochNote] = effectiveEpoch(spec.epoch, fieldWin);
-
-        % Remember the epoch bounds regardless of whether the script itself
-        % turns out to be valid -- a typo in the script is no reason to
-        % discard separately-fine epoch bounds -- but both are only reached
-        % (and so only remembered) once parseSpec above has already
-        % succeeded, so in practice they are always saved together.
-        stored.script     = script;
-        stored.epochStart = result.start;
-        stored.epochStop  = result.stop;
-        TransformSettings.set('DefineBins', stored);
-
-        options = struct('script', script, 'bins', spec.bins, 'epoch', epochWin);
     elseif isstruct(options) && isfield(options, 'script') && ~isfield(options, 'bins')
-        % Script mode: parse a supplied script without a dialog (for scripting
-        % and tests). Optionally carries an 'epoch' window struct, which an
-        % epoch statement in the script overrides; with tagsOnly true, any
-        % epoch is ignored and the data stay continuous (Deconvolve, which
-        % fits its own window against the continuous recording).
-        script = char(options.script);
-        spec   = DefineBinsEngine.parseSpec(script);
-        if isfield(options, 'epoch'); passedWin = options.epoch; else; passedWin = []; end
-        epochWin = effectiveEpoch(spec.epoch, passedWin);
-        if logical(TransTools.FieldOr(options, 'tagsOnly', false))
-            epochWin = [];
-        end
-        options = struct('script', script, 'bins', spec.bins, 'epoch', epochWin);
-    else
-        if ~isstruct(options) || ~isfield(options, 'bins')
-            throw(MException('Alakazam:DefineBins', ...
-                ['DefineBins was asked to replay a previous run, but I''m afraid the ' ...
-                 'stored settings it was given do not look like ones DefineBins itself ' ...
-                 'produced (there is no .bins field). This should not normally happen ' ...
-                 'from the gallery or drag-and-drop; if you are calling DefineBins ' ...
-                 'programmatically, would you pass either the char/string it should ' ...
-                 'parse as a script (struct(''script'', ...)), or the exact options ' ...
-                 'struct DefineBins previously returned?']));
-        end
-        spec.bins = options.bins;
-        if isfield(options, 'epoch'); epochWin = options.epoch; else; epochWin = []; end
+        options = binsFromScript(options);
+    elseif ~isstruct(options) || ~isfield(options, 'bins')
+        throw(MException('Alakazam:DefineBins', ...
+            ['DefineBins was asked to replay a previous run, but I''m afraid the ' ...
+             'stored settings it was given do not look like ones DefineBins itself ' ...
+             'produced (there is no .bins field). This should not normally happen ' ...
+             'from the gallery or drag-and-drop; if you are calling DefineBins ' ...
+             'programmatically, would you pass either the char/string it should ' ...
+             'parse as a script (struct(''script'', ...)), or the exact options ' ...
+             'struct DefineBins previously returned?']));
     end
-    bins = spec.bins;
+    bins = options.bins;
+    epochWin = TransTools.FieldOr(options, 'epoch', []);
 
     if isempty(bins)
         throw(MException('Alakazam:DefineBins', ...
@@ -305,6 +252,58 @@ function [EEG, options] = DefineBins(input, varargin)
     if interactive
         reportBins(bindesc, EEG, epochNote);
     end
+end
+
+function [options, epochNote] = askForBins()
+%ASKFORBINS  The options from the dialog, [] when it was cancelled. It starts
+%   with the last script and epoch run in this workspace (TransformSettings),
+%   or with an example. What was typed is stored once the script parses.
+    options = [];
+    epochNote = '';
+    example = [ ...
+        '% Codes are markers; ? = any char; { } lists alternatives; | is or.'              newline ...
+        '% Relations: next(c) prev(c) adjacent(c) any(c) within (lo,hi] ms/samples/events.' newline ...
+        '% let names a reusable expression (codes or relations); = makes a difference bin.' newline ...
+        'let related = {"s11" "s22" "s33" "s44" "s55"}'                                    newline ...
+        'bin 1 "Related"    related           and next("S201") within (200,1200] ms'       newline ...
+        'bin 2 "Unrelated"  "s??" not related and next("S201") within (200,1200] ms'       newline ...
+        'bin 3 "Effect"     = bin 1 - bin 2' ];
+
+    stored = TransformSettings.get('DefineBins');
+    if isempty(stored); stored = struct(); end
+    if ~isfield(stored, 'script'); stored.script = example; end
+    if ~isfield(stored, 'epochStart')
+        stored.epochStart = '-200';
+        stored.epochStop  = '800';
+    end
+
+    result = DefineBinsDialog(stored.script, {stored.epochStart, stored.epochStop});
+    if isempty(result)
+        return;
+    end
+    fieldWin = DefineBinsEngine.parseEpochBounds(result.start, result.stop);   % may throw parse errors
+    spec     = DefineBinsEngine.parseSpec(result.script);                     % may throw parse errors
+    [epochWin, epochNote] = effectiveEpoch(spec.epoch, fieldWin);
+
+    stored.script     = result.script;
+    stored.epochStart = result.start;
+    stored.epochStop  = result.stop;
+    TransformSettings.set('DefineBins', stored);
+    options = struct('script', result.script, 'bins', spec.bins, 'epoch', epochWin);
+end
+
+function options = binsFromScript(options)
+%BINSFROMSCRIPT  The options for a script passed without its compiled bins (for
+%   scripting and tests). An epoch statement in the script overrides an .epoch
+%   passed with it; with .tagsOnly any epoch is ignored and the data stay
+%   continuous (Deconvolve fits its own window against the recording).
+    script = char(options.script);
+    spec   = DefineBinsEngine.parseSpec(script);
+    epochWin = effectiveEpoch(spec.epoch, TransTools.FieldOr(options, 'epoch', []));
+    if logical(TransTools.FieldOr(options, 'tagsOnly', false))
+        epochWin = [];
+    end
+    options = struct('script', script, 'bins', spec.bins, 'epoch', epochWin);
 end
 
 function [win, note] = effectiveEpoch(scriptWin, otherWin)
@@ -359,9 +358,12 @@ function reportBins(bindesc, EEG, epochNote)
     if isfield(EEG, 'DataFormat') && strcmpi(EEG.DataFormat, 'EPOCHED')
         lines(end+1) = sprintf('--> segmented: %d epochs x %d samples', ...
             EEG.trials, EEG.pnts); %#ok<AGROW>
+        nBroken = nnz(EEG.etc.alz.epochSpansBreak);
+        if nBroken > 0
+            lines(end+1) = sprintf(['    %d of them cross a break in the recording and ' ...
+                'are left empty'], nBroken); %#ok<AGROW>
+        end
     end
-    % A uifigure (infoDialog), not helpdlg's older kind of figure, so the
-    % guided tour can point at its OK.
     infoDialog(strjoin(lines, newline), 'DefineBins: bins created');
 end
 

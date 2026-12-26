@@ -60,10 +60,10 @@ given, and Luck's should be treated as correct.
   repository root. Each points its *Raw* folder at the matching `Data/Luck/chN`
   and preloads bin, baseline, ICA and time-frequency settings.
 - **Two ready pipelines:**
-  [`N400-complete.alztemplate`](../templates/N400-complete.alztemplate), chapters 2 and 3
+  [`N400-complete.alztemplate`](../library/templates/N400-complete.alztemplate), chapters 2 and 3
   end to end from the files `ch3` ships (filter through measurement and
   topography, see [Appendix 3](#the-fullest-chain-ready-to-run)), and
-  [`N400.alztemplate`](../templates/N400.alztemplate), the full N400
+  [`N400.alztemplate`](../library/templates/N400.alztemplate), the full N400
   recipe as a re-appliable template.
 - ERPLAB source files sit next to the data (`BDF_*.txt` bin descriptor files,
   `*.binscript` saved bin scripts, `BinOps_*.txt` bin-operation files), so you
@@ -110,7 +110,7 @@ common montage of scalp electrodes plus horizontal and vertical EOG. The book
   *1. Preprocessing* (SelectData, ReRef, Resample, Filter, Baseline, Interpolate,
   ChannelEditor, Rectify, DC-Detrend, EventEditor, Photodiode, Derive Channels,
   Collapse Hemispheres, EyeTracking),
-  *2. Artifact Rejection / Reduction* (ArtefactDetect, AutoICA, ICA,
+  *2. Artefact Rejection / Reduction* (ArtefactDetect, AutoICA, ICA,
   ManualReject, AutoGEDAI),
   *3. Epoching and Averaging* (DefineBins, Average, Deconvolve),
   *4. Frequency and Component Analysis* (Fourier, Welch PSD, Spectral Measure,
@@ -350,7 +350,7 @@ plus the ERPLAB `BDF_N400.txt`, its saved `BDF_N400.binscript`, and `n400.alm`.
    The last line is the **N400 difference wave** (unrelated minus related
    targets), a combination bin evaluated after averaging with propagated error.
 
-3. **ArtefactDetect** (Artifact Rejection). Book setting for this chapter: a
+3. **ArtefactDetect** (Artefact Rejection). Book setting for this chapter: a
    simple voltage threshold of **+/- 100 microvolts**. Tick **Absolute threshold**
    and enter Minimum `-100`, Maximum `100`. (ArtefactDetect also offers the step,
    moving-window and sample-to-sample detectors, and lets you tick several at

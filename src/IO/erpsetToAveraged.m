@@ -61,12 +61,6 @@ function EEG = erpsetToAveraged(ERP)
     EEG.ntrials = sum(accepted(isfinite(accepted)));
 end
 
-% TransTools.FieldOr used to be duplicated locally here as getField (same
-% logic, module the isstruct(s) guard TransTools.FieldOr adds -- isfield()
-% on a non-struct already returns false safely, so this is not a
-% behavioural change). firstNonEmpty (src/Support/) used to be duplicated
-% locally here too.
-
 function e = errorOrZeros(ERP, sz)
     if isfield(ERP, 'binerror') && ~isempty(ERP.binerror) && isequal(size(ERP.binerror), sz)
         e = double(ERP.binerror);

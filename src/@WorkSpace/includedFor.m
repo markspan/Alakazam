@@ -3,13 +3,10 @@ function tf = includedFor(this, subject)
 %   of the study, as set in editSubjects. True unless it was explicitly
 %   excluded.
 %
-%   Replaces an implicit rule. Until this existed, a recording left out of
-%   the analysis was left out by leaving its Group blank: the report's own R
-%   dropped every row with no group, so a blank field silently decided who
-%   was in the study. That conflated two different things -- "I have not
-%   assigned this one to a group" and "this one should not be analysed" --
-%   and made the decision a side effect of an empty box rather than
-%   something anyone chose or could see.
+%   A FIELD OF ITS OWN, because "I have not assigned this one to a group" and
+%   "this one should not be analysed" are different things. A blank Group must
+%   not decide who is in the study: that would be the side effect of an empty
+%   box, and not something anyone chose or could see.
 %
 %   Exclusion now applies at the source: collectEntriesWithField leaves an
 %   excluded recording out of the exported measurements entirely, so it is

@@ -43,7 +43,7 @@ part of this manual:
 | Group | Transformations | Reference |
 |-----------------------------------|-------------------------------------------------------|-----------------------------|
 | 1. Preprocessing | Baseline, ChannelEditor, DC-Detrend, Derive Channels, EventEditor, Filter, Interpolate, Photodiode, ReRef, Rectify, Resample, SelectData; plugins: Collapse Hemispheres, Eye tracking | @sec-ref-preprocessing |
-| 2. Artifact Rejection / Reduction | ArtefactDetect, AutoGEDAI, AutoICA, AutoReject, ICA, ManualReject, PREP; plugin: ASR | @sec-ref-artefacts |
+| 2. Artefact Rejection / Reduction | ArtefactDetect, AutoGEDAI, AutoICA, AutoReject, ICA, ManualReject, PREP; plugin: ASR | @sec-ref-artefacts |
 | 3. Epoching and Averaging | Average, DefineBins; plugin: Deconvolve | @sec-ref-epoching |
 | 4. Frequency and Component Analysis | Covariance, Cross Correlation, ERP Measure, Fourier, Spectral Measure, Welch PSD; plugins: Beamformer, Dipole Fit, RESS, Source Estimate, Source Regions | @sec-ref-frequency |
 | 5. Plots | Brain (3D), CohTopo, Coherence Map, Scalp, TimeFrequency | @sec-ref-plots |

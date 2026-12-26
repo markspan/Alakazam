@@ -1,4 +1,4 @@
-function [info, sourcePower] = RenderSourceEstimateSnapshot(values, times, leadfield, elec, headmodel, sourcemodel, method, pngPath, precomputed, solveOpts)
+function [info, sourcePower] = RenderSourceEstimateSnapshot(values, times, leadfield, elec, headmodel, sourcemodel, method, pngPath, precomputed)
 %RENDERSOURCEESTIMATESNAPSHOT  Solve METHOD's inverse for one bin's full
 %   time course, render it at that bin's global-field-power peak onto an
 %   offscreen figure, and save the result to PNGPATH -- the batch/report
@@ -31,6 +31,9 @@ function [info, sourcePower] = RenderSourceEstimateSnapshot(values, times, leadf
 %   expose the Signed option, keeping one image per bin/method instead
 %   of two.
 %
+%   dSPM IS NORMALISED BY WHITE NOISE HERE: a report draws a grand average,
+%   which has no noise covariance of its own (GrandAverage clears it).
+%
 %   INFO is TransTools.InverseSolution's own INFO struct (.Method,
 %   .ScaleLabel, .ScaleNote, .ResidualVariance -- see its header) with
 %   one field added here, INFO.InstantMs, the rendered latency.
@@ -59,13 +62,7 @@ function [info, sourcePower] = RenderSourceEstimateSnapshot(values, times, leadf
         sourcePower = precomputed.values;
         info = precomputed.info;
     else
-        % SOLVEOPTS carries the bin's noise covariance for dSPM, when it has
-        % one (see generateSourceEstimateReportAssets).
-        if nargin < 10 || isempty(solveOpts)
-            solveOpts = struct();
-        end
-        [sourcePower, info] = TransTools.InverseSolution(values, leadfield, elec, headmodel, ...
-            method, solveOpts);
+        [sourcePower, info] = TransTools.InverseSolution(values, leadfield, elec, headmodel, method);
     end
 
     gfp = sqrt(mean(double(values) .^ 2, 1));

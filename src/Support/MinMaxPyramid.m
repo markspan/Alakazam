@@ -24,10 +24,9 @@ classdef MinMaxPyramid < handle
 %   the bucket. Narrower than a pixel, the zigzags fill in to the band the
 %   signal occupies; wider, they are a sawtooth that is not in the data.
 %   Between 2 and BaseFactor samples per column, level 1 is too coarse (its
-%   buckets span up to BaseFactor/2 columns), and that is exactly where a
-%   sawtooth used to appear. There the envelope is reduced from the raw
-%   samples, one bucket per column, which costs at most BaseFactor samples
-%   per column: still O(pixels).
+%   buckets span up to BaseFactor/2 columns) and would draw that sawtooth.
+%   There the envelope is reduced from the raw samples, one bucket per column,
+%   which costs at most BaseFactor samples per column: still O(pixels).
 %
 %   Construction:
 %     pyr = MinMaxPyramid(Y)               % Y is samples x channels

@@ -47,15 +47,15 @@ function q = dataQualityMetrics(epoched, averaged, windows, rejectionRan)
 %   A NOTE ON WHAT "REJECTED" MEANS HERE. A trial counts as rejected when
 %   every one of its channels is entirely NaN, which is what ArtefactDetect
 %   and ManualReject both write. It is NOT, however, the only way to get
-%   one: DefineBins/cutEpochs allocates the whole epoch stack as NaN and
-%   fills only the part of each epoch that overlaps the recording, so an
-%   anchor event past the end of the file (or one with no usable latency)
-%   leaves a trial nobody rejected but which is empty all the same. The two
-%   are indistinguishable from the data, so REJECTIONRAN says whether any
-%   artefact step is actually in this dataset's processing chain, and the
-%   report words the count accordingly rather than asserting a cause it
-%   cannot check. An epoch that merely OVERLAPS the recording edge is a
-%   different case and is counted separately, as truncated (see below).
+%   one: DefineBins leaves an epoch empty when it crosses a break in the
+%   recording, or when its event is past the end of the file or has no usable
+%   latency. The first kind it records, and it is counted here
+%   (.n_trials_break). The others are indistinguishable from a rejected trial
+%   in the data, so REJECTIONRAN says whether any artefact step is actually in
+%   this dataset's processing chain, and the report words the count
+%   accordingly rather than asserting a cause it cannot check. An epoch that
+%   merely OVERLAPS the recording edge is a different case and is counted
+%   separately, as truncated (see below).
 %
 %   AND WHAT "INTERPOLATED" MEANS. The NaN convention above can only ever
 %   describe data that was REMOVED. ArtefactDetect and ManualReject can both
@@ -128,13 +128,13 @@ function q = dataQualityMetrics(epoched, averaged, windows, rejectionRan)
     end
 
     [nChan, ~, nTrials] = size(epoched.data);
-    labels = channelLabels(epoched, nChan);
+    labels = TransTools.ChannelLabels(epoched, nChan);
     groups = channelGroups(epoched, labels);
     noiseChannels = strcmp(groups, 'EEG');
     if ~any(noiseChannels)
         noiseChannels(:) = true;
     end
-    baseIdx = baselineSamples(epoched);
+    [baseIdx, isPrestimulus] = baselineSamples(epoched);
 
     % Rejection state, straight off the NaN convention ArtefactDetect and
     % ManualReject both write (see their own Scope options): a whole-epoch
@@ -217,6 +217,7 @@ function q = dataQualityMetrics(epoched, averaged, windows, rejectionRan)
         'pct_channel_epochs_flagged', pct(sum(chanFlagged(:)), nChan * nTrials), ...
         'n_channel_epochs_interpolated', sum(chanInterpolated(:)), ...
         'pct_channel_epochs_interpolated', pct(sum(chanInterpolated(:)), nChan * nTrials), ...
+        'n_trials_break', breakTrials(epoched, nTrials), ...
         'n_trials_truncated', sum(trialTruncated), ...
         'pct_trials_truncated', pct(sum(trialTruncated), nTrials), ...
         'max_truncated_pct_of_epoch', maxTruncation(truncatedSamples, trialTruncated, size(epoched.data, 2)), ...
@@ -224,6 +225,7 @@ function q = dataQualityMetrics(epoched, averaged, windows, rejectionRan)
         'n_baseline_outlier_trials', sum(isOutlier), ...
         'pct_baseline_outlier_trials', pct(sum(isOutlier), nTrials), ...
         'median_baseline_sd_uv', median(baselineSd, 'omitnan'), ...
+        'noise_prestimulus', isPrestimulus, ...
         'n_bins', numel(bins));
 
     q.byBinChannel = struct('bin', {}, 'channel', {}, 'channel_group', {}, 'n_trials', {}, 'n_trials_rejected', {}, ...
@@ -286,24 +288,27 @@ function [blinks, veog] = blinkRows(EEG, bins, labels)
 %   out, or one whose EOG was rejected on its own. N_ASSESSED says how many
 %   remain.
 %
-%   THE EOG HERE IS UNCORRECTED. AutoICA and ICA decompose and correct the
-%   scalp channels only and put the EOG channels back as they were, so the
-%   EOG of the averaged trials still holds every blink: it says where blinks
-%   were, not how much of them the correction left in the scalp channels,
-%   which Zhang et al. measure with an EOG channel corrected along with the
-%   rest.
+%   WHAT THE EOG HOLDS. By default the corrections leave the EOG channels as
+%   they were recorded, so the EOG of the averaged trials still holds every
+%   blink: it says where blinks were, not how much of them the correction left
+%   in the scalp channels, which Zhang et al. measure with an EOG channel
+%   corrected along with the rest. AutoICA can include the EOG, though, and a
+%   pair takes the channel above the eye from the scalp. Blinks are then
+%   missing from the signal and the counts are too low, so .corrected names
+%   the EOG's channels that a correction changed.
 %
 %   BLINKS has one row per bin: .bin, .source (the channel, or the pair
-%   subtracted), .n_trials, .n_assessed, .n_blinks, .pct_blinks. VEOG has
-%   one row per bin and sample: .bin, .time_ms, .veog_uv. Both are empty
-%   when the dataset has no vertical EOG this recognises.
-    blinks = struct('bin', {}, 'source', {}, 'n_trials', {}, 'n_assessed', {}, ...
+%   subtracted), .corrected, .n_trials, .n_assessed, .n_blinks, .pct_blinks.
+%   VEOG has one row per bin and sample: .bin, .time_ms, .veog_uv. Both are
+%   empty when the dataset has no vertical EOG this recognises.
+    blinks = struct('bin', {}, 'source', {}, 'corrected', {}, 'n_trials', {}, 'n_assessed', {}, ...
         'n_blinks', {}, 'pct_blinks', {});
     veog = struct('bin', {}, 'time_ms', {}, 'veog_uv', {});
-    [signal, source] = verticalEog(EEG.data, labels);
+    [signal, source, used] = verticalEog(EEG.data, labels);
     if isempty(source)
         return;
     end
+    corrected = strjoin(labels(used(ismember(labels(used), correctedChannels(EEG, labels)))), ', ');
     srate = double(EEG.srate);
     winN = max(2, round(200 / 1000 * srate));
     stepN = max(1, round(50 / 1000 * srate));
@@ -327,7 +332,7 @@ function [blinks, veog] = blinkRows(EEG, bins, labels)
     for b = 1:numel(bins)
         member = bins(b).trials;
         used = member(assessed(member));
-        blinks(end + 1) = struct('bin', bins(b).label, 'source', source, ... %#ok<AGROW>
+        blinks(end + 1) = struct('bin', bins(b).label, 'source', source, 'corrected', corrected, ... %#ok<AGROW>
             'n_trials', numel(member), 'n_assessed', numel(used), ...
             'n_blinks', sum(blink(used)), 'pct_blinks', pct(sum(blink(used)), numel(used)));
         if isempty(used)
@@ -339,9 +344,35 @@ function [blinks, veog] = blinkRows(EEG, bins, labels)
     end
 end
 
-function [signal, source] = verticalEog(data, labels)
-%VERTICALEOG  The bipolar vertical EOG, above the eye minus below it, and a
-%   description of where it came from; '' when there is none.
+function changed = correctedChannels(EEG, labels)
+%CORRECTEDCHANNELS  The channels whose signal a correction for eye movements
+%   changed: those AutoICA or ICA decomposed and removed a component from, and
+%   those AutoGEDAI denoised.
+    changed = {};
+    alz = alzStruct(EEG);
+    for field = {'eyeICA', 'manualICA'}
+        record = fieldOrEmpty(alz, field{1});
+        if ~isstruct(record) || ~isfield(record, 'nRemoved') || ~(record.nRemoved > 0)
+            continue;
+        end
+        if isfield(record, 'channels')
+            changed = [changed, labelList(record.channels)]; %#ok<AGROW>
+        elseif isfield(record, 'decomposition') && isfield(record.decomposition, 'icachansind')
+            % A step from before the record held names: its channel numbers.
+            rows = record.decomposition.icachansind;
+            changed = [changed, labels(rows(rows <= numel(labels)))]; %#ok<AGROW>
+        end
+    end
+    gedai = fieldOrEmpty(fieldOrEmpty(EEG, 'etc'), 'GEDAI');
+    if isstruct(gedai) && isfield(gedai, 'excludedChannels')
+        changed = [changed, setdiff(labels, labelList(gedai.excludedChannels))];
+    end
+end
+
+function [signal, source, used] = verticalEog(data, labels)
+%VERTICALEOG  The bipolar vertical EOG, above the eye minus below it, a
+%   description of where it came from ('' when there is none), and the numbers
+%   of the channels it is made of.
 %
 %   A channel already named VEOG or VEOG-bipolar is taken as it is: Luck's
 %   preprocessed recordings carry one (its sign is whatever that recording
@@ -351,11 +382,13 @@ function [signal, source] = verticalEog(data, labels)
 %   Labels are compared without case, spaces, hyphens or underscores.
     signal = [];
     source = '';
+    used = [];
     norm = lower(regexprep(labels, '[\s_\-]', ''));
     k = find(ismember(norm, {'veogbipolar', 'veog'}), 1);
     if ~isempty(k)
         signal = data(k, :, :);
         source = labels{k};
+        used = k;
         return;
     end
     pairs = {'veoglower', 'fp2'; 'io1', 'fp1'; 'io2', 'fp2'};
@@ -365,6 +398,7 @@ function [signal, source] = verticalEog(data, labels)
         if ~isempty(below) && ~isempty(above)
             signal = data(above, :, :) - data(below, :, :);
             source = sprintf('%s - %s', labels{above}, labels{below});
+            used = [above, below];
             return;
         end
     end
@@ -481,13 +515,12 @@ function v = fieldOrEmpty(s, name)
 end
 
 % ======================================================================= %
-function idx = baselineSamples(EEG)
-%BASELINESAMPLES  The pre-stimulus sample indices (times < 0). Falls back
-%   to the first fifth of the epoch when the dataset carries no usable time
-%   axis, or when the epoch starts at/after zero so there is no pre-stimulus
-%   period to measure at all -- a noise estimate from the front of the
-%   epoch is still far better than none, and is flagged as such nowhere
-%   else, so it deliberately never silently claims to be pre-stimulus.
+function [idx, isPrestimulus] = baselineSamples(EEG)
+%BASELINESAMPLES  The pre-stimulus sample indices (times < 0), or the first
+%   fifth of the epoch, with ISPRESTIMULUS false, when the dataset has no
+%   usable time axis or its epochs start at zero or later. That is still an
+%   estimate of the noise, but the response is in it, and the report says so.
+    isPrestimulus = true;
     nSamp = size(EEG.data, 2);
     if isfield(EEG, 'times') && numel(EEG.times) == nSamp
         idx = find(EEG.times < 0);
@@ -495,7 +528,18 @@ function idx = baselineSamples(EEG)
             return;
         end
     end
+    isPrestimulus = false;
     idx = 1:max(2, round(nSamp / 5));
+end
+
+function n = breakTrials(EEG, nTrials)
+%BREAKTRIALS  How many trials DefineBins left empty because their epoch crosses
+%   a break in the recording (etc.alz.epochSpansBreak), 0 without that record.
+    spans = fieldOrEmpty(alzStruct(EEG), 'epochSpansBreak');
+    n = 0;
+    if numel(spans) == nTrials
+        n = nnz(spans);
+    end
 end
 
 function bins = binMemberships(EEG, nTrials)
@@ -558,18 +602,6 @@ function groups = channelGroups(EEG, labels)
     groups = channelGroup(struct('labels', labels, 'type', types));
 end
 
-function labels = channelLabels(EEG, nChan)
-    labels = arrayfun(@(c) sprintf('Ch%d', c), 1:nChan, 'UniformOutput', false);
-    if isfield(EEG, 'chanlocs') && numel(EEG.chanlocs) >= nChan
-        for c = 1:nChan
-            name = strtrim(char(string(EEG.chanlocs(c).labels)));
-            if ~isempty(name)
-                labels{c} = name;
-            end
-        end
-    end
-end
-
 function rows = provenanceRows(EEG, nChan, nTrials, averaged)
 %PROVENANCEROWS  What each cleaning step in this branch actually did, one
 %   row per step per item. See blankProvenanceRow for the column list.
@@ -620,106 +652,13 @@ function rows = provenanceRows(EEG, nChan, nTrials, averaged)
     % trials' history as any rejection after them.
     rows = [rows, deconvolutionRows(EEG, blankProvenanceRow('', '', NaN, NaN), nChan)];
 
-    % --- rejection: which detector cost which trials ------------------- %
-    if isfield(alz, 'artefactDetectors')
-        d = alz.artefactDetectors;
-        % Every field the loop below reads, not just the first two: a
-        % half-shaped record (an older release's, or a hand-built one) should
-        % cost this section, not the whole report.
-        if isstruct(d) && all(isfield(d, {'methods', 'epochs', 'onlyThis', ...
-                'channelEpochs', 'nTrials', 'totalEpochs', 'scope', 'channelsTested'}))
-            % ONE DETECTOR IS A SPECIAL CASE, and reporting it like the
-            % general one is worse than useless. With a single detector its
-            % own count IS the total, so an "any detector" row repeats it
-            % verbatim, and "how many did only this one catch" is trivially
-            % all of them. A reader seeing two identical rows and a column
-            % that restates the first learns nothing and has to work out why.
-            % So: attribution only where there is something to attribute.
-            single = numel(d.methods) == 1;
-            for m = 1:numel(d.methods)
-                if single
-                    uniq = NaN;
-                else
-                    uniq = d.onlyThis(m);
-                end
-                row = blankProvenanceRow('ArtefactDetect', ...
-                    char(string(d.methods{m})), d.epochs(m), d.nTrials);
-                row.n_unique       = uniq;
-                row.channel_epochs = d.channelEpochs(m);
-                row.scope          = char(string(d.scope));
-                row.channels_tested = d.channelsTested;
-                rows(end + 1) = row; %#ok<AGROW>
-            end
-            if numel(d.methods) > 1
-                row = blankProvenanceRow('ArtefactDetect', 'any detector', ...
-                    d.totalEpochs, d.nTrials);
-                row.scope           = char(string(d.scope));
-                row.channels_tested = d.channelsTested;
-                rows(end + 1) = row; %#ok<AGROW>
-            end
-        end
-    end
+    % Rejection, then correction, then the automated cleaning steps.
+    rows = [rows, detectorRows(alz), eyeIcaRow(alz), manualIcaRow(alz), gedaiRow(EEG, nChan, nTrials), ...
+        automatedCleaningRows(alz, blankProvenanceRow('', '', NaN, NaN))];
 
-    % --- correction: automatic eye ICA --------------------------------- %
-    if isfield(alz, 'eyeICA')
-        e = alz.eyeICA;
-        if isstruct(e) && isfield(e, 'nRemoved') && isfield(e, 'nComponents')
-            row = blankProvenanceRow('AutoICA', 'automatically', ...
-                e.nRemoved, e.nComponents);
-            row.threshold  = fieldNumOrNaN(e, 'threshold');
-            row.components = numberList(fieldOrEmpty(e, 'removed'));
-            row.detail     = autoIcaDetail(e);
-            row.method     = icaMethod(e);
-            rows(end + 1) = row; %#ok<AGROW>
-        end
-    end
-
-    % --- correction: manual component removal -------------------------- %
-    if isfield(alz, 'manualICA')
-        r = alz.manualICA;
-        if isstruct(r) && isfield(r, 'nRemoved') && isfield(r, 'nComponents')
-            row = blankProvenanceRow('ICA', 'by hand', r.nRemoved, r.nComponents);
-            row.components = numberList(fieldOrEmpty(r, 'removed'));
-            rows(end + 1) = row; %#ok<AGROW>
-        end
-    end
-
-    % --- correction: GEDAI --------------------------------------------- %
-    if isfield(EEG, 'etc') && isstruct(EEG.etc) && isfield(EEG.etc, 'GEDAI') ...
-            && isstruct(EEG.etc.GEDAI)
-        g = EEG.etc.GEDAI;
-        nRej = 0;
-        if isfield(g, 'nSamplesRejected') && ~isempty(g.nSamplesRejected)
-            nRej = double(g.nSamplesRejected);
-        end
-
-        % ONE ROW, NOT TWO. GEDAI corrects in place and leaves
-        % nSamplesRejected at 0 on every path that drops no samples (see
-        % AutoGEDAI's own note), which is the usual one, so a separate
-        % "samples rejected" row was a line of zeroes for every subject.
-        % Its count is a column here instead, and the quality scores that
-        % are the actual reason to look at GEDAI get columns of their own:
-        % they were the part a reader could not interpret while they sat
-        % inside a semicolon-separated sentence.
-        nDenoised = numel(fieldOrEmpty(g, 'channelIndices'));
-        row = blankProvenanceRow('AutoGEDAI', 'channels denoised', nDenoised, nChan);
-        row.n_samples_rejected = nRej;
-        row.n_samples          = nTrials * size(EEG.data, 2);
-        row.sensai             = fieldNumOrNaN(g, 'SENSAI_score');
-        row.enova_epoch_max    = vecMax(fieldOrEmpty(g, 'ENOVA_per_epoch'));
-        row.enova_epoch_median = vecMedian(fieldOrEmpty(g, 'ENOVA_per_epoch'));
-        row.enova_channel_max  = vecMax(fieldOrEmpty(g, 'ENOVA_per_channel'));
-        row.n_excluded         = numel(fieldOrEmpty(g, 'excludedChannels'));
-        rows(end + 1) = row; %#ok<AGROW>
-    end
-
-    % --- automated cleaning: PREP, ASR, AutoReject ----------------------- %
-    rows = [rows, automatedCleaningRows(alz, blankProvenanceRow('', '', NaN, NaN))];
-
-    % --- transformation: rectification ------------------------------------ %
-    % Read from the AVERAGE when there is one: Rectify may have run after
-    % averaging, and the record travels down the chain, so the average
-    % carries it whichever side of Average the step ran on.
+    % Rectification is read from the AVERAGE when there is one: Rectify may
+    % have run after averaging, and the record travels down the chain, so the
+    % average carries it whichever side of Average the step ran on.
     if nargin < 4
         averaged = [];
     end
@@ -729,6 +668,94 @@ function rows = provenanceRows(EEG, nChan, nTrials, averaged)
     end
     if ~isempty(rect)
         rows(end + 1) = rect;
+    end
+end
+
+function rows = detectorRows(alz)
+%DETECTORROWS  Which detector of ArtefactDetect cost which trials: a row per
+%   detector and one for all of them together.
+%
+%   With a single detector its own count is the total and every trial was caught
+%   by it alone, so there is one row and no count of unique trials: attribution
+%   only where there is something to attribute.
+    rows = emptyProvenanceRows();
+    % Every field read below: a half-shaped record (an older release's, or a
+    % hand-built one) costs this section, not the whole report.
+    d = recordWith(alz, 'artefactDetectors', {'methods', 'epochs', 'onlyThis', ...
+        'channelEpochs', 'nTrials', 'totalEpochs', 'scope', 'channelsTested'});
+    if isempty(d)
+        return;
+    end
+    several = numel(d.methods) > 1;
+    for m = 1:numel(d.methods)
+        row = blankProvenanceRow('ArtefactDetect', char(string(d.methods{m})), d.epochs(m), d.nTrials);
+        if several
+            row.n_unique = d.onlyThis(m);
+        end
+        row.channel_epochs = d.channelEpochs(m);
+        rows(end + 1) = row; %#ok<AGROW>
+    end
+    if several
+        rows(end + 1) = blankProvenanceRow('ArtefactDetect', 'any detector', d.totalEpochs, d.nTrials);
+    end
+    for r = 1:numel(rows)
+        rows(r).scope           = char(string(d.scope));
+        rows(r).channels_tested = d.channelsTested;
+    end
+end
+
+function row = eyeIcaRow(alz)
+%EYEICAROW  What automatic eye correction by ICA removed.
+    row = emptyProvenanceRows();
+    e = recordWith(alz, 'eyeICA', {'nRemoved', 'nComponents'});
+    if ~isempty(e)
+        row = blankProvenanceRow('AutoICA', 'automatically', e.nRemoved, e.nComponents);
+        row.threshold  = fieldNumOrNaN(e, 'threshold');
+        row.components = numberList(fieldOrEmpty(e, 'removed'));
+        row.detail     = autoIcaDetail(e);
+        row.method     = icaMethod(e);
+    end
+end
+
+function row = manualIcaRow(alz)
+%MANUALICAROW  The components removed by hand.
+    row = emptyProvenanceRows();
+    r = recordWith(alz, 'manualICA', {'nRemoved', 'nComponents'});
+    if ~isempty(r)
+        row = blankProvenanceRow('ICA', 'by hand', r.nRemoved, r.nComponents);
+        row.components = numberList(fieldOrEmpty(r, 'removed'));
+    end
+end
+
+function row = gedaiRow(EEG, nChan, nTrials)
+%GEDAIROW  What GEDAI denoised, with its quality scores in columns of their
+%   own. The samples it rejected are a column too, not a row: it corrects in
+%   place, so there usually are none.
+    row = emptyProvenanceRows();
+    if ~isfield(EEG, 'etc')
+        return;
+    end
+    g = recordWith(EEG.etc, 'GEDAI', {});
+    if isempty(g)
+        return;
+    end
+    row = blankProvenanceRow('AutoGEDAI', 'channels denoised', numel(fieldOrEmpty(g, 'channelIndices')), nChan);
+    row.n_samples_rejected = max([0, double(fieldOrEmpty(g, 'nSamplesRejected'))]);
+    row.n_samples          = nTrials * size(EEG.data, 2);
+    row.sensai             = fieldNumOrNaN(g, 'SENSAI_score');
+    row.enova_epoch_max    = vecMax(fieldOrEmpty(g, 'ENOVA_per_epoch'));
+    row.enova_epoch_median = vecMedian(fieldOrEmpty(g, 'ENOVA_per_epoch'));
+    row.enova_channel_max  = vecMax(fieldOrEmpty(g, 'ENOVA_per_channel'));
+    row.n_excluded         = numel(fieldOrEmpty(g, 'excludedChannels'));
+end
+
+function record = recordWith(owner, name, needed)
+%RECORDWITH  The struct OWNER.(NAME), or [] when it is not there, is no struct
+%   or lacks one of the fields NEEDED.
+    record = [];
+    if isstruct(owner) && isfield(owner, name) && isstruct(owner.(name)) ...
+            && (isempty(needed) || all(isfield(owner.(name), needed)))
+        record = owner.(name);
     end
 end
 
@@ -751,7 +778,7 @@ function row = rectifyRow(EEG, template)
         return;
     end
     mask = reshape(alz.rectified, 1, []);
-    labels = channelLabels(EEG, numel(mask));
+    labels = TransTools.ChannelLabels(EEG, numel(mask));
 
     modes = struct('full', 'full wave (|x|)', 'half', 'half wave (negatives to zero)', ...
         'squared', 'squared (x^2)');
@@ -969,10 +996,9 @@ function d = autoIcaDetail(e)
 %   (only the eye probability for a result from before other classes could be
 %   removed).
 %
-%   ONLY the probabilities. The threshold and the component indices used to
-%   be repeated in here as well, from when this was the whole of an ICA
-%   row's detail; both now have columns of their own, and a cell restating
-%   its neighbours is what made the table hard to read.
+%   ONLY the probabilities: the threshold and the component indices have
+%   columns of their own, and a cell restating its neighbours makes the table
+%   hard to read.
     d = '';
     if isfield(e, 'removedClass') && isfield(e, 'classProbabilities') && ~isempty(e.classProbabilities)
         % Since AutoICA removes other classes than Eye: each one's class too.

@@ -8,15 +8,12 @@ function saveEegCache(matfilename, EEG, varargin)
 %   arguments are forwarded to save(), EXCEPT the format flags, which this
 %   decides for itself (below).
 %
-%   THE FORMAT IS CHOSEN HERE, NOT BY THE CALLER. Every cache file is now
-%   written uncompressed, as version 7 where it fits and 7.3 where it does
-%   not (see cacheSaveFormat, which has the measurements: ten times faster
-%   to save and thirteen times faster to load, for a tenth more disk). The
-%   importers used to pass '-v7.3' unconditionally, to stay clear of the
-%   version 7 size limit; that is now the size check's job, and a format
-%   flag passed in is dropped rather than added, since save() refuses two
-%   formats at once. Files already on disk load unchanged: load() reads
-%   whichever format a file is in.
+%   THE FORMAT IS CHOSEN HERE, NOT BY THE CALLER. Every cache file is written
+%   uncompressed, as version 7 where it fits and 7.3 where it does not (see
+%   cacheSaveFormat, which has the measurements: ten times faster to save and
+%   thirteen times faster to load, for a tenth more disk). A format flag
+%   passed in is dropped rather than added, since save() refuses two formats
+%   at once. load() reads whichever format a file is in.
 %
 %   Both records are advisory only: readEegCacheInfo and readEegCacheMeta fall
 %   back to a full load, and re-write them, if either is ever missing, stale,

@@ -51,9 +51,8 @@ if (nrow(omnibus2) > 0) {
     lmm_mixed = "Mixed model, condition by group")
   test_label <- function(x) dplyr::recode(x,
     omnibus = "Omnibus", welch_anova = "Welch ANOVA",
-    welch_t_test = "Welch t-test", mann_whitney_u = "Mann-Whitney U",
+    welch_t_test = "Welch t-test",
     one_sample_t_test = "One-sample t-test", paired_t_test = "Paired t-test",
-    wilcoxon_signed_rank_test = "Wilcoxon signed-rank",
     bin_x_session = "Condition by session",
     group_x_bin_interaction = "Condition by group")
 

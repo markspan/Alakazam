@@ -47,7 +47,7 @@ if ~isfield(input, 'data') || ~isfield(input, 'srate') || isempty(input.srate)
 end
 
 if interactive
-    options = FilterDialog(input.srate, channelLabels(input), TransformSettings.get('Filter'));
+    options = FilterDialog(input.srate, TransTools.ChannelLabels(input), TransformSettings.get('Filter'));
     if isempty(options)
         EEG = [];   % cancelled
         return;
@@ -98,7 +98,7 @@ function EEG = applyPerChannel(EEG, rows)
 %   before a given tickbox existed (either the single-checkbox design's
 %   .enabled, or no enable concept at all), which has no .hpEnabled/
 %   .lpEnabled/.notchEnabled field of its own.
-    labels = channelLabels(EEG);
+    labels = TransTools.ChannelLabels(EEG);
     for r = 1:numel(rows)
         row = rows(r);
         c = find(strcmpi(labels, char(string(row.label))), 1);
@@ -114,14 +114,6 @@ function EEG = applyPerChannel(EEG, rows)
         if TransTools.FieldOr(row, 'notchEnabled', true) && row.notchFreq > 0
             EEG = applyFir(EEG, 'notch', struct('freq', row.notchFreq, 'db', row.notchDb), c);
         end
-    end
-end
-
-function labels = channelLabels(EEG)
-    if isfield(EEG, 'chanlocs') && ~isempty(EEG.chanlocs) && isfield(EEG.chanlocs, 'labels')
-        labels = {EEG.chanlocs.labels};
-    else
-        labels = arrayfun(@(i) sprintf('ch%d', i), 1:size(EEG.data, 1), 'UniformOutput', false);
     end
 end
 

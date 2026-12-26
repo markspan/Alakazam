@@ -19,6 +19,10 @@ classdef ClusterStatsReportTest < matlab.unittest.TestCase
         function addSourceToPath(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
+                fullfile(root, 'src')));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
+                fullfile(root, 'src', 'Transformations')));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(root, 'src', 'Reports')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(root, 'src', 'Support')));
@@ -74,8 +78,11 @@ classdef ClusterStatsReportTest < matlab.unittest.TestCase
         end
 
         function txt = build(testCase, correctm, withMass)
-            txt = generateClusterStatsReport(testCase.summaryFixture(correctm, withMass), ...
-                'stat.csv', 'wave.csv', 'outline.csv', 'null.csv');
+            txt = testCase.textOf(testCase.summaryFixture(correctm, withMass));
+        end
+
+        function txt = textOf(~, summary)
+            txt = generateClusterStatsReport(summary, 'stat.csv', 'wave.csv', 'outline.csv', 'null.csv');
         end
     end
 
@@ -95,6 +102,18 @@ classdef ClusterStatsReportTest < matlab.unittest.TestCase
                 testCase.verifyEqual(outcome, 'PARSE-OK', ...
                     sprintf('The %s report emitted R that R refuses to parse.', correctm{1}));
             end
+        end
+
+        function theSmallestPIsStated(testCase)
+        %THESMALLESTPISSTATED  Two tails, so twice 1 in 1001. A design with too
+        %   few subjects for any result to be significant says so.
+            summary = testCase.summaryFixture('cluster', true);
+            testCase.verifySubstring(testCase.textOf(summary), 'smallest *p* this test can report is .001998');
+            testCase.verifyEmpty(strfind(testCase.textOf(summary), 'cannot be significant'));
+            summary.nSubjects = 5;
+            summary.opts.numrandomization = 'all';
+            testCase.verifySubstring(testCase.textOf(summary), 'is .0625 (5 subjects can be relabelled in 32 ways');
+            testCase.verifySubstring(testCase.textOf(summary), 'cannot be significant at .05');
         end
 
         function theAlphaIsTheLetterNotTexMath(testCase)

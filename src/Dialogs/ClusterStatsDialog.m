@@ -174,9 +174,11 @@ function spec = ClusterStatsDialog(candidateFiles, candidateLabels, candidateBin
         uilabel(optRow, 'Text', 'Parallel workers', ...
             'Tooltip', ['Splits the permutations across cores. The result is the same test: ' ...
                 'each worker draws its own permutations and the null distributions are ' ...
-                'pooled. Needs the Parallel Computing Toolbox; without it this is ignored.']);
-        sourceCtl.workers = uieditfield(optRow, 'numeric', 'Value', 1, ...
-            'Limits', [1 64], 'RoundFractionalValues', 'on');
+                'pooled. 0 decides from the size of the job: every core for a run of more ' ...
+                'than two minutes, one for a shorter run. Needs the Parallel Computing ' ...
+                'Toolbox; without it this is ignored.']);
+        sourceCtl.workers = uieditfield(optRow, 'numeric', 'Value', 0, ...
+            'Limits', [0 64], 'RoundFractionalValues', 'on');
 
         sourceCtl.space.ValueChangedFcn   = @(~, ~) refreshEstimate();
         sourceCtl.workers.ValueChangedFcn = @(~, ~) refreshEstimate();
@@ -192,8 +194,8 @@ function spec = ClusterStatsDialog(candidateFiles, candidateLabels, candidateBin
         sourceCtl.windowStart.ValueChangedFcn = @(~, ~) refreshEstimate();
         sourceCtl.windowStop.ValueChangedFcn  = @(~, ~) refreshEstimate();
         sourceCtl.resample.ValueChangedFcn    = @(~, ~) refreshEstimate();
-        permField.ValueChangedFcn             = @(~, ~) refreshEstimate();
     end
+    permField.ValueChangedFcn = @(~, ~) refreshNotes();
 
     % Row 5: subject picker.
     listRow = uigridlayout(outer, [2 1], 'RowHeight', {'fit', '1x'}, 'Padding', [8 8 8 0]);
@@ -204,12 +206,13 @@ function spec = ClusterStatsDialog(candidateFiles, candidateLabels, candidateBin
     end
     subjectList = uilistbox(listRow, 'Items', candidateLabels, 'ItemsData', candidateFiles, ...
         'Value', candidateFiles(logical(included)), 'Multiselect', 'on', ...
-        'ValueChangedFcn', @(~, ~) refreshEstimate());
+        'ValueChangedFcn', @(~, ~) refreshNotes());
 
     warnLabel = uilabel(outer, 'Text', '', 'WordWrap', 'on', 'FontColor', [0.75 0.35 0.1], 'FontSize', 11);
     warnLabel.Layout.Row = 6;
+    groupsNote = '';
     if ~hasGroups
-        warnLabel.Text = ['"One bin, between two groups" is hidden: fewer than two groups are assigned ' ...
+        groupsNote = ['"One bin, between two groups" is hidden: fewer than two groups are assigned ' ...
             '(Alakazam tab, Design group, Grouping...).'];
     end
 
@@ -224,7 +227,6 @@ function spec = ClusterStatsDialog(candidateFiles, candidateLabels, candidateBin
     fig.CloseRequestFcn = @(~,~) onCancel();
 
     refreshForMode(modeIds{1});
-    refreshEstimate();
     uiwait(fig);
 
     function refreshForMode(mode)
@@ -243,17 +245,49 @@ function spec = ClusterStatsDialog(candidateFiles, candidateLabels, candidateBin
                 binALabel.Visible = 'on'; binADrop.Visible = 'on';
                 binBLabel.Visible = 'off'; binBDrop.Visible = 'off';
         end
+        refreshNotes();
+    end
+
+    function refreshNotes()
+    %REFRESHNOTES  What the present choices mean for the test: how long it
+    %   takes, and whether these subjects are enough for any result to be
+    %   significant. Recordings of one person count as one subject once the
+    %   test runs, so with repeated recordings the real limit is higher.
+        limit = '';
+        resolution = currentResolution();
+        if ~isempty(resolution)
+            limit = ClusterStats.cannotReach(resolution, 0.05);
+        end
+        warnLabel.Text = strjoin(setdiff({limit, groupsNote}, {''}, 'stable'), ' ');
+        refreshEstimate();
+    end
+
+    function resolution = currentResolution()
+    %CURRENTRESOLUTION  The test's resolution with the present choices, or []
+    %   while they do not make a test yet.
+        resolution = [];
+        nSubjects = numel(subjectList.Value);
+        contrast = struct('mode', modeDrop.Value);
+        if strcmp(contrast.mode, 'independent')
+            contrast.groupOf = candidateGroups(ismember(candidateFiles, subjectList.Value));
+            if numel(setdiff(unique(contrast.groupOf), {''})) ~= 2
+                return;
+            end
+        end
+        if nSubjects < 2
+            return;
+        end
+        n = ClusterStats.resolveNumRandomization(round(permField.Value), contrast.mode, nSubjects);
+        resolution = ClusterStats.permutationResolution(n, contrast, nSubjects, 0);
     end
 
     function refreshEstimate()
     %REFRESHESTIMATE  Roughly how long the source test will take, live.
     %
-    %   FITTED TO CLEAN END-TO-END MEASUREMENTS on 18 real subjects, one
-    %   run at a time. That qualifier is the important one: an earlier set
-    %   of constants came from timing runs that overlapped each other on
-    %   the same cores, and was wrong by up to a factor of two in both
-    %   directions. Every number below comes from a run with nothing else
-    %   competing for the machine.
+    %   FITTED TO CLEAN END-TO-END MEASUREMENTS on 18 real subjects, one run
+    %   at a time with nothing else competing for the machine. That qualifier
+    %   matters: timings taken from runs that overlap on the same cores are
+    %   wrong by up to a factor of two, in both directions.
     %
     %   Two costs. A fixed one, the forward model and one inverse per
     %   subject, proportional to subjects and to vertices; and a
@@ -285,8 +319,17 @@ function spec = ClusterStatsDialog(candidateFiles, candidateLabels, candidateBin
         spanMs    = max(0, sourceCtl.windowStop.Value - sourceCtl.windowStart.Value);
         nSamples  = max(1, round(spanMs / 1000 * sourceCtl.resample.Value) + 1);
         nPerms    = round(permField.Value);
+        resolution = currentResolution();
+        if ~isempty(resolution)
+            nPerms = resolution.nRun;
+        end
         vertices  = sourceCtl.space.Value;
         workers   = round(sourceCtl.workers.Value);
+        if ~isempty(resolution) && resolution.exhaustive
+            workers = 1;   % one fixed set of relabellings, which is not split
+        elseif workers == 0
+            workers = ClusterStats.autoWorkers(vertices * nSamples, nPerms);
+        end
 
         meshRatio = vertices / 20484;
         fixed = 3.4 * nSubjects * meshRatio;

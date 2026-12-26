@@ -159,21 +159,13 @@ function assets = generateSourceEstimateReportAssets(entries, imagesDir, methods
             fileName = sprintf('source_bin%d_%s.png', b, method);
             pngPath = fullfile(imagesDir, fileName);
 
-            % dSPM with the bin's baseline noise covariance when it has one,
-            % as SourceEstimate and the 3-D view would invert it.
-            noiseCov = [];
-            if strcmpi(method, 'mne')
-                noiseCov = TransTools.BinNoiseCovariance(eeg, binIndices(b), resolvedLabels);
-            end
-            noiseModel = 'identity';
-            snapshotOpts = struct();
-            if ~isempty(noiseCov)
-                noiseModel = 'baseline';
-                snapshotOpts = struct('NoiseCov', noiseCov, 'SNR', 3);
-            end
-            wanted = SourceCache.SnapshotKey(resolvedLabels, space, method, noiseModel);
-            [storedValues, storedInfo] = SourceCache.Lookup( ...
-                eeg, binLabels{b}, wanted);
+            % The two empty fields ask for the whole epoch at the dataset's own
+            % rate: the snapshot is drawn at a sample of the dataset, so an
+            % estimate stored for a window, or at a lower rate, would show
+            % another moment than the report names.
+            [storedValues, storedInfo] = SourceCache.Lookup(eeg, binLabels{b}, ...
+                SourceCache.SnapshotKey(resolvedLabels, space, method), ...
+                struct('TimeWindow', [], 'ResampleHz', []));
             precomputed = [];
             if ~isempty(storedValues)
                 precomputed = struct('values', storedValues, ...
@@ -182,8 +174,7 @@ function assets = generateSourceEstimateReportAssets(entries, imagesDir, methods
 
             try
                 [info, power] = TransTools.RenderSourceEstimateSnapshot(values, eeg.times, ...
-                    leadfield, elec, headmodel, sourcemodel, method, pngPath, precomputed, ...
-                    snapshotOpts);
+                    leadfield, elec, headmodel, sourcemodel, method, pngPath, precomputed);
             catch err
                 warning('Alakazam:generateSourceEstimateReportAssets', ...
                     'Could not render the %s source estimate for bin "%s", skipping it: %s', ...

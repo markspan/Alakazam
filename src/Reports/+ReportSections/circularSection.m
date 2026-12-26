@@ -11,10 +11,9 @@ function block = circularSection(windowLabel, measureType, binLabels)
 %   and an sd computed the same way is larger the more tightly the angles
 %   cluster around the wrap.
 %
-%   The combination-bin branch already refused these types a linear test
-%   (comboSectionDescriptiveOnly), so before this existed one report could
-%   state in one section that a linear test of 'phase' was invalid and in
-%   the next section report exactly such a test on the same measure.
+%   The combination-bin branch refuses these types a linear test too
+%   (comboSectionDescriptiveOnly), so one report cannot call a linear test of
+%   'phase' invalid in one section and give one in the next.
 %
 %   WHAT IT REPORTS INSTEAD, and why not simply nothing. The two standard
 %   first-order circular statistics need no package beyond base R:

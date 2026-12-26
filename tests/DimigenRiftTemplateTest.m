@@ -23,8 +23,8 @@ classdef DimigenRiftTemplateTest < matlab.unittest.TestCase
 %   TransTools.invoke instead of the app's tree/cache-file machinery) and
 %   checks the final result looks like a real RIFT analysis, not merely
 %   "it didn't error". Needs EEGLAB + FastICA + ICLabel on the path, and
-%   the real data/rift archive locally -- data/rift is real research data,
-%   not part of version control (see dependencies.md and .gitignore), so
+%   the real RIFT archive in the data folder (FieldTripFixtures.dataFolder),
+%   which is not part of version control (see dependencies.md), so
 %   this is Incomplete/skipped, not Failed, on a fresh checkout or CI.
 %   Tagged Slow: a real ICA decomposition on a 99-trial recording, ~25s on
 %   a normal machine.
@@ -104,12 +104,14 @@ classdef DimigenRiftTemplateTest < matlab.unittest.TestCase
     methods (Test, TestTags = {'Slow'})
         function appliesEndToEndToRealRiftData(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
-            rawDir = fullfile(root, 'data', 'rift', 'eeg_raw_set');
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'src', 'IO')));
+            rawDir = FieldTripFixtures.dataFolder(fullfile('RIFT', 'eeg_raw_set'), testCase.RawSubjectFile);
+            testCase.assumeNotEmpty(rawDir, ...
+                ['ThriftyRIFT_1.set not found in RIFT/eeg_raw_set of the data folder ' ...
+                 '(FieldTripFixtures.dataFolder). It is real research data, not part of ' ...
+                 'version control (see dependencies.md), so this end-to-end check only ' ...
+                 'runs where that archive has been placed locally.']);
             setFile = fullfile(rawDir, testCase.RawSubjectFile);
-            testCase.assumeTrue(isfile(setFile), ...
-                ['ThriftyRIFT_1.set not found -- data/rift is real research data, not ' ...
-                 'part of version control (see dependencies.md), so this end-to-end ' ...
-                 'check only runs where that archive has been placed locally.']);
 
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'src')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...

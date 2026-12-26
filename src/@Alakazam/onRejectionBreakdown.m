@@ -15,8 +15,8 @@ function onRejectionBreakdown(this)
 %   re-checked here: a node cached before the breakdown existed reaches this
 %   with no field at all, and gets a plain explanation rather than an error.
 %
-%   The report is shown in RejectionBreakdownDialog, a table: it used to be
-%   a uialert of sprintf-padded columns, which a proportional font misaligns.
+%   The report is shown in RejectionBreakdownDialog, as a table: columns
+%   padded with spaces do not line up in a proportional font.
 %
 %   See also ARTEFACTDETECT, REJECTIONBREAKDOWNDIALOG,
 %   ALAKAZAM/ONCONTEXTMENUACTION, ALAKAZAM/ONRECALCULATENODE.

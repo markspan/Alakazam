@@ -3,9 +3,8 @@ classdef AutoEyeICACacheTest < matlab.unittest.TestCase
 %   the same data, so changing the eye threshold prunes rather than decomposes.
 %
 %   ICA is the one step of the RIFT chain that varies by an order of magnitude
-%   between recordings (13 s typically, 111 s on one of ten) and is not
-%   reproducible: nothing seeds it, so a second run on the same data gives
-%   different components. The decomposition and ICLabel's classification do not
+%   between recordings (13 s typically, 111 s on one of ten). The
+%   decomposition and ICLabel's classification do not
 %   depend on the eye threshold, so they are kept (TransTools.IcaCache, and on
 %   the node under etc.alz.eyeICA.decomposition) and only the pruning is redone.
 %
@@ -56,8 +55,7 @@ classdef AutoEyeICACacheTest < matlab.unittest.TestCase
             a = first.etc.alz.eyeICA.decomposition;
             b = second.etc.alz.eyeICA.decomposition;
             testCase.verifyEqual(b.icaweights, a.icaweights, ...
-                ['Different weights mean ICA ran again: it is not seeded, so a fresh ' ...
-                 'decomposition of the same data would not match.']);
+                'The decomposition is the one stored.');
 
             % Each result prunes exactly what its own threshold asks of the SAME
             % classification.
@@ -171,6 +169,43 @@ classdef AutoEyeICACacheTest < matlab.unittest.TestCase
             testCase.verifyEqual(redone.etc.ic_classification.ICLabel.classifications, ...
                 first.etc.alz.eyeICA.decomposition.etc.ic_classification.ICLabel.classifications, ...
                 'AbsTol', 1e-6, 'Classified again, as a fresh run classifies it.');
+        end
+
+        function theSameDataGiveTheSameComponentsInAnotherSession(testCase)
+        %   The cache is what a new session does not have, and the session's
+        %   own random numbers are wherever its earlier work left them.
+            EEG = testCase.recording();
+            first = AutoEyeICA(EEG, struct('EyeThreshold', 0.99));
+            TransTools.IcaCache('clear');
+            rand(1, 1234); %#ok<RAND> moves the session's random numbers on
+
+            second = AutoEyeICA(EEG, struct('EyeThreshold', 0.99));
+
+            testCase.verifyEqual(TransTools.IcaCache('hits'), 0, 'Decomposed again, not reused.');
+            testCase.verifyEqual(second.etc.alz.eyeICA.decomposition.icaweights, ...
+                first.etc.alz.eyeICA.decomposition.icaweights);
+            testCase.verifyEqual(second.etc.alz.eyeICA.decomposition.seed, ...
+                first.etc.alz.eyeICA.decomposition.seed);
+            testCase.verifyEqual(second.etc.alz.eyeICA.decomposition.etc, ...
+                first.etc.alz.eyeICA.decomposition.etc, 'ICLabel''s classification as well.');
+        end
+
+        function theSessionsOwnRandomNumbersAreLeftAlone(testCase)
+            EEG = testCase.recording();
+            before = rng(42);
+            testCase.addTeardown(@() rng(before));
+            expected = rand(1, 3);
+            rng(42);
+            AutoEyeICA(EEG, struct('EyeThreshold', 0.99));
+            testCase.verifyEqual(rand(1, 3), expected);
+        end
+
+        function anAverageIsRefused(testCase)
+            EEG = testCase.recording();
+            EEG.DataFormat = 'Averaged';
+            testCase.verifyError(@() AutoEyeICA(EEG, struct('EyeThreshold', 0.99)), 'Alakazam:AutoEyeICA');
+            testCase.verifyError(@() RemoveComponents(EEG, struct('components', 1)), 'Alakazam:RemoveComponents');
+            testCase.verifyError(@() AutoGEDAI(EEG, struct()), 'Alakazam:AutoGEDAI');
         end
 
         function redecomposeForcesAFreshDecomposition(testCase)

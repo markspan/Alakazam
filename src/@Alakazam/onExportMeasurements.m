@@ -27,8 +27,7 @@ function onExportMeasurements(this)
 %   single-trial results follow the choice (trialsOfChosen).
     entries = this.collectMeasurementEntries();
     if isempty(entries)
-        % LEGACY-JAVA-GUI: msgbox, see the note near onListEvents.
-        msgbox(['There are no Measure results to export yet. Run the Measure ' ...
+        infoDialog(['There are no Measure results to export yet. Run the Measure ' ...
             'transformation on an Average or Grand Average first.'], 'Nothing to export');
         return;
     end
@@ -54,8 +53,7 @@ function onExportMeasurements(this)
     try
         exportMeasurementsCSV(entries, targetFile);
     catch err
-        % LEGACY-JAVA-GUI: warndlg, see the note near onListEvents.
-        warndlg(err.message, 'Could not export Measurements');
+        infoDialog(err.message, 'Could not export Measurements', 'warning');
         return;
     end
 
@@ -70,6 +68,7 @@ function onExportMeasurements(this)
     % user just exported.
     reportNote = '';
     waveformNote = '';   % set when grand averages exist but none is from these datasets
+    leftOut = {};        % parts of the report that failed, each "what: why"
     try
         [~, stem] = fileparts(fileName);
         reportsDir = this.Workspace.reportsDirectory();
@@ -116,25 +115,23 @@ function onExportMeasurements(this)
         imagesDir = fullfile(reportsDir, [stem '_' stampTxt '_images']);
         try
             sourceEstimates = generateSourceEstimateReportAssets(entries, imagesDir);
-        catch
+        catch err
             sourceEstimates = [];
+            leftOut{end + 1} = ['the source estimates: ' err.message];
         end
 
         % Generate the report text FIRST, before touching the .qmd file:
         % opening (and so truncating) it before generateQuartoReport has
         % actually succeeded would leave an empty, unexplained .qmd
-        % behind if it throws -- exactly what a silent catch below used
-        % to produce, with no way to tell why.
+        % behind if it throws.
         % THE WAVEFORMS THE MEASUREMENTS CAME FROM, written beside the
         % report so it can draw them: only the grand averages made from the
-        % datasets measured (grandAveragesForReport). Every grand average in
-        % the tree used to be drawn, so a report on one pipeline could show
-        % another's waveforms, made from branches deleted since. Best effort
-        % in both directions: without a matching grand average the report
-        % has no waveform sections, and the completion message says why;
-        % a write that fails costs the figures rather than the export.
-        % Naming it after the same stem keeps the pair together if the
-        % folder is later moved.
+        % datasets measured (grandAveragesForReport), since the tree may hold
+        % another pipeline's as well. Best effort in both directions: without
+        % a matching grand average the report has no waveform sections, and
+        % the completion message says why; a write that fails costs the
+        % figures rather than the export. Naming it after the same stem keeps
+        % the pair together if the folder is later moved.
         gaCsvName = '';
         try
             allGrandAverages = this.Workspace.GrandAveragesTree.allNodes();
@@ -147,8 +144,9 @@ function onExportMeasurements(this)
                     'measured, so the report draws no waveforms. Define one from them ' ...
                     '(Define Grand) to have them drawn.']);
             end
-        catch
+        catch err
             gaCsvName = '';
+            leftOut{end + 1} = ['the grand averages'' waveforms: ' err.message];
         end
 
         % THE TRIALS, when any node carries them. Measure run on epoched data
@@ -166,8 +164,9 @@ function onExportMeasurements(this)
                 trialCsvName = [stem '_' stampTxt '_trials.csv'];
                 exportTrialMeasurementsCSV(trialEntries, fullfile(reportsDir, trialCsvName));
             end
-        catch
+        catch err
             trialCsvName = '';
+            leftOut{end + 1} = ['the scores of single trials: ' err.message];
         end
 
         qmdText = generateQuartoReport(entries, reportCsvName, sourceEstimates, ...
@@ -177,9 +176,8 @@ function onExportMeasurements(this)
 
         % Best effort, same "must not lose what already succeeded" spirit
         % as this whole block: if quarto/R are not on this machine, or the
-        % render itself fails, fall back to exactly the old behaviour
-        % (just the .qmd, with the manual render command) rather than
-        % losing the .qmd note entirely.
+        % render itself fails, the .qmd stays, and the closing message gives
+        % the command that renders it.
         % Re-labelled because this, not the CSV export the opening message
         % names, is the slow part: quarto shells out to R, and a first run
         % installs the report's own packages before rendering anything.
@@ -198,16 +196,12 @@ function onExportMeasurements(this)
                 'quarto render "%s"'], qmdFile, renderError, qmdFile);
         end
     catch ME
-        % Surfaced in the completion dialog below, not swallowed: a bare
-        % `catch; reportNote = '';` here used to hide the real reason
-        % (and, combined with opening the file too early, leave an empty
-        % .qmd with no explanation at all).
+        % The message that closes the export says what went wrong.
         reportNote = sprintf('\n\n(Could not generate the companion Quarto report: %s)', ME.message);
     end
 
-    % LEGACY-JAVA-GUI: msgbox, see the note near onListEvents.
-    msgbox(sprintf('Exported %d dataset(s)'' Measure results to:\n%s%s%s', numel(entries), ...
-        targetFile, reportNote, waveformNote), ...
+    infoDialog(sprintf('Exported %d dataset(s)'' Measure results to:\n%s%s%s%s', numel(entries), ...
+        targetFile, reportNote, waveformNote, leftOutNote(leftOut)), ...
         'Export complete');
 end
 

@@ -9,9 +9,6 @@ function title = tabTitleFor(EEG)
 %     - anything else, a recording, a grand average, a report, is its
 %       file's name.
 %
-%   It used to be only the first and last, so a renamed node's tab kept the
-%   file's name even when opened afresh.
-%
 %   See also ALAKAZAMPLOTTER, RETITLEPLOT, ONRENAMENODE.
     [~, title] = fileparts(char(string(EEG.File)));
     id = '';

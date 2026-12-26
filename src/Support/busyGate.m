@@ -29,10 +29,7 @@ function varargout = busyGate(action, varargin)
 %   still has work of its own to do before the result is shown. Redraws are
 %   at most ten a second, so a loop can report on every pass without being
 %   slowed by it, and the estimate is left out until a second of work has
-%   given it something to go on. This replaces the separate classic-figure
-%   progress bar (TransTools.progressbar) the transformations used to open:
-%   the progress is shown on the app's own window, in the dialog that is
-%   already up.
+%   given it something to go on.
 %
 %   CURSOR. The dialog is the window's own layer (BusyOverlay, through
 %   busyDialog), which shows the wait cursor over the whole window; MATLAB's

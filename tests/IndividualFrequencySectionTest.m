@@ -60,6 +60,13 @@ classdef IndividualFrequencySectionTest < matlab.unittest.TestCase
             testCase.verifySubstring(text, '*c* is the centre of gravity');
         end
 
+        function aCentreOfGravityThatFellBackIsSaidSo(testCase)
+            p = peak('c', 10, NaN, true);
+            p.kind = 'cog';
+            text = ReportSections.individualFrequencySection(entry('S01', p, 'subject'));
+            testCase.verifySubstring(text, '"middle of range: no peak"');
+        end
+
         function noPeakAtAllIsSaidSo(testCase)
             text = ReportSections.individualFrequencySection(entry('S01', peak('iaf', 10, NaN, true), 'subject'));
             testCase.verifySubstring(text, '"middle of range: no peak"');

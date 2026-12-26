@@ -94,8 +94,8 @@ function [coh, lag, nFrames] = FrameCoherence(X, R, srate, freqs, opts)
         % A column indexed by a matrix takes the matrix's shape, so x(frames)
         % is win x nFrames even when only one frame fits (every epoch less than
         % a quarter window longer than the window, including any shorter than
-        % it: 510 samples by default), where a row index used to give a
-        % segment of the wrong orientation.
+        % it: 510 samples by default). A row indexed so would give that one
+        % segment the wrong orientation.
         x = double(X(:, tr));
         r = double(R(:, tr));
         Cx(:, :, tr) = framesDft(x(frames) .* taper, dftIndex).';

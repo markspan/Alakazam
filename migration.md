@@ -3755,6 +3755,11 @@ itself (`supergui.m`, `inputgui.m`, `settingsdlg.m`,
 code, not marked individually since `settingsdlg` itself has no more
 real callers and the others are still load-bearing for `FourierGui.m`.
 
+**Done since.** None is left. Messages go through `infoDialog`, questions
+through `confirmAction` or `chooseAction`, which open a window of their own
+when there is no main window yet, and a line of text through `askForText`.
+`InfoDialogTest` fails when one of the older functions comes back.
+
 **Colour map setting.** New `AlakazamSettings` entry:
 `graphics`/`colormap`/`name`, a `'choice'` setting (`uidropdown` in
 `SettingsDialog`) between `"diverging"` (default -- this app's own

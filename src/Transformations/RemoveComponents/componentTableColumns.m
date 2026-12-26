@@ -6,10 +6,11 @@ function [colNames, colFmt, colEdit, data] = componentTableColumns(classes, prob
 %
 %   CLASSES is ICLabel's class list (1 x C cellstr, e.g. Brain, Muscle, Eye,
 %   ...), PROBS its nComp x C probability matrix, and DIPOLERV an optional
-%   per-component dipole residual variance in 0..1 (NaN where no dipole could
-%   be fitted). Columns are:
+%   per-component dipole residual variance in 0..1: NaN where the search for a
+%   dipole stopped with an error, and empty when no dipole was fitted at all.
+%   Columns are:
 %
-%     IC | Label | <one per class, %> | Dipole RV % | Remove
+%     IC | Label | Remove | <one per class, %> | Dipole RV %
 %
 %   THE LABEL COLUMN IS THE VERDICT, the class ICLabel actually assigned --
 %   its argmax, which is what ICLabel itself means by a component's label.
@@ -18,7 +19,7 @@ function [colNames, colFmt, colEdit, data] = componentTableColumns(classes, prob
 %   probabilities distinguish them. But a table of seven numeric columns has
 %   to be read a row at a time, taking the argmax by eye, which is precisely
 %   the work the classifier already did. So: the verdict to scan and sort by,
-%   the numbers to check it against.
+%   the tick beside it, and the numbers to check it against.
 %
 %   Separated from the dialog, rather than built inline where it is used,
 %   because this is the part with decisions in it (what to call an
@@ -31,22 +32,17 @@ function [colNames, colFmt, colEdit, data] = componentTableColumns(classes, prob
     classes = cellfun(@(c) char(string(c)), classes(:)', 'UniformOutput', false);
     nComp   = size(probs, 1);
 
-    if nargin < 3 || isempty(dipoleRv)
-        dipoleRv = nan(nComp, 1);
+    fitted = nargin >= 3 && ~isempty(dipoleRv);
+    if fitted
+        dipoleRv = dipoleRv(:);
+        dipoleRv(end + 1:nComp) = NaN;
     end
-    dipoleRv = dipoleRv(:);
-    dipoleRv(end + 1:nComp) = NaN;
 
-    % A CHAR COLUMN for Dipole RV, so that "no fit" can be said rather than
-    % left blank. Measured on a 63-component decomposition, dipfit fits about
-    % 57% of components and the rest fail outright. An empty cell reads as
-    % missing data; it is not. A component no single dipole can be fitted to
-    % at all is the strongest evidence available here that it is not one
-    % cortical source, which is more than a high residual variance says.
-    colNames = [{'IC'}, {'Label'}, classes, {'Dipole RV %'}, {'Remove'}];
-    colFmt   = [{'numeric'}, {'char'}, repmat({'numeric'}, 1, numel(classes)), ...
-                {'char'}, {'logical'}];
-    colEdit  = [false, false, false(1, numel(classes)), false, true];
+    % A CHAR COLUMN for Dipole RV, so that "no fit" can stand beside the
+    % numbers. It is blank when no dipole was fitted at all.
+    colNames = [{'IC', 'Label', 'Remove'}, classes, {'Dipole RV %'}];
+    colFmt   = [{'numeric', 'char', 'logical'}, repmat({'numeric'}, 1, numel(classes)), {'char'}];
+    colEdit  = strcmp(colNames, 'Remove');
 
     % A classification need not be as wide as the class list (an older
     % ICLabel, a hand-built struct): those classes have no probability, and
@@ -57,19 +53,21 @@ function [colNames, colFmt, colEdit, data] = componentTableColumns(classes, prob
     for c = 1:nComp
         data{c, 1} = c;
         data{c, 2} = componentLabel(classes, probs(c, :));
+        data{c, 3} = false;
         for k = 1:numel(classes)
             if k <= nReported
-                data{c, 2 + k} = percentCell(probs(c, k));
+                data{c, 3 + k} = percentCell(probs(c, k));
             else
-                data{c, 2 + k} = [];
+                data{c, 3 + k} = [];
             end
         end
-        if isnan(dipoleRv(c))
-            data{c, end - 1} = 'no fit';
+        if ~fitted
+            data{c, end} = '';
+        elseif isnan(dipoleRv(c))
+            data{c, end} = 'no fit';
         else
-            data{c, end - 1} = sprintf('%d', round(dipoleRv(c) * 100));
+            data{c, end} = sprintf('%d', round(dipoleRv(c) * 100));
         end
-        data{c, end} = false;
     end
 end
 

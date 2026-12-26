@@ -55,7 +55,7 @@ classdef (TestTags = {'KnownGap', 'Slow'}) QuartoReportKnownGapTest < matlab.uni
 %         pairedSection computes t.test(wide[[BIN2]], wide[[BIN1]]) --
 %         bin2 minus bin1, in EEG.bindesc order -- but takes Cohen's dz
 %         from rstatix::cohens_d(value ~ bin, paired = TRUE), which is
-%         level1 minus level2 in ALPHABETICAL order, because preambleText
+%         level1 minus level2 in ALPHABETICAL order, because the preamble
 %         does mutate(bin = factor(bin)). Whenever bindesc order happens to
 %         be alphabetical (the overwhelmingly common case) the reported t
 %         and the reported dz carry opposite signs in the same sentence.
@@ -64,7 +64,7 @@ classdef (TestTags = {'KnownGap', 'Slow'}) QuartoReportKnownGapTest < matlab.uni
 %         Case: pairedEffectSizeSignMatchesTestStatistic.
 %
 %     ZERO  A DESIGN WITH NO ORDINARY BINS FAILS SILENTLY.
-%         When every EEG.bindesc entry carries a .combo, classifyBins
+%         When every EEG.bindesc entry carries a .combo, reportContents
 %         returns zero ordinary labels and the 1/2/3+ if-chain has no
 %         else, so no omnibus section is emitted at all and nothing says
 %         so. The report still has headings, still renders, and still ends
@@ -135,6 +135,8 @@ classdef (TestTags = {'KnownGap', 'Slow'}) QuartoReportKnownGapTest < matlab.uni
         %   folder itself (for ReportFixtures) on the path for this class.
             here = fileparts(mfilename('fullpath'));
             root = fileparts(here);
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
+                fullfile(root, 'src', 'Transformations')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(root, 'src', 'Reports')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
@@ -222,7 +224,7 @@ classdef (TestTags = {'KnownGap', 'Slow'}) QuartoReportKnownGapTest < matlab.uni
         %PHASELAGWITHREFERENCECHANNELNEVERROUTESTOLINEAROMNIBUS  EXPECTED
         %   RED (gap F1), on the SECOND circular measure type. 'phaselag'
         %   exists only when a frequency was measured against a reference
-        %   channel (see spectralBlocks), so it is reachable only through
+        %   channel (see reportContents), so it is reachable only through
         %   that branch and cannot be covered by the 'phase' cases above.
         %
         %   Fails today: the reference-channel report adds an
@@ -279,7 +281,7 @@ classdef (TestTags = {'KnownGap', 'Slow'}) QuartoReportKnownGapTest < matlab.uni
 
         function zeroOrdinaryBinsIsNotSilent(testCase)
         %ZEROORDINARYBINSISNOTSILENT  EXPECTED RED (gap ZERO). When every
-        %   bin is a combination bin, classifyBins yields no ordinary
+        %   bin is a combination bin, reportContents yields no ordinary
         %   labels and the orchestrator's 1/2/3+ if-chain -- which has no
         %   else -- emits no omnibus section whatsoever.
         %

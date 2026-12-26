@@ -2,11 +2,8 @@ function [ersp, freqs, info] = ComputeErsp(input, opts)
 %COMPUTEERSP  nChan x nFreqs x nTime x nBins dB-baseline-corrected power,
 %   via complex Morlet wavelet convolution -- the event-related spectral
 %   perturbation (ERSP) computation TimeFrequency.m's per-bin heatmaps
-%   are built from. Pulled out of TimeFrequency.m into +TransTools (the
-%   package this project already uses for shared, independently-testable
-%   transformation helpers -- see WindowByName.m) so this
-%   can be called and verified directly, without going through
-%   TimeFrequency.m's own blocking TransformOptionsDialog options dialog.
+%   are built from. A function of its own, so it can be called and tested
+%   without the options dialog of TimeFrequency.m.
 %
 %   Algorithm: variable wavelet cycles growing linearly with frequency
 %   (the same time/frequency-resolution tradeoff EEGLAB's newtimef uses

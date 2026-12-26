@@ -30,7 +30,7 @@ function EEG = prepareSetExport(EEG)
 %
 %   See also ONEXPORTSET, ALAKAZAMBINSTOEVENTLIST,
 %   REWRITEEPOCHEDEVENTLATENCIES, ENSUREEVENTEPOCHFIELD, AVERAGEDTOERPSET.
-    if strcmpi(dataFormatOf(EEG), 'AVERAGED')
+    if strcmpi(dataFormatOf(EEG), 'Averaged')
         EEG = binsAsEpochs(EEG);
         return;
     end

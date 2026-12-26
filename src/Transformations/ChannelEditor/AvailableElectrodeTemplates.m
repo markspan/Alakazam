@@ -4,17 +4,15 @@ function templates = AvailableElectrodeTemplates()
 %   dropdown) and .file (a full path readlocs can open). "Standard 10-5" is
 %   always first, the rest follow in alphabetical order.
 %
-%   NOT JUST THE 10-5 SYSTEM. The button used to be called "Look up 10-5
-%   locations" and only ever offered that one template. That stopped being
-%   generic the day an equidistant montage arrived
-%   (src/Electrodes/standard_waveguard64_equidistant.elc): its labels carry
-%   no anatomy at all (0Z, 1L, 1LB, ...), so a 10-5 lookup cannot fill it in
-%   -- a different template is not an edge case for it, it is the normal
-%   case. A NEW MONTAGE IS ADDED BY DROPPING ITS FILE INTO src/Electrodes,
-%   not by editing this function: every recognised channel-location file
-%   there (see readlocs' own list of supported extensions) is offered
-%   automatically. See src/Electrodes/README.md for what is already there,
-%   its provenance and its licence.
+%   NOT JUST THE 10-5 SYSTEM. The labels of an equidistant montage
+%   (src/Electrodes/standard_waveguard64_equidistant.elc) carry no anatomy at
+%   all (0Z, 1L, 1LB, ...), so a 10-5 lookup cannot fill it in: for such a cap
+%   another template is the normal case. A NEW MONTAGE IS ADDED BY DROPPING
+%   ITS FILE INTO src/Electrodes, not by editing this function: every
+%   recognised channel-location file there (see readlocs' own list of
+%   supported extensions) is offered automatically. See
+%   src/Electrodes/README.md for what is already there, its provenance and
+%   its licence.
 %
 %   THE 10-5 ENTRY PREFERS THE INSTALLED TOOLBOX COPY, via Template1005File
 %   -- the same file AutoEyeICA, RemoveComponents and every scalp-map caller

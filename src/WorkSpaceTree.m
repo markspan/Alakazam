@@ -1,18 +1,13 @@
 classdef WorkSpaceTree < handle
-%WORKSPACETREE  A uihtml-based data-browser tree, replacing uiextras.jTree.
+%WORKSPACETREE  A uihtml-based data-browser tree.
 %   WorkSpaceTree wraps a self-contained uihtml page (WorkSpaceTree.html,
 %   built from src/webtree/ -- see src/webtree/README.md) that renders a
 %   drag-and-drop tree via yy-tree, with per-node icons, a context menu
 %   (List events / Rename / Recalculate / Apply to All Raw Files / Delete),
 %   double-click detection and always-revert drop semantics: dropping one
-%   node onto another never
-%   moves it, it always means "apply this branch's transformations to the
-%   dropped-on dataset" (see src/webtree/README.md); with Shift held the
-%   original branch is removed afterwards, a move. uiextras.jTree was
-%   Java-Swing-based and could
-%   be docked directly into the old Java ToolGroup desktop; the new
-%   AppContainer shell is web/CEF-based, so the data-browser tree needed a
-%   web-native replacement, not just a port.
+%   node onto another never moves it, it always means "apply this branch's
+%   transformations to the dropped-on dataset" (see src/webtree/README.md);
+%   with Shift held the original branch is removed afterwards, a move.
 %
 %   The MATLAB-side node model is a flat id -> struct map (id, label,
 %   parentId, icon, file, canListEvents, canRecalculate, canApplyToAll,
@@ -20,15 +15,14 @@ classdef WorkSpaceTree < handle
 %   set is pushed to the JS side as one Data snapshot on every change (via
 %   uihtml's Data property). Callback function handles
 %   (SelectionChangedFcn, NodeDroppedFcn, NodeDoubleClickedFcn,
-%   ContextMenuActionFcn, RenderErrorFcn), settable as constructor
-%   name-value pairs, mirror uiextras.jTree.Tree's own construction style
-%   so callers barely change shape.
+%   ContextMenuActionFcn, RenderErrorFcn) are settable as constructor
+%   name-value pairs.
 %
 %   Node "handles" returned by SelectedNodes / addNode / event callbacks
 %   are plain value structs (Id, Name, UserData, IsRoot), not object
-%   handles: unlike the old TreeNode, they do not carry live Parent/
-%   Children references, since the true node graph lives in this class's
-%   own Nodes map (mirrored to JS), not in a MATLAB object graph.
+%   handles: they do not carry live Parent/Children references, since the
+%   true node graph lives in this class's own Nodes map (mirrored to JS),
+%   not in a MATLAB object graph.
 %
 %   See also: WorkSpace, CreateTreeComponent, Alakazam.
 
@@ -42,10 +36,7 @@ classdef WorkSpaceTree < handle
     end
 
     properties
-        % Callback function handles: fcn(eventData). Mirrors uiextras.jTree.
-        % Tree's name-value callback-property style, simplified to one arg:
-        % every current handler (onSelectionChanged, onNodeDropped, ...)
-        % already discards the old two-arg form's source-object argument.
+        % Callback function handles: fcn(eventData), one argument.
         SelectionChangedFcn  = function_handle.empty
         NodeDroppedFcn       = function_handle.empty
         NodeRenamedFcn       = function_handle.empty
@@ -112,12 +103,9 @@ classdef WorkSpaceTree < handle
         % node's own stored .flags (via the temporary TransformSettings
         % stand-in below) always means the same channels/trials it meant
         % when first recorded. RemoveComponents' component NUMBERS are not
-        % -- ICA is not deterministic, and ensureDecomposition re-runs it
-        % from scratch whenever the parent carries no cached decomposition
-        % of its own -- so pre-ticking old component indices against a
-        % freshly re-run decomposition could tick the wrong components
-        % entirely; that would need the decomposition itself made stable
-        % first, a separate change, not attempted here.
+        % (when an earlier step of the branch has been changed, the parent's
+        % components are other ones), so pre-ticking the old numbers could
+        % tick the wrong components.
     end
 
     methods
@@ -203,14 +191,11 @@ classdef WorkSpaceTree < handle
         %   tree), in one push. Does not touch anything on disk; callers
         %   remove the corresponding files themselves (see
         %   Alakazam.onDeleteNode).
-        %   Removing only the given id and leaving its descendants in
-        %   Nodes used to orphan them: their parentId would point at an id
-        %   that no longer exists, and setNodes (src/webtree/src/
+        %   The descendants have to go with it: their parentId would point at
+        %   an id that no longer exists, and setNodes (src/webtree/src/
         %   alakazam-tree.js) treats an unresolvable parentId as "top-level",
-        %   so a deleted branch's children reappeared as new root nodes --
-        %   still selectable, but their backing .mat files (deleted
-        %   recursively by onDeleteNode's own rmdir) were already gone,
-        %   crashing onSelectionChanged's load() the moment one was clicked.
+        %   so they would come back as new root nodes, whose files
+        %   onDeleteNode has already deleted.
             id = this.resolveId(id);
             ids = this.branchIds(id);
             for k = 1:numel(ids)
@@ -346,11 +331,10 @@ classdef WorkSpaceTree < handle
         %BEGINBATCH  Hold back redraws until the returned object goes out of
         %   scope, then send the tree to the page once.
         %
-        %   Every change (addNode, removeNode, renameNode, selecting) used to
-        %   send the WHOLE tree to the page, icons included, so adding N nodes
-        %   cost N full sends. Opening a workspace of 550 nodes, or applying a
-        %   ten-step template to a dozen recordings, was hundreds of them. Wrap
-        %   a loop in a batch and it costs one:
+        %   Every change (addNode, removeNode, renameNode, selecting) sends
+        %   the WHOLE tree to the page, icons included. Opening a workspace of
+        %   550 nodes, or applying a ten-step template to a dozen recordings,
+        %   is hundreds of them. Wrap a loop in a batch and it costs one:
         %
         %       release = tree.beginBatch();
         %       for ..., tree.addNode(...); end
@@ -414,7 +398,7 @@ classdef WorkSpaceTree < handle
         %   'freq'/'default' -- see src/webtree/src/alakazam-tree.js's ICONS map).
             if strcmpi(dataType, 'TIMEDOMAIN')
                 key = 'time';
-            elseif strcmpi(dataType, 'FREQUENCYDOMAIN')
+            elseif strcmpi(dataType, 'FrequencyDomain')
                 key = 'freq';
             else
                 key = 'default';
@@ -699,14 +683,13 @@ classdef WorkSpaceTree < handle
                 case 'rendered'
                     % Diagnostic only (node/icon counts from the JS side); no-op.
                 case 'renderError'
-                    % A JS-side exception in bridge.js's applyData (e.g. the
-                    % single-node-array/jsonencode bug this was added to
-                    % catch) would otherwise die silently in the embedded
-                    % CEF browser's own console and surface on the MATLAB
-                    % side only as a vague, unactionable "HTMLSource may be
-                    % referencing unsupported functionality or may have a
-                    % JavaScript error" warning with no message or stack --
-                    % see bridge.js's own catch block for the full story.
+                    % A JS-side exception in bridge.js's applyData would
+                    % otherwise die silently in the embedded CEF browser's
+                    % own console and surface on the MATLAB side only as a
+                    % vague, unactionable "HTMLSource may be referencing
+                    % unsupported functionality or may have a JavaScript
+                    % error" warning with no message or stack -- see
+                    % bridge.js's own catch block for the full story.
                     this.invoke(this.RenderErrorFcn, struct('Message', d.message, 'Stack', d.stack));
             end
         end

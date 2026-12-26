@@ -155,17 +155,21 @@ classdef SourceCacheTest < matlab.unittest.TestCase
         end
 
         function noRequestReturnsTheStoredEstimateWhateverItsExtent(testCase)
-        %NOREQUESTRETURNSTHESTOREDESTIMATEWHATEVERITSEXTENT  Brain3DView and
-        %   the report assets ask for what is stored and slice it
-        %   themselves. Omitting the request must not be read as asking for
-        %   the whole epoch: a deliberately narrow estimate is exactly what
-        %   they hold, and demanding it cover the epoch refused every one of
-        %   them.
+        %NOREQUESTRETURNSTHESTOREDESTIMATEWHATEVERITSEXTENT  With its own
+        %   latencies in INFO.times. A request whose fields are empty asks for
+        %   the whole epoch at the dataset's own rate, which is another
+        %   question, and one that a narrow or a coarse estimate cannot
+        %   answer.
             EEG = testCase.datasetWithEstimate(100:10:200, [], 0:10:300);
             key = SourceCache.Key({'fz', 'cz'}, testCase.settings());
             [values, info] = SourceCache.Lookup(EEG, 'A', key);
             testCase.verifyEqual(info.times, 100:10:200);
             testCase.verifyEqual(size(values, 2), 11);
+
+            wholeEpoch = struct('TimeWindow', [], 'ResampleHz', []);
+            testCase.verifyEmpty(SourceCache.Lookup(EEG, 'A', key, wholeEpoch), 'Too narrow.');
+            coarse = testCase.datasetWithEstimate(0:20:300, [], 0:10:300);
+            testCase.verifyEmpty(SourceCache.Lookup(coarse, 'A', key, wholeEpoch), 'Too coarse.');
         end
 
         function askingForNothingInParticularReturnsTheWholeEstimate(testCase)
@@ -186,12 +190,27 @@ classdef SourceCacheTest < matlab.unittest.TestCase
             key = SourceCache.Key({'fz', 'cz'}, testCase.settings());
 
             [~, whole] = SourceCache.Lookup(EEG, 'A', key);
-            testCase.verifyEqual(whole.ResidualVariance, 0.25, ...
+            testCase.verifyEqual(whole.residualVariance, 0.25, ...
                 'An uncropped reuse keeps the figure it was given.');
 
             [~, cropped] = SourceCache.Lookup(EEG, 'A', key, ...
                 struct('TimeWindow', [50 150], 'ResampleHz', []));
-            testCase.verifyTrue(isnan(cropped.ResidualVariance));
+            testCase.verifyTrue(isnan(cropped.residualVariance));
+        end
+
+        % ---- several estimates on one dataset ---------------------------
+        function theNewestEstimateIsTheLastAlsoWhenItReplacesOne(testCase)
+        %THENEWESTESTIMATEISTHELASTALSOWHENITREPLACESONE  A step that has
+        %   just stored one reads it back as the last, as the Source Regions
+        %   plugin does: left in its old place, a replaced estimate would
+        %   hand that step another method's values.
+            estimates = SourceCache.Attach([], struct('key', 'dSPM', 'values', 1));
+            estimates = SourceCache.Attach(estimates, struct('key', 'sLORETA', 'values', 2));
+            testCase.verifyEqual({estimates.key}, {'dSPM', 'sLORETA'});
+
+            estimates = SourceCache.Attach(estimates, struct('key', 'dSPM', 'values', 3));
+            testCase.verifyEqual({estimates.key}, {'sLORETA', 'dSPM'});
+            testCase.verifyEqual([estimates.values], [2 3]);
         end
 
         % ---- which sheet a consumer should work on ----------------------
@@ -306,9 +325,10 @@ classdef SourceCacheTest < matlab.unittest.TestCase
             EEG = struct('data', randn(2, numel(epochTimes), 1), 'times', epochTimes);
             values = repmat(1:numel(times), 3, 1);
 
-            info = struct('ScaleLabel', 'dSPM');
+            % Named as Source Estimate and the report store them.
+            info = struct('scaleLabel', 'dSPM');
             if nargin > 2
-                info.ResidualVariance = residualVariance;
+                info.residualVariance = residualVariance;
             end
 
             % The fingerprint is taken before the estimate is attached, the

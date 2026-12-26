@@ -91,6 +91,30 @@ classdef TestScopeTest < matlab.unittest.TestCase
             end
         end
 
+        function aTestThatStopsWithAnErrorIsNotCountedAsSkipped(testCase)
+        %ATESTTHATSTOPSWITHANERRORISNOTCOUNTEDASSKIPPED  MATLAB marks it as
+        %   incomplete as well as failed, so a run with many errors would
+        %   report as many skipped tests that nobody skipped.
+            folder = testCase.applyFixture( ...
+                matlab.unittest.fixtures.TemporaryFolderFixture).Folder;
+            file = fullfile(folder, 'OutcomeSample.m');
+            writelines(["classdef OutcomeSample < matlab.unittest.TestCase", ...
+                "    methods (Test)", ...
+                "        function passes(~), end", ...
+                "        function fails(testCase), testCase.verifyTrue(false); end", ...
+                "        function stops(~), error('Sample:stop', 'stop'); end", ...
+                "        function isSkipped(testCase), testCase.assumeTrue(false); end", ...
+                "    end", ...
+                "end"], file);
+            runner = matlab.unittest.TestRunner.withNoPlugins();
+
+            results = runner.run(matlab.unittest.TestSuite.fromFile(file));
+            [text, skipped] = suiteOutcome(results);
+
+            testCase.verifyEqual(text, 'PASS 1 FAIL 2 SKIP 1 of 4');
+            testCase.verifyEqual({results(skipped).Name}, {'OutcomeSample/isSkipped'});
+        end
+
         function theRunnerRefusesAScopeItDoesNotHave(testCase)
             testCase.verifyError(@() runAlakazamTests("everything"), ...
                 'MATLAB:validators:mustBeMember');

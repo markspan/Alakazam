@@ -81,7 +81,7 @@ function labels = ordinaryBins(labels)
 %ORDINARYBINS  Drop the combination (difference) bins. They are a linear
 %   combination of the others rather than conditions in their own right, so
 %   counting them as levels of the bin factor would overstate the design --
-%   the same distinction generateQuartoReport's own classifyBins draws
+%   the same distinction reportContents draws
 %   before choosing a test.
 %
 %   The sidecar carries labels only, not each bin's own .combo, so this

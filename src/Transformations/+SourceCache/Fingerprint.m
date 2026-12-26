@@ -26,7 +26,7 @@ function fingerprint = Fingerprint(EEG)
 %   preserves neither but could in principle preserve a sum over a
 %   symmetric window.
 %
-%   See also SOURCEESTIMATE, SOURCECLUSTERSTATS, TRANSTOOLS.SOURCEESTIMATEKEY.
+%   See also SOURCEESTIMATE, SOURCECLUSTERSTATS, SOURCECACHE.KEY.
     fingerprint = struct('size', [], 'total', NaN, 'absTotal', NaN, ...
         'corners', [], 'times', []);
     if ~isfield(EEG, 'data') || isempty(EEG.data)

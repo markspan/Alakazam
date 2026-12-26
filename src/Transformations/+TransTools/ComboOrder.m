@@ -24,10 +24,9 @@ function [steps, unresolved] = ComboOrder(bindesc)
 %   positions are what STEPS returns, since that is what a caller indexes
 %   its data with.
 %
-%   ONE RESOLVER FOR EVERY CALLER. Average, TimeFrequency's ComputeErsp and
-%   Unfold.fitBins each used to carry their own copy of this loop. Each now
-%   applies these steps to what it has: Average to its averages, standard
-%   errors, SMEs and trial counts, ComputeErsp to ERSP maps, fitBins to fitted
+%   ONE RESOLVER FOR EVERY CALLER. Each applies these steps to what it has:
+%   Average to its averages, standard errors, SMEs and trial counts,
+%   TimeFrequency's ComputeErsp to ERSP maps, Unfold.fitBins to fitted
 %   waveforms. DefineBins refuses an unknown reference or a cycle when it
 %   parses a script, so UNRESOLVED is only ever non-empty for a hand-built or
 %   edited bindesc, and each caller says so in its own words.

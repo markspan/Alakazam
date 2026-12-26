@@ -128,10 +128,7 @@ end
 
 function ok = askToDownload(question)
 %ASKTODOWNLOAD  The question, for a caller without a window of its own.
-    % LEGACY-JAVA-GUI: questdlg is a classic Java/AWT dialog, not a uifigure;
-    % see migration.md. There is no Alakazam window yet to put a uiconfirm in.
-    answer = questdlg(question, 'Example data', 'Download', 'Cancel', 'Download');
-    ok = strcmp(answer, 'Download');
+    ok = confirmAction([], question, 'Example data', 'Download', 'Cancel');
 end
 
 function tf = isTextScalar(value)

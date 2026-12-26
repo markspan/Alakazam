@@ -12,17 +12,13 @@ function rawclear(this, mode, ~)
 %     from its raw file again the next time it is opened.
 %
 %   RAWCLEAR(THIS, MODE) with MODE 'normal' or 'deep' skips the question,
-%   for scripts and tests. Any other second argument (this used to be a
-%   callback, so a graphics object can arrive here) is ignored and the
-%   question is asked.
+%   for scripts and tests. Any other second argument (a callback passes a
+%   graphics object) is ignored and the question is asked.
 %
-%   SCOPED TO THIS WORKSPACE. This used to be rmdir(CacheDirectory, 's'),
-%   the whole cache folder, unconditionally. One cache is routinely shared
-%   by several workspaces analysing different studies (eleven .wksp files in
-%   this repository alone point at Data/Cache), so "Clear WorkSpace" in one
-%   of them silently destroyed every other one's work as well, with a
-%   confirmation dialog that gave no hint it would. Only data rooted on a
-%   recording in this workspace's Raw directory belongs to it; the rules,
+%   SCOPED TO THIS WORKSPACE, never the whole cache folder. One cache is
+%   routinely shared by several workspaces analysing different studies, and
+%   clearing one of them must not destroy the others' work. Only data rooted
+%   on a recording in this workspace's Raw directory belongs to it; the rules,
 %   including for grand averages, are in clearWorkspaceCache.
 %
 %   See also CLEARWORKSPACECACHE, CHOOSEACTION.
@@ -37,12 +33,10 @@ function rawclear(this, mode, ~)
         end
     end
 
-    % gcf ignores this app's uifigure (it only tracks classic figures),
-    % so it used to silently CREATE a new blank one here, exactly the
-    % stray figure window users saw, which then sat on top of/stole
-    % focus from MainFigure and made the app look hung. Use the app's
-    % own window instead, restored via onCleanup so the busy indicator
-    % can't get stuck if a delete or open throws partway through.
+    % The app's own window, not gcf: gcf only tracks classic figures, so here
+    % it would CREATE a blank one on top of MainFigure. Restored via onCleanup
+    % so the busy indicator can't get stuck if a delete or open throws partway
+    % through.
     restoreBusy = beginBusy(fig, 'Clearing cache...'); %#ok<NASGU>
 
     clearWorkspaceCache(nodes, this.CacheDirectory, mode, false);

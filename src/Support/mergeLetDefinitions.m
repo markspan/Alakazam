@@ -17,14 +17,13 @@ function [merged, keptNames] = mergeLetDefinitions(existingText, loadedText)
 %   coming last would silently replace the user's definition with the
 %   file's, the opposite of the rule above.
 %
-%   ITS OWN FILE SO IT CAN BE TESTED. As a local function inside
-%   MeasureDialog it was reachable only by opening the dialog, and the
-%   parsing below has more cases than that would ever exercise: a
-%   commented-out definition defines nothing, a name differing only in case
-%   is the same name (TransTools.ApplyDerivations matches channel labels with
-%   strcmpi), and blank lines carry nothing either way.
+%   ITS OWN FILE SO IT CAN BE TESTED. The parsing below has more cases than
+%   opening MeasureDialog would ever exercise: a commented-out definition
+%   defines nothing, a name differing only in case is the same name
+%   (TransTools.ApplyDerivations matches channel labels with strcmpi), and
+%   blank lines carry nothing either way.
 %
-%   See also MEASUREDERIVATIONS, MEASUREDIALOG, LINESFROMTEXT.
+%   See also TRANSTOOLS.APPLYDERIVATIONS, MEASUREDIALOG, LINESFROMTEXT.
     merged = existingText;
     keptNames = {};
 

@@ -40,15 +40,10 @@ classdef cursor
 
         function buttondn(obj, h, events)
         %   THE FIGURE IS RESOLVED HERE, NOT CACHED, and not by walking a
-        %   fixed number of levels. This used to be
-        %   get(get(hAxes, 'Parent'), 'Parent') taken in the constructor,
-        %   which assumed the axes sat one container below the figure. In
-        %   this app it sits in a uigridlayout inside a uitab, so that
-        %   expression returned the uitab, and setting a Window*Fcn on a
-        %   uitab errors: "Unrecognized property WindowButtonMotionFcn for
-        %   class Tab". Nothing had noticed because every caller passes no
-        %   motion or release callback, so this method is never wired up
-        %   (see SignalView.drawPointEvents and drawAreaEvents).
+        %   fixed number of levels. In this app the axes sit in a uigridlayout
+        %   inside a uitab, and a uitab has no Window*Fcn to set. No caller
+        %   passes a motion or release callback, so this method is never wired
+        %   up (see SignalView.drawPointEvents and drawAreaEvents).
         %
         %   Caching would be wrong even at the right depth now that a plot
         %   can be moved into a window of its own (see undockTab): the

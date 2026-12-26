@@ -9,9 +9,9 @@ function showTransformationError(this, transformId, ME, varargin)
 %   be tested without a figure.
 %
 %   The error is not rethrown. This is the top of the callback chain from
-%   the ribbon, so there is nothing above it to handle it, and rethrowing is
-%   what used to dump the full stack trace into the command window on top of
-%   the dialog.
+%   the ribbon, so there is nothing above it to handle it, and rethrowing
+%   would put the full stack trace into the command window on top of the
+%   dialog.
 %
 %   See also EXPLAINTRANSFORMATIONERROR, ONTRANSFORMATION.
     [title, message] = explainTransformationError(transformId, ME, varargin{:});

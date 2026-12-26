@@ -8,6 +8,11 @@ function [EEG, options] = Interpolate(input, varargin)
 %   resolved to indices against the current dataset, so a stored choice
 %   replays on another subject with the same montage.
 %
+%   On an average every bin is interpolated (TransTools.OverBins), and the
+%   standard error of a rebuilt channel is not known: it is a mixture of
+%   others, whose covariance over the trials an average no longer holds.
+%   Interpolate before Average to have it.
+%
 %   Signature (Alakazam transformation contract):
 %     [EEG, options] = Interpolate(input)        % interactive dialog
 %     [EEG, options] = Interpolate(input, opts)  % replay a stored options struct
@@ -54,7 +59,10 @@ if isfield(options, 'method') && ~isempty(options.method)
     method = char(options.method);
 end
 
-EEG = pop_interp(input, badIdx, method);
+EEG = TransTools.OverBins(input, @(E) pop_interp(E, badIdx, method));
+if strcmpi(char(string(TransTools.FieldOr(input, 'DataFormat', ''))), 'Averaged')
+    EEG = TransTools.ForgetErrors(EEG, badIdx);
+end
 % An interpolated channel is a mixture of the others, so its noise is no
 % longer the noise the average's covariance describes.
 if isfield(EEG, 'noiseCov') && ~isempty(EEG.noiseCov)

@@ -59,10 +59,9 @@ function [coh, freqs, cohTimes, refPower, info] = ComputeCoherenceMap(input, opt
 %   clean peak, where an EEG channel's coherence to it is small, noisy, and
 %   can spuriously peak at a neighbouring or unrelated frequency band
 %   dominated by something else (line noise, a harmonic, another
-%   simultaneously-tagged condition). Reported directly: with several
-%   RIFT/SSVEP conditions tagged at different true frequencies, averaging
-%   coherence over every EEG channel picked the same wrong frequency for
-%   two different conditions.
+%   simultaneously-tagged condition). Averaged over every EEG channel, two
+%   RIFT/SSVEP conditions tagged at different frequencies can come out at the
+%   same wrong one.
 %
 %   THE WAVELET'S EDGES ARE LEFT OUT, as in ComputeErsp and as FieldTrip
 %   leaves them out. A sample closer to either end of the epoch than half its

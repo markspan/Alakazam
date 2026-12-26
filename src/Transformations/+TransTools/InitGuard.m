@@ -24,21 +24,10 @@ function [opts, interactive] = InitGuard(nargin_, errorId, varargin)
 %   is that sentinel, meaning "no stored options yet -- run the
 %   interactive dialog" as opposed to a replay of a stored options struct).
 %
-%   Previously reimplemented, identically down to the exact
-%   `(ischar(opts) || isstring(opts)) && strcmpi(string(opts), "Init")`
-%   formula, in ChannelEditor.m, DefineBins.m, Filter.m, Interpolate.m,
-%   Measure.m, ReRef.m, RemoveComponents.m, Resample.m, SelectData.m and
-%   SpectralMeasure.m (with two slightly different "No Data Supplied" /
-%   "needs a dataset to run on, and none was given" throw messages between
-%   them); consolidated here under the latter, more descriptive wording. A
-%   second pass folded in the remaining stragglers -- Baseline.m,
-%   Average.m, AutoEyeICA.m, AutoGEDAI.m, ArtefactDetect.m,
-%   ScalpDistribution.m and Brain3D.m (all `function [EEG,opts] =
-%   Name(input,varargin)`, forwarding `varargin{:}` here directly, same
-%   shape as ReRef.m's own conversion above), plus CoherenceMap.m,
-%   CoherenceTopography.m, TimeFrequency.m and Fourier.m, which instead
-%   take a single `varargin` with INPUT itself as varargin{1}, so they
-%   forward `varargin{2:end}` here rather than the whole varargin.
+%   Most transformations are [EEG, opts] = Name(input, varargin) and forward
+%   varargin{:} here. CoherenceMap, CoherenceTopography, TimeFrequency and
+%   Fourier take a single varargin with INPUT itself as varargin{1}, so they
+%   forward varargin{2:end}.
     if nargin_ < 1
         parts = strsplit(errorId, ':');
         throw(MException(errorId, sprintf( ...

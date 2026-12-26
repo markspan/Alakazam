@@ -21,11 +21,11 @@ bar. Dates are those of the tag.
 - **Spectral Measure has a Boxcar taper: no taper at all.** Hann counts the
   middle of each epoch most and its ends hardly at all, which over a long
   epoch changes what is measured: on GradCPT the RIFT difference between on-
-  and off-task in the 5 s before each probe was half as large with Hann
-  (p = .136 against .010 with the boxcar). For a tag with a whole number of
-  cycles in the epoch the boxcar needs no taper, and with the lag read from
-  the same trials it gives the GradCPT scripts' in-phase amplitude to
-  rounding. The report names the taper. A boxcar row whose frequency does
+  and off-task in the 5 s before each probe was half as large with Hann (p =
+  .136 against .010 with the boxcar). For a tag with a whole number of cycles
+  in the epoch the boxcar needs no taper. Those two p values were measured
+  with one lag read from all the trials, as the GradCPT scripts do it; see the
+  next entry. The report names the taper. A boxcar row whose frequency does
   not fit the epoch a whole number of times is warned about, as it leaks.
 - **Spectral Measure reports the in-phase amplitude to the reference.**
   Coherence, ITC and evoked power rise as the trials fall, so a bin of 18
@@ -36,8 +36,14 @@ bar. Dates are those of the tag.
   is in µV. Each channel's lag comes from every trial, or from the bins named
   in **In-phase lag from bins**; a pool averages its members, each by its own
   lag. It is in the CSV as `in_phase_amplitude`, in the report with a
-  paragraph on where the lag came from, and on the plot. This is the
-  measure of the GradCPT scripts' `MEASURE = 'ipa'`.
+  paragraph on where the lag came from, and on the plot. It is the measure
+  of the GradCPT scripts' `MEASURE = 'ipa'` with one difference: each trial is
+  projected on the lag the *other* trials show, without the epochs that
+  overlap it. A lag that a trial's own noise helped to set turns that noise
+  into a response, and read a weak response high, by more the fewer the
+  trials. The values are therefore close to the scripts' but not equal to
+  them, and a node made before this change has to be recalculated: the report
+  names the recordings that still hold the old values.
 - **The photodiode keeps its own axis in the continuous view.** A channel
   called Photodiode, in any case, is no longer magnified with the EEG: its
   row spans **Photodiode y-axis range**, a new Graphics setting, in its own
@@ -130,6 +136,54 @@ bar. Dates are those of the tag.
 - **The tours link to the book.** Each tour's first step links to its
   chapter of *Applied ERP Data Analysis* on LibreTexts, opened in your
   browser.
+- **Results that come out differently after this release.** Recalculate these
+  steps in an existing workspace; the entries under *Fixed* say why.
+  Interpolate and SelectData after Average (these results were wrong),
+  tapered Fourier spectra (amplitude, voltage and power; not PSD), Average
+  where a combination bin has bins that share trials, in-phase amplitudes,
+  the SNR of a low frequency in Spectral Measure where the epochs were not
+  baselined, DefineBins on a recording with breaks, and cluster tests with
+  ten subjects or fewer. Look again at ICA components that you removed because
+  of their Dipole RV, and at source maps that were drawn from a stored source
+  estimate.
+- **Every message opens in one kind of window.** Some 50 places still showed
+  MATLAB's older message, warning and question boxes beside the newer ones.
+  They all use Alakazam's own window now: placed over the main window, with
+  text that can be selected, **Enter** for the default button and **Escape**
+  to cancel. A question can have more than three answers.
+- **Cluster statistics decide for themselves whether to run in parallel.**
+  **Parallel workers** starts at 0, automatic: every core for a run
+  of more than two minutes, one for a shorter run. The dialog and the reports
+  give the smallest p the test can reach with these subjects, and warn when no
+  effect, however large, could be significant.
+- **The ICA step's window shows the map and the tick.** The scalp map was some
+  40 pixels wide, and the **Remove** column lay outside the window until you
+  scrolled to it. The map is more than four times as wide now, the tick stands
+  beside the label, and every column is in view.
+- **SelectData offers no trials to select where there are none to choose
+  from.** The **Trials** row is off for an average, and for a dataset with
+  one trial.
+- **A spectral report alone explains the spectral measures.** The notes on
+  how coherence, in-phase amplitude, RESS and individual frequencies were
+  computed also appeared in the ERP report of a dataset that held both.
+- **The ribbon's second group is called Artefact Rejection / Reduction**, as
+  its steps and the manual spell it. A plugin made for the old spelling goes
+  in the same group.
+- **For developers.** `generateQuartoReport` went from one long function to a
+  short one and named parts (`reportContents`, `ReportSections.preamble`,
+  `readersGuide`, `summarySection`), with the same report to the byte for 60
+  test cases. `SpectralMeasure`, `InverseSolution`, `DefineBins`,
+  `ComputeCoherenceTopography`, `deriveBinsFromEpochs`, the data-quality
+  provenance rows, the view choice and the Measure dialog's checks were split
+  the same way. Helpers that existed in several copies are in `TransTools`:
+  `ChannelLabels`, `WindowOrEpoch`, `SubjectName`, `IsBoundary`. The tests no
+  longer depend on what is on your saved MATLAB path: many classes did not add
+  every folder they need, and `runAlakazamTests` now takes the folders of `src`
+  off the path for the run, so that this shows. It also names the tests that
+  were skipped, and no longer counts a test that stopped with an error as
+  skipped as well as failed. Comments no longer retell old bugs, whose history
+  is in this file, nor name functions that are gone. Each value of
+  `DataFormat` and `DataType` has one spelling, the one that is stored.
 
 ### Fixed
 
@@ -167,6 +221,105 @@ bar. Dates are those of the tag.
 - **Selecting a node while a template was being applied could stop with
   "Value must be a handle".** A tab replaced while its plot was being drawn
   is now left alone instead of being written to.
+- **Interpolate, ReRef, SelectData and the channel positions work on an
+  average.** Of an average with two or more bins, Interpolate kept only the
+  first, and SelectData, given a time range, ran the bins together, both
+  without a warning. ReRef asked an EEGLAB question whose default answer
+  stopped the step. Every bin is now handled. Check any analysis that used
+  Interpolate or SelectData after Average. The standard error of a channel
+  that is rebuilt or re-referenced is left blank, since it cannot be worked
+  out from an average; the noise covariance follows exactly. ICA steps refuse
+  an average with an explanation.
+- **The Dipole RV column of the ICA step is filled, and right.** In many
+  set-ups the fit found neither FieldTrip nor its head model, and every
+  component read "no fit". On MATLAB R2026a without the Optimization Toolbox
+  many fits were lost at the last step. Where a value did appear, the
+  electrodes had been turned by 90 degrees on the head: on EEGLAB's sample
+  recording the values now differ by up to 11 percentage points. The dialog and
+  the manual called "no fit" a strong sign that a component is not a brain
+  source, and it never was one: if you removed a component for that reason,
+  look at it again. FieldTrip now fits the dipoles itself, on the template head
+  of the source estimates. A map that one dipole made leaves 0% over, and all
+  32 components of the sample recording get a value. When nothing can be
+  fitted, the column is blank and the dialog says why. This concerns every
+  release since V0.4.3.4, which brought the column.
+- **The ICA step shows the time course of components in short epochs.** With
+  epochs shorter than ten seconds the plot stayed empty, with an index error as
+  its title.
+- **A stored source estimate is drawn at its own moment.** The 3D view and the
+  report use the estimate that Source Estimate stored on a node when its
+  settings fit. One stored for a time window, or at a lower rate than the data
+  (200 Hz unless you change it), was read with the data's own sample numbers,
+  and so showed another moment than the one it named. With Source Estimate's
+  default settings this happened in the 3D view with **Signed** ticked, on data
+  recorded at 400 Hz or more. Both now use a stored estimate only when it holds
+  the whole epoch at the data's own rate, and compute it otherwise. The maps
+  were wrong since V0.4.3.4. On a dataset with several stored estimates, Source
+  Regions could also take another one than it had just made; it takes the right
+  one now.
+- **The manual says how the scalp maps are interpolated.** It named spherical
+  splines, for the scalp map and for the scalp values on the 3D brain. The map
+  is a biharmonic spline on the flat head, as in EEGLAB's `topoplot`, and the
+  brain's surface weights the electrodes by distance. It also said that sLORETA
+  and eLORETA work from the data's covariance, where their filters follow from
+  the leadfield and the regularisation alone. The maps themselves have not
+  changed, but a methods section may have copied the text.
+- **An export says what it had to leave out.** When the source estimates, the
+  grand averages' waveforms, the scores of single trials, the spectra or the
+  coherence over time failed, their part of the report was missing without a
+  word, and so was a recording that the data-quality report could not
+  describe. The message that closes the export now names each, with the reason,
+  and the data-quality report does too.
+- **Results stay in a workspace that was copied or moved.** After switching to
+  another dataset by its tab, a step saved its result beside the place the
+  dataset had before the move, so it was missing when the workspace was opened
+  again, or could not be saved at all. A dataset whose file is gone is now
+  reported when you switch to it; the one before it used to stay active without
+  a word.
+- **Epochs that cross a break in the recording are left empty.** At a
+  boundary event the samples on either side were not recorded next to each
+  other, and the step between them was averaged as brain signal. DefineBins
+  now leaves such an epoch empty, as a rejected trial is, by the rule
+  EEGLAB's `pop_epoch` uses, and says how many there were. The data-quality
+  report and the FieldTrip script count them apart from rejected trials.
+- **Cluster tests with few subjects gave p values that were too low.** With
+  ten subjects or fewer within subjects, or small groups, every relabelling is
+  tried, and the observed one was not counted among them. The largest effect
+  got p = 0, and five subjects, whose smallest possible p is .0625, could be
+  called significant. It is counted now, as it already was for random draws.
+- **Fourier's taper correction no longer depends on the data.** The factor was
+  worked out from each segment's own samples, over all channels together, so
+  a channel's amplitudes changed with the channels beside it. It is now
+  1 / rms(window), one factor for the window, as BrainVision Analyzer's manual
+  describes. This is a correction for power: a sine of 100 µV under a full
+  Hanning window reads 81.6 µV. PSD was right and is unchanged. The
+  comparison with Analyzer itself is still to be done (M36 in
+  `issues.manual.md`).
+- **Spectral Measure takes out each epoch's own mean before the taper**, as
+  FieldTrip does. The offset of an epoch that was not baselined is power at
+  0 Hz, and a taper passes some of it on to the frequencies beside it. Where
+  the neighbouring bins of a row's SNR reach that far down, the SNR came out
+  too low: in simulated epochs with offsets of 30 µV, 4.7 instead of 327 at
+  6 Hz with Hann. The amplitude and phase locking of such a row changed only
+  with Multitaper, and a 60 Hz row did not change. Epochs that were
+  baselined over their whole length, or high-pass filtered, give what they
+  gave.
+- **The error of a combination bin whose bins share trials.** The squared
+  errors of its bins were added up, which holds only for bins with different
+  trials. Where a trial counts in more than one of them, the error is now
+  computed from what each trial contributes.
+- **ICA gives the same components every time.** It started from random
+  weights, so two runs of one analysis removed slightly different components.
+  It now starts from a fixed seed, which is stored with the result.
+  Decompositions already made are reused as they are.
+- **A grand average of data with a single bin keeps its shape** for time-
+  frequency and coherence maps.
+- **An exported analysis script with several MATLAB Code steps runs** when two
+  of their functions, or helpers inside them, have the same name.
+- **The data-quality report says what its figures are based on.** It names
+  recordings whose EOG was itself corrected, where the blink counts are too
+  low (new `corrected` column in the blinks CSV), those without a pre-stimulus
+  period, and the epochs lost to a break.
 
 ## V0.4.8.1 (2026-12-05)
 

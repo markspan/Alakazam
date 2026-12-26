@@ -32,8 +32,8 @@ function [vertexLabel, labels] = AtlasVertexLabels(sourcemodel, atlasName)
 %   Regions uses it to compute: it is the parcellation ft_sourceparcellate
 %   averages each region over.
 %
-%   See also SOURCECLUSTERSTATS, TRANSTOOLS.DESCRIBEVERTEX,
-%   TRANSTOOLS.BUILDSOURCEFORWARDMODEL.
+%   See also SOURCECLUSTERSTATS, TRANSTOOLS.ATLASREGIONSAT,
+%   TRANSTOOLS.DESCRIBECLUSTER, TRANSTOOLS.BUILDSOURCEFORWARDMODEL.
     persistent cache
     if isempty(cache)
         cache = struct('key', {}, 'vertexLabel', {}, 'labels', {});

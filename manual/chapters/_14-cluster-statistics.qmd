@@ -55,6 +55,7 @@ these channels".
 |----------------------|---------------------|-------------------------------------------------------|
 | **Cluster-forming p** | 0.05 | The threshold that forms clusters; ignored by TFCE. |
 | **Permutations** | 1000 | Random relabellings. A within-subject test permutes by flipping each subject's sign, so there are $2^N$ distinct relabellings for $N$ subjects; a request above half of that runs all of them. |
+| **Parallel workers** | 0 | Source tests only: over how many cores to split the permutations; 0 decides from the size of the job. |
 | **Correction method** | TFCE | **TFCE** or the classic cluster mass. |
 | **Include these subjects** | the averaged datasets in the study | The same list Grand Average offers. Recordings taken out of the study under **Grouping** are listed, marked "(not in study)", but not selected. |
 
@@ -76,9 +77,24 @@ channels, in any order, since FieldTrip lines them up by label, and the same
 time axis.
 
 Tests of three or more bins or groups at once (an omnibus or interaction
-test) are not yet supported. The smallest *p* a test can return is
-$1/(P+1)$ for $P$ permutations, so "*p* < .001" from 1000 permutations is the
-resolution of the test, not a vanishingly small probability.
+test) are not yet supported.
+
+**The smallest *p* a test can give** depends on the design, and the report and
+the results window state it. A *p* is the share of the relabellings that reach
+the observed value, the observed labelling among them, doubled for the two
+tails. From $P$ random permutations it is at least $2/(P+1)$, .002 for 1000,
+which is the resolution of the test, not a vanishingly small probability.
+With few subjects the relabellings themselves run out: $N$ subjects have
+$2^N$, so a within-subject test of five gives at least $2/32 = .0625$ and
+cannot be significant at .05 however large the effect; six can just reach it
+($2/64 = .031$). Two groups of three can be split in 20 ways, so there the
+smallest *p* is .1. The dialog says so before the test is run.
+
+FieldTrip leaves the observed labelling out of an exhaustive count, which gives
+*p* = 0 where no other relabelling exceeds it. Alakazam adds it back. Reports
+made up to version 0.4.8.1 did not: a within-subject test of ten subjects or fewer
+printed every *p* too low by $2/2^N$ (.0625 for five subjects, .002 for ten),
+and called results of five subjects or fewer significant that could not be.
 
 ## The report
 
@@ -139,7 +155,8 @@ hemisphere laterally and medially, on one scale, so that a medial cluster is
 not hidden) and its time course. Beyond the results it records:
 
 - every free parameter of the inverse, including the regularisation and the
-  noise covariance (a scaled identity, not an estimate from the data);
+  noise covariance: estimated from each subject's baseline, or a scaled
+  identity when a dataset has none (@sec-noise-covariance);
 - every free parameter of the correction;
 - the forward model in full, and how many of the channels were used;
 - per subject, the trials in the contrast and the share of the scalp data

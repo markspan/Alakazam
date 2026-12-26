@@ -62,8 +62,7 @@ function [EEG, nInterpolated] = InterpolateFlaggedCells(EEG, flags)
     % coordinates; handed one without any (an EOG or ECG channel, which no
     % 10-5 lookup positions) it removes that channel from the set instead,
     % and the caller then indexes a channel that is no longer there:
-    % "Index in position 1 exceeds array bounds". Reproduced before this
-    % guard existed, with a VEOG flagged by ArtefactDetect.
+    % "Index in position 1 exceeds array bounds".
     %
     % A cell that cannot be reconstructed stays FLAGGED rather than quietly
     % kept: it was judged bad, and NaN is what the rest of the app already

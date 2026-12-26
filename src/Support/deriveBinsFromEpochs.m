@@ -46,52 +46,23 @@ function EEG = deriveBinsFromEpochs(EEG)
 %
 %   See also LOADSETFILE, DEFINEBINS, DEFINEBINSENGINE.EVALUATEBINS,
 %   DEFINEBINSENGINE.CUTEPOCHS.
-    if isfield(EEG, 'bindesc') && ~isempty(EEG.bindesc)
+    if ~hasForeignEpochs(EEG)
         return;
     end
-    if ~isfield(EEG, 'trials') || EEG.trials <= 1
-        return;
-    end
-    if ~isfield(EEG, 'epoch') || isempty(EEG.epoch) ...
-            || ~isfield(EEG.epoch, 'eventlatency') || ~isfield(EEG.epoch, 'event') ...
-            || ~isfield(EEG.epoch, 'eventtype')
-        return;
-    end
-    if ~isfield(EEG, 'event') || isempty(EEG.event) || ~isfield(EEG.event, 'type')
-        return;
-    end
-
-    nTrials = numel(EEG.epoch);
-    anchorEvent = nan(1, nTrials);
-    for t = 1:nTrials
-        lat = asCellRow(EEG.epoch(t).eventlatency);
-        idx = asCellRow(EEG.epoch(t).event);
-        if isempty(lat) || numel(lat) ~= numel(idx)
-            continue;
-        end
-        latNum = cellfun(@double, lat);
-        [minAbs, zi] = min(abs(latNum));
-        if isempty(zi) || minAbs > 1e-6
-            continue; % no event sits at this trial's own time-zero
-        end
-        anchorEvent(t) = double(idx{zi});
-    end
-
-    valid = ~isnan(anchorEvent) & anchorEvent >= 1 & anchorEvent <= numel(EEG.event);
+    anchorEvent = anchorEvents(EEG);
+    valid = ~isnan(anchorEvent);
     if ~any(valid)
         return; % nothing usable to group by -- leave EEG exactly as loaded
     end
 
-    if ~isfield(EEG.event, 'bini')
-        [EEG.event.bini] = deal([]);
-    end
-    if ~isfield(EEG.event, 'binrt')
-        [EEG.event.binrt] = deal([]);
+    for field = {'bini', 'binrt'}
+        if ~isfield(EEG.event, field{1})
+            [EEG.event.(field{1})] = deal([]);
+        end
     end
 
-    anchorType = strings(1, nTrials);
-    anchorType(valid) = arrayfun(@(ei) string(EEG.event(ei).type), anchorEvent(valid));
-    [uTypes, ~, ic] = unique(anchorType(valid));
+    anchorType = arrayfun(@(ei) string(EEG.event(ei).type), anchorEvent(valid));
+    [uTypes, ~, ic] = unique(anchorType);
     trialNums = find(valid);
 
     bindesc = struct('index', {}, 'label', {}, 'script', {}, 'plan', {}, ...
@@ -114,26 +85,44 @@ function EEG = deriveBinsFromEpochs(EEG)
     % Each trial carries its anchor event's bins (and no reaction times: an
     % imported epoch knows none), the one store of bin membership on epoched
     % data (see TransTools.BinMembership).
-    newEpoch = struct('event', {}, 'eventtype', {}, 'eventlatency', {}, 'bini', {}, 'binrt', {});
-    for t = 1:nTrials
-        if ~valid(t)
-            newEpoch(t).event        = [];
-            newEpoch(t).eventtype    = '';
-            newEpoch(t).eventlatency = 0;
-            newEpoch(t).bini         = [];
-            newEpoch(t).binrt        = [];
-            continue;
-        end
-        ei = anchorEvent(t);
-        newEpoch(t).event        = ei;
-        newEpoch(t).eventtype    = EEG.event(ei).type;
-        newEpoch(t).eventlatency = 0;
-        newEpoch(t).bini         = EEG.event(ei).bini;
-        newEpoch(t).binrt        = EEG.event(ei).binrt;
+    none = struct('event', [], 'eventtype', '', 'eventlatency', 0, 'bini', [], 'binrt', []);
+    newEpoch = repmat(none, 1, numel(anchorEvent));
+    for t = trialNums
+        anchor = EEG.event(anchorEvent(t));
+        newEpoch(t).event     = anchorEvent(t);
+        newEpoch(t).eventtype = anchor.type;
+        newEpoch(t).bini      = anchor.bini;
+        newEpoch(t).binrt     = anchor.binrt;
     end
 
     EEG.epoch   = newEpoch;
     EEG.bindesc = bindesc;
+end
+
+function tf = hasForeignEpochs(EEG)
+%HASFOREIGNEPOCHS  Whether EEG has several trials, no bins yet, and the event
+%   information pop_epoch writes for each trial.
+    filled = @(name) isfield(EEG, name) && ~isempty(EEG.(name));
+    tf = ~filled('bindesc') && filled('trials') && EEG.trials > 1 ...
+        && filled('epoch') && all(isfield(EEG.epoch, {'eventlatency', 'event', 'eventtype'})) ...
+        && filled('event') && isfield(EEG.event, 'type');
+end
+
+function anchorEvent = anchorEvents(EEG)
+%ANCHOREVENTS  For each trial the number of the event it was cut around, the
+%   one at latency 0; NaN when it has none.
+    anchorEvent = nan(1, numel(EEG.epoch));
+    for t = 1:numel(EEG.epoch)
+        latencies = asCellRow(EEG.epoch(t).eventlatency);
+        events    = asCellRow(EEG.epoch(t).event);
+        if isempty(latencies) || numel(latencies) ~= numel(events)
+            continue;
+        end
+        [distance, at] = min(abs(cellfun(@double, latencies)));
+        if distance <= 1e-6 && events{at} >= 1 && events{at} <= numel(EEG.event)
+            anchorEvent(t) = double(events{at});
+        end
+    end
 end
 
 function c = asCellRow(v)

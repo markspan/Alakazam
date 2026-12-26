@@ -7,15 +7,12 @@ function [EEG, options] = EventEditor(input, varargin)
 %   EEGLAB's pop_editeventvals and friends, and does the one thing that round
 %   trip cannot.
 %
-%   WHY THIS EXISTS AT ALL. Until it did, Alakazam could READ events richly
-%   (DefineBins has a whole language for selecting them) but could not change
-%   one. A mislabelled trigger, an off-by-one code, a photodiode-measured
-%   delay: every one of them meant leaving the application, fixing it
-%   elsewhere, and re-importing. That works, and it costs the provenance
-%   record: the fix is not in the tree, so it is not in the exported analysis
-%   script either, and the reproducible pipeline quietly stops describing
-%   what was actually done. For a tool whose case rests on reproducibility,
-%   that was the gap worth closing.
+%   WHY THIS EXISTS AT ALL. DefineBins has a whole language for selecting
+%   events, but a mislabelled trigger, an off-by-one code or a
+%   photodiode-measured delay has to be changed. Fixing it in another program
+%   costs the provenance record: the fix is then not in the tree, so it is not
+%   in the exported analysis script either, and the reproducible pipeline
+%   quietly stops describing what was actually done.
 %
 %   IT STORES OPERATIONS, NOT A TABLE. options.ops is the ordered list of
 %   edits, so replaying onto another subject applies the same CORRECTION to

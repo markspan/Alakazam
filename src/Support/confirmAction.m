@@ -9,35 +9,19 @@ function ok = confirmAction(fig, message, title, affirmative, negative, varargin
 %   Name-value arguments:
 %     'Icon'    'question' (default), 'warning', 'info', ... as uiconfirm.
 %
-%   WHY THIS EXISTS. Every confirmation in the application used questdlg, a
-%   Java/AWT dialog (the LEGACY-JAVA-GUI markers through @Alakazam and
-%   @WorkSpace, and migration.md's own checklist), and the reported symptom
-%   was that the keyboard did not reach it: Return and Tab did nothing, so a
-%   yes/no question needed the mouse. The underlying cause was not
-%   established -- a Java dialog raised from a uifigure app not taking
-%   keyboard focus is the obvious suspect, but that was inferred from the
-%   symptom, not confirmed.
-%
-%   uiconfirm is the uifigure-native dialog and does not have the problem
-%   either way: it is app-modal, so Tab moves between the buttons and Return
-%   activates the default one. It also removes the LEGACY-JAVA-GUI debt at
-%   these sites, which migration.md's checklist already wanted.
-%
 %   THE DEFAULT IS THE AFFIRMATIVE, which is worth stating plainly because
-%   several of these confirmations guard something irreversible: Return now
+%   several of these confirmations guard something irreversible: Return
 %   confirms a delete rather than cancelling it. That is the requested
 %   behaviour and the ordinary convention for a dialog whose buttons say
 %   what they do ("Yes, delete!" is not ambiguous about what Return will
-%   do). Escape and the window's close button remain wired to NEGATIVE, so
-%   there is still a keystroke that always means no.
+%   do). Escape and the window's close button stand for NEGATIVE, so there is
+%   always a keystroke that means no.
 %
-%   FIG may be anything; when it is not a uifigure -- a startup path that
-%   runs before the window exists, or a transformation with no handle to it
-%   -- this falls back to questdlg with AFFIRMATIVE as its default answer.
-%   The fallback cannot fix the focus behaviour, which is the whole reason
-%   for preferring uiconfirm where a figure is available.
+%   FIG may be anything; when it is not a uifigure (a startup path that runs
+%   before the window exists, or a transformation with no handle to it) the
+%   question gets a window of its own (see chooseAction).
 %
-%   See also UICONFIRM, ALAKAZAM/ONDELETENODE, WORKSPACE/RAWCLEAR.
+%   See also CHOOSEACTION, INFODIALOG, ALAKAZAM/ONDELETENODE, WORKSPACE/RAWCLEAR.
     icon = 'question';
     for k = 1:2:numel(varargin)
         if strcmpi(varargin{k}, 'Icon')

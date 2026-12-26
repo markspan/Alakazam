@@ -11,11 +11,15 @@ function text = inPhaseMethodText(entries)
 %   .inPhaseAmplitude was made before the measure existed and has none.
 %   The taper is named too (EEG.params.method): over a long epoch a Hann
 %   taper hardly counts the epoch's ends, and that can change a contrast.
+%   So is how the lag was read (EEG.etc.alz.spectralMeasure.inPhaseLagFrom):
+%   a node without that record read one lag from all the trials together,
+%   which reads a weak response a little high, and the paragraph says so.
 %
 %   See also SPECTRALMEASURE, COHERENCEMETHODTEXT, GENERATEQUARTOREPORT.
     text = '';
     sources = {};
     tapers = {};
+    sharedLag = {};
     for i = 1:numel(entries)
         EEG = entries(i).EEG;
         if ~isfield(EEG, 'spectralMeasures') || isempty(EEG.spectralMeasures)
@@ -42,6 +46,9 @@ function text = inPhaseMethodText(entries)
         if ~any(strcmp(tapers, taper))
             tapers{end + 1} = taper; %#ok<AGROW>
         end
+        if ~lagFromOthers(EEG)
+            sharedLag{end + 1} = char(string(entries(i).subject)); %#ok<AGROW>
+        end
     end
     if isempty(sources)
         return;
@@ -55,9 +62,18 @@ function text = inPhaseMethodText(entries)
         'amplitudes, each projected onto its own lag. Activity that does not follow the reference has ' ...
         'no preferred phase and averages to zero instead of adding to the value, so, unlike coherence, ' ...
         'phase locking or evoked power, it does not rise as a bin''s trials fall, and bins with ' ...
-        'different numbers of trials can be compared on it. '];
+        'different numbers of trials can be compared on it. For that, the lag a trial was projected ' ...
+        'onto was read from the other trials only, without that trial or any epoch overlapping it: ' ...
+        'a lag that a trial''s own noise helped to set would turn that noise into a response. A ' ...
+        'response too weak for its lag to be known reads low, never high. '];
+    if ~isempty(sharedLag)
+        text = [text 'This does not hold for ' strjoin(unique(sharedLag, 'stable'), ', ') ': the values were ' ...
+            'made by an earlier version of Alakazam, which projected every trial onto the one lag ' ...
+            'all of them gave, and read a weak response high, by more the fewer the trials. ' ...
+            'Recalculate those Spectral Measure steps to compare them with the others. '];
+    end
     if isscalar(sources)
-        text = [text 'Each channel''s lag was read from ' sources{1} ', and the same lag was used in every bin.'];
+        text = [text 'Each channel''s lag was read from ' sources{1} ', whichever bin was measured.'];
     else
         text = [text 'The recordings did not read the lag from the same trials, so compare their values ' ...
             'with care: ' strjoin(sources, '; ') '.'];
@@ -69,6 +85,15 @@ function text = inPhaseMethodText(entries)
             strjoin(cellfun(@(t) taperWords(t, false), tapers, 'UniformOutput', false), ', ') ...
             '), so compare their values with care.'];
     end
+end
+
+function tf = lagFromOthers(EEG)
+%LAGFROMOTHERS  Whether a node read each trial's lag from the other trials.
+    record = TransTools.FieldOr(EEG, 'etc', struct());
+    for name = {'alz', 'spectralMeasure'}
+        record = TransTools.FieldOr(record, name{1}, struct());
+    end
+    tf = ~isempty(TransTools.FieldOr(record, 'inPhaseLagFrom', ''));
 end
 
 function s = taperWords(method, sentence)

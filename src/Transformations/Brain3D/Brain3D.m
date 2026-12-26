@@ -30,3 +30,4 @@ function [EEG, opts] = Brain3D(input, varargin)
 opts = TransTools.InitGuard(nargin, 'Alakazam:Brain3D', varargin{:});
 
 EEG = TransTools.ResolveScalpDistribution(input, 'Alakazam:Brain3D');
+end

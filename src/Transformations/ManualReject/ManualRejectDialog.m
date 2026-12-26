@@ -77,9 +77,8 @@ function options = ManualRejectDialog(EEG, prior)
     % percentile over every raw sample pooled together: an entire bad
     % channel or a fully-saturated trial can easily be 5% or more of the
     % dataset's raw SAMPLES, which would still dominate even a 99th-
-    % percentile-over-samples estimate (confirmed directly -- this was the
-    % actual first version here, and it still rendered nothing on a
-    % dataset with one constant-5000uV channel). A per-cell peak is only
+    % percentile-over-samples estimate (one channel at a constant 5000 uV,
+    % and nothing would be drawn). A per-cell peak is only
     % ONE number no matter how many samples that cell's own fault spans,
     % so the median tolerates a genuinely bad minority of channels/trials
     % the way a same-order percentile over raw samples cannot.

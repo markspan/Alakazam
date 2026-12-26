@@ -39,21 +39,13 @@ function BusyGate(action, varargin)
 %   src/Transformations on the path -- so its absence is a supported state
 %   and this quietly does nothing.
 %
-%   Only a POSITIVE result is cached. Caching "not available" too would
-%   latch the gate off for the rest of the MATLAB session the first time a
-%   transformation ran without the UI layer on the path, and it would then
-%   stay off even once the app had added it: found by the full test suite,
-%   where an earlier headless transformation test disabled the indicator
-%   for a later one that had set it up properly. Re-checking while absent
-%   costs one exist() per call on a path MATLAB already caches, which is
-%   nothing next to the transformation that follows it.
+%   It is looked up on every call and not remembered, because the path can
+%   change within a session, in either direction: the app adds the UI layer,
+%   and one test class may have it on the path while the next does not. That
+%   costs about 0.1 ms per call.
 %
 %   See also BUSYGATE, TRANSTOOLS.INITGUARD, TRANSFORMSETTINGS.
-    persistent available
-    if isempty(available) || ~available
-        available = exist('busyGate', 'file') == 2;
-    end
-    if available
+    if exist('busyGate', 'file') == 2
         busyGate(action, varargin{:});
     end
 end

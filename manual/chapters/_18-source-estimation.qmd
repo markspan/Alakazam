@@ -73,13 +73,14 @@ covariance** in Source Estimate chooses between the two, and the 3D view
 and the source cluster test use the baseline whenever every dataset
 involved has one. The cluster test never mixes the two: one subject without
 a covariance makes it white noise for everyone, and the report says which
-was used. sLORETA and eLORETA are FieldTrip's, which work from the data's
-own covariance, so the noise covariance does not change them.
+was used. sLORETA and eLORETA take no noise covariance: their spatial
+filters, as FieldTrip computes them, follow from the leadfield and the
+regularisation alone.
 
 A step after Average that mixes the channels (Interpolate, Collapse
 Hemispheres) drops the covariance, since the noise of the mixed channels is
-no longer the one it describes; a step that only removes channels keeps the
-rest of it. A filter applied to an average after averaging is not reflected
+no longer the one it describes. ReRef re-references the covariance along with
+the data, and a step that only removes channels keeps the rest of it. A filter applied to an average after averaging is not reflected
 in it. The regularisation is reported both as the setting and as the value
 the solver used.
 
@@ -176,12 +177,13 @@ magnitude would make the whole cortex differ from zero.
 
 Source Estimate (@sec-tr-sourceestimate) stores an estimate on a node, and
 the 3D view and the source cluster test use it instead of inverting again,
-but only after two checks:
+but only after three checks:
 
 | Check | What it catches |
 |----------------|-------------------------------------------------------|
-| Settings | An estimate made with different channels, mesh, method, orientation, regularisation, noise covariance, time window or rate: a different answer, not a different precision. |
+| Settings | An estimate made with different channels, mesh, method, orientation, regularisation or noise covariance: a different answer, not a different precision. |
 | Data fingerprint | The settings match but the data do not. Every step below Source Estimate copies the stored estimate forward, so a Baseline after it would otherwise carry an estimate of its parent's data. |
+| Latencies | An estimate stored for a time window, or at a lower rate, that lacks a latency the later step needs. The 3D view and the report draw any sample of the epoch, so they use only an estimate of the whole epoch at the dataset's own rate. A cluster test uses any that holds the samples of its window. |
 
 : The checks before a stored estimate is reused. {#tbl-source-reuse}
 

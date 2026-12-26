@@ -33,7 +33,7 @@ classdef Template1005Test < matlab.unittest.TestCase
         %   keeping the electrodes self-consistent with the head model and
         %   cortical sheet FieldTrip ships beside them, not about accuracy:
         %   the positions are identical either way (see below).
-            testCase.assumeNotEmpty(which('ft_defaults'), 'FieldTrip is not installed.');
+            FieldTripFixtures.require(testCase);
             file = TransTools.Template1005File('Alakazam:Template1005Test');
             testCase.verifySubstring(lower(file), 'fieldtrip');
         end
@@ -43,7 +43,7 @@ classdef Template1005Test < matlab.unittest.TestCase
         %   rests on. Measured on the parsed positions rather than on the
         %   files, which differ by a few dozen bytes of header whitespace and
         %   by nothing that matters.
-            testCase.assumeNotEmpty(which('ft_defaults'), 'FieldTrip is not installed.');
+            FieldTripFixtures.require(testCase);
             dipfitFile = TransTools.Dipfit1005File('Alakazam:Template1005Test');
             ftFile = fullfile(fileparts(which('ft_defaults')), ...
                 'template', 'electrode', 'standard_1005.elc');

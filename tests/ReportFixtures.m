@@ -134,7 +134,7 @@ classdef ReportFixtures
         function bins = comboOnlyBindesc()
         %COMBOONLYBINDESC  A pathological but perfectly constructible
         %   design in which EVERY bin is a combination bin, so
-        %   classifyBins returns zero ordinary labels and
+        %   reportContents finds no ordinary labels and
         %   generateQuartoReport's own 1/2/3+ if-chain has no branch to
         %   take (it has no else). Used to pin what the orchestrator does
         %   with a design whose main comparison simply does not exist.
@@ -188,7 +188,7 @@ classdef ReportFixtures
         %   REFCHANNEL is the branch that matters: a named frequency
         %   always carries power/amplitude/snr/itc/phase, and additionally
         %   coherence/phaselag ONLY when it was measured against a
-        %   reference channel -- in both spectralBlocks (which decides
+        %   reference channel -- in both reportContents (which decides
         %   what the report analyses) and exportSpectralCSV's own
         %   writeEntry (which decides what the CSV actually contains).
             p = inputParser();

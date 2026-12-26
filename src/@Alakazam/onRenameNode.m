@@ -10,16 +10,9 @@ function onRenameNode(this)
         return; % nothing selected, or a root node
     end
 
-    % LEGACY-JAVA-GUI: inputdlg is a classic Java/AWT dialog, not
-    % a uifigure -- see migration.md's "old-style Java-based
-    % graphics" checklist.
-    answer = inputdlg('New name:', 'Rename node', 1, {node.Name});
-    if isempty(answer)
-        return; % cancelled
-    end
-    newName = strtrim(answer{1});
+    newName = askForText(this.MainFigure, 'New name:', 'Rename node', node.Name);
     if isempty(newName)
-        return;
+        return; % cancelled, or nothing typed
     end
 
     file = node.UserData;
@@ -33,8 +26,7 @@ function onRenameNode(this)
     this.Workspace.ActiveTree.renameNode(node.Id, newName);
 
     % Its plot, if open, takes the new name too: the tab, the tile's title
-    % when tiled, the window when undocked. The tab used to keep the old
-    % one until it was closed.
+    % when tiled, the window when undocked.
     EEG.File = file;
     retitlePlot(this.PlotsTabGroup, this.TileGrid, file, tabTitleFor(EEG));
 

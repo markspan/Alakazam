@@ -15,10 +15,10 @@ function [name, gloss] = SourceMethodName(method)
     switch lower(char(string(method)))
         case 'mne'
             name  = 'dSPM';
-            gloss = 'noise-normalized minimum norm';
+            gloss = 'noise-normalised minimum norm';
         case 'sloreta'
             name  = 'sLORETA';
-            gloss = 'standardized';
+            gloss = 'standardised';
         case 'eloreta'
             name  = 'eLORETA';
             gloss = 'exact low-resolution tomography';

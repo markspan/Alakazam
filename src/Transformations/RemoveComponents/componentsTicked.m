@@ -3,7 +3,7 @@ function ics = componentsTicked(data)
 %   table: a sorted row vector of ICs, or empty when nothing is ticked.
 %
 %   DATA is the uitable's Data cell array as built by componentTableColumns:
-%   column 1 the component number, the last column the Remove tick.
+%   column 1 the component number, column 3 the Remove tick.
 %
 %   READ FROM COLUMN 1, NOT FROM THE ROW POSITION. The table is sortable, so
 %   row 3 is not component 3 once the user has sorted by Label to bring
@@ -18,7 +18,7 @@ function ics = componentsTicked(data)
         return;
     end
     for r = 1:size(data, 1)
-        tick = data{r, end};
+        tick = data{r, 3};
         if isempty(tick) || ~(islogical(tick) || isnumeric(tick)) || ~any(tick)
             continue;
         end

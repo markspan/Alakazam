@@ -307,9 +307,8 @@ classdef AverageView < AlakazamView
 
         function onKey(this, event)
         %ONKEY  Up / down arrows step the channel shown for all lines.
-        %   Public (not the private helper it used to be): dispatched by
-        %   Alakazam.dispatchKey for whichever tab is currently selected --
-        %   see the constructor comment.
+        %   Public: dispatched by Alakazam.dispatchKey for whichever tab is
+        %   currently selected -- see the constructor comment.
             switch lower(event.Key)
                 case "uparrow"
                     this.Channel = max(1, this.Channel - 1);
@@ -331,8 +330,7 @@ classdef AverageView < AlakazamView
         %   keepUserZoom): for every channel and redraw, the difference
         %   keeping its own, until Restore view. Public: dispatched centrally
         %   by Alakazam.dispatchWheel for whichever tab is active. The channel
-        %   is stepped with the up and down keys, which the wheel used to do
-        %   as well.
+        %   is stepped with the up and down keys.
             if isempty(this.LastLimits.y)
                 return;   % nothing drawn yet
             end

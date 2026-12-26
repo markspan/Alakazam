@@ -15,9 +15,8 @@ classdef ReportProseTruthTest < matlab.unittest.TestCase
 %     - The pairwise comparisons were captioned "run only because the effect
 %       they follow up was significant", but the within-subjects and mixed
 %       designs run them unconditionally; only the session design gates them.
-%     - The forest plot labelled every point from a paired, one-sample or
-%       two-group design "Cohen's d / dz", including rows where a rank-based
-%       test was run and the estimate is a rank-biserial r.
+%     - The guide said a rank-based test replaces the t-test when the data are
+%       not normal. Both are reported, always, and the summary has the t-test.
 %     - The circular section's table listed the combination bin among the
 %       conditions, and the combination bin of a circular measure was given a
 %       linear mean and SD, under a sentence saying those are not valid for it.
@@ -86,17 +85,17 @@ classdef ReportProseTruthTest < matlab.unittest.TestCase
                 'The session design runs them only after a significant effect, and should say so.');
         end
 
-        function theForestPlotNamesARankBasedEffect(testCase)
+        function theGuideSaysBothTestsAreReported(testCase)
+        %   The sections run a t-test and its rank-based counterpart every
+        %   time and carry the t-test into the summary; the guide used to say
+        %   the one replaces the other when the data are not normal.
             qmd = generateQuartoReport(ReportFixtures.censusEntries('F-ERP2'), 'x.csv');
-
-            rankRule = strfind(qmd, '"mann_whitney_u") ~ "Rank-biserial r"');
-            dRule = strfind(qmd, '~ "Cohen''s d / dz"');
-            testCase.assertNotEmpty(rankRule, 'A rank-based test must be labelled with its own effect size.');
-            testCase.assertNotEmpty(dRule);
-            testCase.verifyLessThan(rankRule(1), dRule(1), ...
-                'case_when takes the first match, so the rank-based rule must come first.');
-            testCase.verifyFalse(contains(qmd, 'design %in% c("paired_t", "one_sample_vs_0", "indep_t") ~'), ...
-                'Labelling by design alone calls a rank-biserial r a Cohen''s d.');
+            testCase.verifySubstring(qmd, 'are both reported, every time');
+            testCase.verifyFalse(contains(qmd, 'replaces the *t*-test'));
+            testCase.verifyFalse(contains(qmd, 'reported instead'));
+            testCase.verifySubstring(qmd, 'test_id <- "paired_t"');
+            testCase.verifySubstring(qmd, 'Test = "Wilcoxon signed-rank"');
+            testCase.verifyFalse(contains(qmd, 'test_id <- "wilcoxon'), 'The check never becomes the test of record.');
         end
 
         function circularMeasuresGetCircularStatisticsOnly(testCase)

@@ -26,6 +26,7 @@ classdef StatisticsReportRulesTest < matlab.unittest.TestCase
         function addSourceToPath(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
             import matlab.unittest.fixtures.PathFixture
+            testCase.applyFixture(PathFixture(fullfile(root, 'src', 'Transformations')));
             testCase.applyFixture(PathFixture(fullfile(root, 'src', 'Reports')));
             testCase.applyFixture(PathFixture(fullfile(root, 'src', 'Support')));
             testCase.applyFixture(PathFixture(fullfile(root, 'tests')));

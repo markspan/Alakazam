@@ -17,10 +17,9 @@ function mask = IsComboBin(bins)
 %
 %       ordinary = find(~TransTools.IsComboBin(EEG.bindesc));
 %
-%   ONE DEFINITION FOR EVERY CALLER. What makes a bin a combination used to
-%   be spelled out at each place that asked, in four different idioms, some
-%   guarding for a missing field and some not. It is a definition, not a
-%   convenience, so it lives here once; the Deconvolve plugin uses it too.
+%   ONE DEFINITION FOR EVERY CALLER, the Deconvolve plugin included. What
+%   makes a bin a combination is a definition and not a convenience, and a
+%   missing field has to mean the same everywhere.
 %
 %   See also TRANSTOOLS.COMBOORDER, DEFINEBINS, AVERAGE.
     if ~isstruct(bins)

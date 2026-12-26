@@ -138,6 +138,3 @@ function items = implicitChoices(elcFile, datasetLabels)
     catch
     end
 end
-
-% intersectLabels/asCell (src/Support/) and mergeSeedFields (src/Support/)
-% used to be duplicated locally here; see those files.

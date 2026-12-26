@@ -66,8 +66,8 @@ few fields:
 |---|---|
 | `File` | The node's cache file. Always overwritten on load with the path it was actually read from. |
 | `id`, `Call`, `params` | The transformation that produced the node and the options it used: what Recalculate, Apply to All, templates and Export as Code replay. |
-| `DataType` | `TIMEDOMAIN` or `FREQUENCYDOMAIN`. |
-| `DataFormat` | `CONTINUOUS`, `EPOCHED` or `Averaged`. |
+| `DataType` | `TIMEDOMAIN` or `FrequencyDomain` (`REPORT` for a report's node). |
+| `DataFormat` | `CONTINUOUS`, `EPOCHED` or `Averaged`. Write these names as they stand here, and compare them with `strcmpi`: a file from an older version can hold other capitals. |
 | `bindesc` | Bin descriptors written by `DefineBins` (label, script, events, reaction times, trials). |
 | `etc.alz` | Provenance: what a step did that the numbers alone do not show (interpolated cells, rectified channels, which artefact detector rejected which trial, the Deconvolve model). The data-quality report reads it. |
 
@@ -89,7 +89,9 @@ two small records:
   without loading every step in full.
 
 Both are rewritten when missing or older than the node. `persistResultNode`
-writes a node; `loadNodeEEG` reads one. ICA activations (`icaact`) are never
+writes a node; `loadNodeEEG` reads one, and puts the node's own file in
+`EEG.File`: the path stored in the file is that of the computer and folder it
+was made in (`SyncActiveDatasetTest`). ICA activations (`icaact`) are never
 saved: EEGLAB recomputes them, and they doubled the size of every node below
 an ICA step.
 
@@ -263,6 +265,14 @@ subject) reads what it returns. So:
 - **Channels and bins are labels.** Options store labels, resolved against
   the dataset at compute time (`TransTools.LabelsToIdx`), so a stored choice
   replays on a montage in another order, or one lacking a channel.
+  `TransTools.ChannelLabels` gives the names, also where a channel has none.
+- **An average has its bins where epoched data have trials.** An EEGLAB
+  function handed one takes the bins for trials, or only the first of them,
+  so call it through `TransTools.OverBins`, and blank the errors that no
+  longer hold with `TransTools.ForgetErrors`. A step that makes no sense on an
+  average says so with `TransTools.RefuseAverage`.
+- **A break in the recording is an event** (`TransTools.IsBoundary`): nothing
+  is computed across it.
 - **Rejection is `NaN`, never deletion.** A rejected epoch is `NaN` on every
   channel, a rejected channel-epoch on that channel; trials keep their
   places, and Average leaves `NaN` out. A reconstructed cell is recorded with
@@ -527,7 +537,11 @@ node's own menu (`WorkSpaceTree.demoClick`, `alakazam-tree.js` `demoClick`;
 the menu shown takes no clicks, and the item labels are checked against the
 page by `DemoToursTest`). A message a step leaves open gets the arrow on its
 OK (`pointAtMessages`); those messages are `infoDialog` uifigures, since an
-arrow cannot be put into msgbox's older kind of figure. A step's `point` names what the user is to click next:
+arrow cannot be put into msgbox's older kind of figure. Nothing else in `src`
+uses msgbox and its family either: `infoDialog` shows a message, `confirmAction`
+and `chooseAction` ask a question, `askForText` asks for a line of text. An
+export whose parts can fail on their own closes with `leftOutNote`, which names
+them (`ExportLeftOutTest`). A step's `point` names what the user is to click next:
 the OK of the dialog the step opens (pointed at by `TourPointer.watch`), or a
 control in the plot on show. `DemoToursTest` holds every point to a control
 the step's text names in bold. A `[link](https://...)` in a step's text
@@ -585,6 +599,7 @@ scripts. Reports are therefore rendered with every resource inlined.
 | [`ClusterStats.buildDesign`](src/+ClusterStats/buildDesign.m) | Subjects and a contrast to FieldTrip's design matrix; shared by both tests. |
 | [`ClusterStats.runMontecarlo`](src/+ClusterStats/runMontecarlo.m) / [`poolMontecarlo`](src/+ClusterStats/poolMontecarlo.m) | Run the permutation, optionally split across workers, and recombine the split runs into the result one run would give. |
 | [`ClusterStats.tfceStatfun`](src/+ClusterStats/tfceStatfun.m) | A statfun returning the TFCE score, which lets the compiled kernel run inside FieldTrip's public `'max'` correction without patching FieldTrip. |
+| [`TransTools.TemplateHead`](src/Transformations/+TransTools/TemplateHead.m) | FieldTrip's template electrodes, found by name, on its BEM head model, both in mm. Use it wherever a scalp map meets a head model: a dataset's own positions are turned by 90 degrees (`TemplateHeadTest`). |
 | [`TransTools.BuildSourceForwardModel`](src/Transformations/+TransTools/BuildSourceForwardModel.m) | Template head model, electrodes and cortical sheet, cached per channel set and sheet. |
 | [`SourceCache.Key`](src/Transformations/+SourceCache/Key.m), [`Fingerprint`](src/Transformations/+SourceCache/Fingerprint.m), [`Lookup`](src/Transformations/+SourceCache/Lookup.m) | The two checks a stored source estimate must pass before it is reused, and the one lookup both consumers ask through (`SourceCacheTest`). |
 | [`TransTools.BinNoiseCovariance`](src/Transformations/+TransTools/BinNoiseCovariance.m), [`ResolveNoiseModel`](src/Transformations/+TransTools/ResolveNoiseModel.m) | The noise covariance Average stores per bin, read by label; and which noise model an inverse uses (baseline or identity), resolved once for a dataset or a study. |
@@ -616,7 +631,10 @@ Conventions the suite depends on:
 
 - **Each test class sets its own path** in `TestClassSetup` with
   `PathFixture`s. Verify a new test with the plain suite path, never with a
-  hand-added `addpath`; a `PathFixture` adds one folder, not a tree.
+  hand-added `addpath`; a `PathFixture` adds one folder, not a tree. A saved
+  MATLAB path that holds folders of `src` hides a folder that a class forgot.
+  `runAlakazamTests` takes them off the path for the run; before a plain
+  `runtests`, run `restoredefaultpath`, which lasts for the session only.
 - **Never run a second MATLAB while the suite runs.** The render tests shell
   out to Quarto and Rscript, and a competing MATLAB kills that child with an
   error that looks exactly like a real failure.

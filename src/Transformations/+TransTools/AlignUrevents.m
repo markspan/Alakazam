@@ -114,7 +114,7 @@ function EEG = linkEvents(EEG)
         [EEG.event.urevent] = deal([]);
     end
     nEntries = numel(EEG.urevent);
-    unlinked = find(arrayfun(@(e) ~isPointer(e.urevent, nEntries) && ~isBoundary(e), EEG.event));
+    unlinked = find(arrayfun(@(e) ~isPointer(e.urevent, nEntries) && ~TransTools.IsBoundary(e), EEG.event));
     if isempty(unlinked)
         return;
     end
@@ -170,7 +170,7 @@ function latency = originalLatency(events, latency)
         return;
     end
     latencies = latency;
-    for b = find(arrayfun(@isBoundary, events))
+    for b = find(TransTools.IsBoundary(events))
         duration = events(b).duration;
         if isnumeric(duration) && isscalar(duration) && ~isnan(duration)
             after = events(b).latency < latencies;
@@ -220,12 +220,6 @@ end
 
 function tf = isPointer(p, nEntries)
     tf = isnumeric(p) && isscalar(p) && ~isnan(p) && p >= 1 && p <= nEntries;
-end
-
-function tf = isBoundary(event)
-%ISBOUNDARY  EEGLAB's two spellings of a cut, as pop_resample tests them.
-    text = typeText(event);
-    tf = strcmpi(text, 'boundary') || strcmp(text, '-99');
 end
 
 function text = typeText(event)

@@ -3,10 +3,9 @@ function s = blockMatchDiagnosticText()
 %   after its own GRP is built (via the __BLOCKMATCHDIAGNOSTIC__ token),
 %   reporting how many of the dataset's total subjects actually matched
 %   this block's own window/bin filter, and -- crucially -- what raw bin
-%   values actually exist in the data for this window. Discovered the
-%   hard way: a report that renders with every per-channel section
-%   silently skipped ("fewer than 2 subjects") gives no way to tell WHY
-%   without this.
+%   values actually exist in the data for this window. Without it, a report
+%   that renders with every per-channel section silently skipped ("fewer than
+%   2 subjects") gives no way to tell WHY.
 %
 %   Separately reports how many of those MATCHED subjects have at least
 %   one non-missing (non-NA) value anywhere in the block: matching on

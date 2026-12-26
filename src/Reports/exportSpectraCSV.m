@@ -12,13 +12,11 @@ function exportSpectraCSV(entries, targetFile)
 %   drops into the same ggplot workflow with no reshaping.
 %
 %   WHY IT EXISTS. A frequency-tagging report states power, SNR, phase
-%   locking and coherence at named frequencies, and until now showed none
-%   of the spectrum those numbers were read from. That is the same gap the
-%   ERP report had: a tag that is simply absent, a peak sitting one bin
-%   away from where it was measured, an SNR computed against a neighbour
-%   band that is itself contaminated, and a harmonic that is really line
-%   noise all produce numbers that test perfectly well. Every one of them
-%   is obvious on the spectrum and invisible in a table.
+%   locking and coherence at named frequencies. A tag that is simply absent, a
+%   peak sitting one bin away from where it was measured, an SNR computed
+%   against a neighbour band that is itself contaminated, and a harmonic that
+%   is really line noise all produce numbers that test perfectly well. Every
+%   one of them is obvious on the spectrum and invisible in a table.
 %
 %   THINNED ABOVE 100 Hz, and this is the one liberty it takes: a
 %   1000 Hz recording gives thousands of frequency bins per channel per

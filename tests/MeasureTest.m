@@ -9,7 +9,7 @@ classdef MeasureTest < matlab.unittest.TestCase
 %
 %   Run with: runtests('tests/MeasureTest.m').
 %
-%   See also MEASUREDERIVATIONS, MEASURECHANNELSPECS.
+%   See also MEASURE, TRANSTOOLS.MEASURESCORER, MEASURECHANNELSPECS.
 
     methods (TestClassSetup)
         function addSourceToPath(testCase)

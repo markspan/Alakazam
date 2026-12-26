@@ -1,12 +1,8 @@
 function edit(this, varargin)
 %EDIT  "Edit WorkSpace" dialog: Raw/Intermediate/Exports directory fields,
 %   each with a browse ("...") button opening a native folder picker.
-%   uifigure-based (styled to match the main app: header bar in the same
-%   blue as the ribbon's Home tab, uifigure's own default background) --
-%   replaces the old classic uiextras.inputgui, a Java/AWT figure whose
-%   focus handling doesn't mix cleanly with this otherwise all-uifigure
-%   app (see Alakazam.restoreFocus for the same class of issue with
-%   transformations' own classic option dialogs).
+%   uifigure-based and styled to match the main app: header bar in the same
+%   blue as the ribbon's Home tab, uifigure's own default background.
 %
 %   OK applies the three fields to this WorkSpace and calls open();
 %   directories that don't exist are handled there already (created if

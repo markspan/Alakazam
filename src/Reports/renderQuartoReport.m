@@ -72,10 +72,3 @@ function [htmlFile, errorMessage] = renderQuartoReport(qmdFile)
     htmlFile = expectedHtml;
     errorMessage = '';
 end
-
-% NOTE: locateQuartoTools and its helpers used to live here. They moved to
-% src/Support/locateQuartoTools.m when a second consumer appeared: the
-% DefineBins "Syntax..." button needs pandoc, and the copy RStudio bundles
-% sits inside the same quarto folder this already knows how to find. One
-% discovery, two callers -- the alternative was a second, weaker lookup
-% that missed exactly the RStudio case this one was written for.

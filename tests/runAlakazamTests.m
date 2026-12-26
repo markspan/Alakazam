@@ -50,6 +50,11 @@ function results = runAlakazamTests(scope, opts)
 %   the next class, and is listed at the end of the run. A plain runtests()
 %   has no guard, which is why a test that checks a warning also turns it
 %   on for itself (EnabledWarningsFixture).
+%
+%   THE PATH. Folders of src that are on MATLAB's path already, from a saved
+%   path or an open Alakazam, are taken off it for the run and put back
+%   after it. A test class that forgot to add a folder it needs then fails
+%   here too, and not only on another computer.
     arguments
         scope (1, 1) string {mustBeMember(scope, ["quick", "full", "slow"])} = "quick"
         opts.Report (1, 1) logical = false
@@ -60,6 +65,7 @@ function results = runAlakazamTests(scope, opts)
 
     folder = fileparts(mfilename('fullpath'));
     initialiseEEGLab(folder);
+    pathRestorer = takeSourceOffPath(); %#ok<NASGU>
     suite = TestSuite.fromFolder(folder);
 
     switch scope
@@ -85,20 +91,23 @@ function results = runAlakazamTests(scope, opts)
     results = runner.run(suite);
     elapsed = toc(started);
 
-    fprintf('\n=== %s: PASS %d FAIL %d SKIP %d of %d, %s ===\n', ...
-        upper(scope), nnz([results.Passed]), nnz([results.Failed]), ...
-        nnz([results.Incomplete]), numel(results), durationText(elapsed));
-
-    failed = results([results.Failed]);
-    if ~isempty(failed)
-        fprintf('\nfailed:\n');
-        fprintf('  %s\n', failed.Name);
-    end
+    [outcome, skipped] = suiteOutcome(results);
+    fprintf('\n=== %s: %s, %s ===\n', upper(scope), outcome, durationText(elapsed));
+    listNames('failed', results([results.Failed]));
+    listNames('skipped, which is not a pass', results(skipped));
 
     reportWarningLeaks(guard.Leaks);
 
     if opts.Report
         reportSlowest(results);
+    end
+end
+
+% ======================================================================= %
+function listNames(heading, results)
+    if ~isempty(results)
+        fprintf('\n%s:\n', heading);
+        fprintf('  %s\n', results.Name);
     end
 end
 
@@ -180,6 +189,22 @@ function initialiseEEGLab(testFolder)
     if isempty(which('pop_reref'))
         fprintf(['=== EEGLAB is on the path but its subfolders are not, so its ' ...
                  'cases will skip rather than run ===\n']);
+    end
+end
+
+% ======================================================================= %
+function restorer = takeSourceOffPath()
+%TAKESOURCEOFFPATH  Take the folders of Alakazam's source off the path until
+%   RESTORER is cleared: this copy's, and any other copy's, which would stand
+%   in for a missing folder with another version of the code.
+    before = path;
+    restorer = onCleanup(@() path(before));
+    folders = strsplit(before, pathsep);
+    sources = regexp(folders, '^.*[\\/]src(?=[\\/]|$)', 'match', 'once');
+    isSource = cellfun(@(f) ~isempty(f) && isfolder(fullfile(f, '@Alakazam')), sources);
+    if any(isSource)
+        rmpath(folders{isSource});
+        fprintf('=== %d folders of src taken off the path for this run ===\n', nnz(isSource));
     end
 end
 

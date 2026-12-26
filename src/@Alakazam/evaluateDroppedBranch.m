@@ -13,18 +13,12 @@ function nCreated = evaluateDroppedBranch(this, sourceFile, targetNode, targetEE
 %   SpectralMeasure needs single-trial data and so cannot descend from an
 %   Average the way Measure does. Both then live as sibling children in the
 %   SAME child folder (see persistResultNode's own "child folder MUST be
-%   named after the source's own stem" note) -- so replaying past that
-%   point needs to walk into BOTH, not assume exactly one, the way a plain
-%   linear while-loop over "the" next child previously did (that version
-%   picked up every *.mat sibling as a single comma-separated-list argument
-%   to fullfile(), silently building one nonsense concatenated path instead
-%   of visiting each child in turn -- which is what actually broke Apply to
-%   All Raw Files for any branch ending in both an ERP Measure and a
-%   Spectral Measure). Mirrors collectBranchTree's own recursive, fork-
-%   aware walk (used by Save Template), just applying each step immediately
-%   instead of collecting it into a flat list.
+%   named after the source's own stem" note), so replaying past that point
+%   has to visit BOTH, each in its turn. Mirrors collectBranchTree's own
+%   recursive, fork-aware walk (used by Save Template), just applying each
+%   step immediately instead of collecting it into a flat list.
 %
-%   Special case: dropping one AVERAGED dataset onto a matching AVERAGED
+%   Special case: dropping one averaged dataset onto a matching averaged
 %   dataset overlays their plots instead of transforming -- isOverlayableAverage's
 %   own job to recognise (see its header comment for why that is a source-side
 %   .Call check, not a step-position one: it needs to reject Measure et al
@@ -43,7 +37,7 @@ function nCreated = evaluateDroppedBranch(this, sourceFile, targetNode, targetEE
 %   THE SOURCE BRANCH IS READ THROUGH ITS META RECORD, not loaded. All this
 %   needs from each source step is its transformation and settings (see
 %   eegCacheMeta), and loading every step in full to read them cost about
-%   1.7 GB per target on the RIFT chain. Only an AVERAGED source that might be
+%   1.7 GB per target on the RIFT chain. Only an averaged source that might be
 %   overlaid is loaded, since the overlay needs its waveforms.
     targetFile = targetNode.UserData;
     nCreated = 0;
@@ -81,8 +75,8 @@ function nCreated = evaluateDroppedBranch(this, sourceFile, targetNode, targetEE
     % Only an averaged source that lands on an averaged target can be an
     % overlay, so only then is the source loaded, and the test itself is the
     % original one.
-    if strcmpi(sourceMeta.DataFormat, 'AVERAGED') ...
-            && strcmpi(TransTools.FieldOr(targetEEG, 'DataFormat', ''), 'AVERAGED')
+    if strcmpi(sourceMeta.DataFormat, 'Averaged') ...
+            && strcmpi(TransTools.FieldOr(targetEEG, 'DataFormat', ''), 'Averaged')
         sourceLoaded = load(sourceFile, "EEG");
         sourceLoaded.EEG.File = sourceFile;
         if this.isOverlayableAverage(targetEEG, sourceLoaded.EEG)

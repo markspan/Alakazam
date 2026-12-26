@@ -5,8 +5,7 @@ function loadAndPlotNode(this, eventData, sourceTree, action)
 %   (used in its error message if the load fails, e.g. "select this
 %   dataset" / "open this dataset").
 %
-%   Shared by onSelectionChanged and onNodeDoubleClicked, whose bodies
-%   were previously byte-identical apart from that one ACTION string.
+%   Shared by onSelectionChanged and onNodeDoubleClicked.
 %
 %   Also clears any selection the OTHER two trees are still showing (see
 %   deselectOtherTrees), so picking a node in one tree -- most visibly, a

@@ -64,7 +64,7 @@ function r = fitPeakFrequency(data, srate, range, opts)
     fitRange = [max(fitRange(1), 2 / segment), min(fitRange(2), 0.45 * srate)];
     minHeight = log10(getOr(opts, 'minHeight', 1.5));
     threshold = getOr(opts, 'peakThreshold', 2);
-    widthSd = [0.5 12] / 2.355;      % specparam's default peak width limits, FWHM in Hz
+    widthSd = [0.5 12] / 2;          % specparam's default peak_width_limits, which are 2 SD, Hz
 
     if ~(range(1) >= fitRange(1) && range(2) <= fitRange(2))
         error('Alakazam:SpectralMeasure', ['A peak in %g-%g Hz cannot be found in these epochs: ' ...

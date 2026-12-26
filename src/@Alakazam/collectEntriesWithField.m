@@ -15,9 +15,7 @@ function entries = collectEntriesWithField(this, fieldName)
 %
 %   Shared by collectMeasurementEntries (FIELDNAME = "measurements", see
 %   onExportMeasurements/exportMeasurementsCSV) and collectSpectralEntries
-%   (FIELDNAME = "spectralMeasures", see onExportSpectral/
-%   exportSpectralCSV) -- previously two separately-maintained, otherwise
-%   byte-identical copies of this same walk.
+%   (FIELDNAME = "spectralMeasures", see onExportSpectral/exportSpectralCSV).
 %
 %   Checks each node's JSON cache sidecar (readEegCacheInfo) for FIELDNAME
 %   before loading it in full: most nodes in a processing tree are

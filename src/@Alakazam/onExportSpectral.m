@@ -7,8 +7,7 @@ function onExportSpectral(this)
 %   analysis, it asks which to report (chooseAnalysisBranches).
     entries = this.collectSpectralEntries();
     if isempty(entries)
-        % LEGACY-JAVA-GUI: msgbox, see the note near onListEvents.
-        msgbox(['There are no SpectralMeasure results to export yet. Run the ' ...
+        infoDialog(['There are no SpectralMeasure results to export yet. Run the ' ...
             'SpectralMeasure transformation on an epoched dataset first.'], 'Nothing to export');
         return;
     end
@@ -35,14 +34,9 @@ function onExportSpectral(this)
     try
         exportSpectralCSV(entries, targetFile);
     catch err
-        % LEGACY-JAVA-GUI: warndlg, see the note near onListEvents. Plain
-        % warndlg(err.message, ...), not showTransformationError -- that
-        % helper is built for a single-dataset transformation failure (its
-        % text talks about "the selected dataset"), which doesn't fit a
-        % bulk, workspace-wide export with no one dataset involved; matches
-        % onExportMeasurements.m/onExportGrandAverages.m/onExportErpset.m's
-        % own error handling for the same kind of export.
-        warndlg(err.message, 'Could not export Spectral Measures');
+        % The plain message, not showTransformationError: its text is about
+        % "the selected dataset", and an export of the whole workspace has none.
+        infoDialog(err.message, 'Could not export Spectral Measures', 'warning');
         return;
     end
 
@@ -52,6 +46,7 @@ function onExportSpectral(this)
     % behaviour if quarto/R are not on this machine or the render itself
     % fails (see that function's own comments for the full reasoning).
     reportNote = '';
+    leftOut = {};   % parts of the report that failed, each "what: why"
     try
         [~, stem] = fileparts(fileName);
         reportsDir = this.Workspace.reportsDirectory();
@@ -90,8 +85,9 @@ function onExportSpectral(this)
         try
             spectraCsvName = [stem '_' stampTxt '_spectra.csv'];
             exportSpectraCSV(entries, fullfile(reportsDir, spectraCsvName));
-        catch
+        catch err
             spectraCsvName = '';
+            leftOut{end + 1} = ['the spectra: ' err.message];
         end
 
         % The time-resolved coherence, when the workspace holds any
@@ -120,7 +116,8 @@ function onExportSpectral(this)
                     'Map', [mapName mapExt], 'Reference', [refName refExt], ...
                     'Channels', {named});
             end
-        catch
+        catch err
+            leftOut{end + 1} = ['the coherence over time: ' err.message];
             coherenceCsvs = struct('Trace', '', 'Map', '', 'Reference', '', 'Channels', {{}});
         end
 
@@ -149,6 +146,7 @@ function onExportSpectral(this)
         reportNote = sprintf('\n\n(Could not generate the companion Quarto report: %s)', ME.message);
     end
 
-    msgbox(sprintf('Exported %d dataset(s) to %s%s', numel(entries), targetFile, reportNote), ...
+    infoDialog(sprintf('Exported %d dataset(s) to %s%s%s', numel(entries), targetFile, reportNote, ...
+        leftOutNote(leftOut)), ...
         'Export complete');
 end

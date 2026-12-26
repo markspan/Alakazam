@@ -38,9 +38,9 @@ function [EEG, options] = AutoReject(input, varargin)
 %   the chosen kappa and rho and the loss grid they were chosen from, and
 %   which epochs were examined, rejected and repaired.
 %
-%   TOOLBOX OR OWN CODE. Autoreject exists only as a Python package, so it is
-%   implemented here, with the departures listed above; the repairs use
-%   EEGLAB's eeg_interp. AutoRejectTest checks the threshold search against a
+%   TOOLBOX OR OWN CODE. The authors of autoreject publish it as a Python
+%   package, so it is implemented here, with the departures listed above; the
+%   repairs use EEGLAB's eeg_interp. AutoRejectTest checks the threshold search against a
 %   literal evaluation of autoreject's cross-validation criterion, and its
 %   consensus rules.
 %

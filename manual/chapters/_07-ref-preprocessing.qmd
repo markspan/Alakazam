@@ -155,9 +155,11 @@ Detection therefore has three stages:
 Not recalculable: the dialog opens on the dataset's own signal.
 
 **Toolbox or own code.** EEGLAB's `pop_chanevent` turns a channel's
-threshold crossings into events. Finding onsets at the foot or at half
-height, pairing each with the trigger that caused it, and measuring the
-delay and its spread have no toolbox equivalent, so they are Alakazam's.
+threshold crossings into events, and the Signal Processing Toolbox's
+`midcross` finds where a signal with two levels crosses half height. What
+neither does is Alakazam's: smoothing away the screen's flicker, refusing a
+channel without two clear light levels, finding onsets at the foot, pairing
+each with the trigger that caused it, and measuring the delay and its spread.
 
 ## Eye tracking {#sec-tr-eyetracking}
 
@@ -458,6 +460,12 @@ channel that is missing in a trial enters the average every channel subtracts.
 So a channel rejected in one trial leaves that trial blank on every channel. That
 is EEGLAB's behaviour and is kept; re-referencing before rejecting avoids it.
 
+**On an average** every bin is re-referenced. The standard error and the aSME of
+each channel that changed become unknown: the error of a difference between two
+channels depends on how they vary together over the trials, which an average no
+longer holds. Re-reference before Average to have them. The noise covariance, which
+does hold it, is re-referenced along.
+
 ## Interpolate {#sec-tr-interpolate}
 
 *Tools > 1. Preprocessing > Interpolate · continuous or epoched → the same ·
@@ -482,6 +490,10 @@ channel carries no information of its own, which reduces the rank of the
 data by one per channel: take this into account before ICA, and do not count
 an interpolated channel as an independent observation in a statistical test.
 
+On an average the channel is rebuilt in every bin, and its standard error and
+aSME become unknown, for the reason given under ReRef (@sec-tr-reref). Those of
+the other channels stay.
+
 ## SelectData {#sec-tr-selectdata}
 
 *Tools > 1. Preprocessing > SelectData · continuous or epoched → the same ·
@@ -504,6 +516,9 @@ with EEGLAB's `pop_select`. Each of the four can be set to **Keep**,
 
 Selecting trials by index is tied to one recording's trial order; to select
 trials by condition, use bins (@sec-tr-definebins).
+
+On an average, channels, time and samples are selected in every bin. An average
+has no trials left to select, so **Trials** is switched off there.
 
 ## Derive Channels {#sec-tr-derivechannels}
 

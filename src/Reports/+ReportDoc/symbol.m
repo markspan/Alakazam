@@ -8,15 +8,13 @@ function s = symbol(name)
 %   so a generator writes sprintf('%s = .05', ReportDoc.symbol('alpha'))
 %   and the reader sees the letter, in any viewer, with nothing to render.
 %
-%   NOT TEX MATH, and that is the whole point of this function. The reports
-%   used to write $\alpha$. Pandoc turns that into \(\alpha\) inside a
-%   <span class="math">, and leaves drawing the letter to MathJax, a script
-%   the page fetches from the web when it opens. The app's own report viewer
-%   does not run it (MATLAB serves the page under a Content-Security-Policy
-%   that refuses it), and neither does a reader who is offline, so both saw
-%   the delimiters as text: "significance at \(\alpha\) = .05". The escaping
-%   in the generator had been fixed twice by then, correctly both times,
-%   which is how a symptom in the viewer passed for a bug in the string.
+%   NOT TEX MATH, and that is the whole point of this function. Pandoc turns
+%   $\alpha$ into \(\alpha\) inside a <span class="math">, and leaves drawing
+%   the letter to MathJax, a script the page fetches from the web when it
+%   opens. The app's own report viewer does not run it (MATLAB serves the
+%   page under a Content-Security-Policy that refuses it), and neither does a
+%   reader who is offline, so both would see the delimiters as text:
+%   "significance at \(\alpha\) = .05".
 %
 %   Plain Unicode needs no script, survives the conversion to Word as
 %   ordinary text rather than as an equation object, and is what APA style

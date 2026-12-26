@@ -14,9 +14,10 @@ classdef SourceClusterStatsTest < matlab.unittest.TestCase
 %                          comparable footing in a vertex-wise test
 %
 %   Those, and the adjacency, are checkable without FieldTrip and run in
-%   milliseconds. The one end-to-end test is tagged 'Slow': it inverts real
-%   subjects onto FieldTrip's real template sheet and permutes, which is
-%   tens of seconds even with the sample count cut right down.
+%   milliseconds. The end-to-end tests are tagged 'Slow': they invert
+%   subjects onto FieldTrip's real template sheet and permute. One uses
+%   synthetic averages, so it runs wherever FieldTrip is installed; the other
+%   needs recordings that are not part of the repository.
 %
 %   Run with: runtests('tests/SourceClusterStatsTest.m').
 
@@ -178,6 +179,7 @@ classdef SourceClusterStatsTest < matlab.unittest.TestCase
         %   not the p-values, which a two-subject fixture cannot support and
         %   which would be a meaningless thing to pin anyway.
             FieldTripFixtures.require(testCase);
+            testCase.assumeTrue(~isempty(which('readlocs')), 'EEGLAB is not on the path.');
             files = testCase.realSubjectAverages();
             testCase.assumeNotEmpty(files, ...
                 'The BCN2025 cached averages are not present in this checkout.');
@@ -199,6 +201,32 @@ classdef SourceClusterStatsTest < matlab.unittest.TestCase
             testCase.verifyEqual(summary.nSubjects, numel(files));
             testCase.verifyNotEmpty(summary.sourcemodel.tri);
         end
+
+        function fiveSubjectsGetTheSmallestPTheyCanGet(testCase)
+        %FIVESUBJECTSGETTHESMALLESTPTHEYCANGET  End to end on synthetic
+        %   averages with an effect nobody could miss, by the compiled kernel
+        %   and by FieldTrip's own TFCE. No other of the 32 relabellings
+        %   reaches it, so its p is the observed labelling's own share,
+        %   twice over for the two tails: .0625, not 0, and not significant.
+        %   One subject has a photodiode channel the others lack, which is
+        %   no difference in montage.
+            FieldTripFixtures.require(testCase);
+            testCase.assumeTrue(~isempty(which('readlocs')), 'EEGLAB is not on the path.');
+            files = testCase.syntheticAverages(5);
+            for accelerate = [true, false]
+                summary = FieldTripFixtures.quietly(@() SourceClusterStats(files, ...
+                    struct('mode', 'vsZero', 'bin', 'A'), ...
+                    struct('SourceSpace', 5124, 'TimeWindow', [100 140], 'ResampleHz', [], ...
+                           'Accelerate', accelerate)));
+                route = sprintf('Accelerate = %d', accelerate);
+                testCase.verifySize(summary.stat.stat, [numel(summary.vertexLabels), numel(summary.times)], route);
+                testCase.verifyEqual(min(summary.stat.prob, [], 'all'), 2 / 32, 'AbsTol', 1e-12, route);
+                testCase.verifyFalse(any(summary.stat.mask, 'all'), route);
+                testCase.verifyFalse(any([summary.clusters.significant]), route);
+                testCase.verifyEqual(summary.resolution.smallestP, 2 / 32, route);
+                testCase.verifyEqual(summary.nSubjects, 5, route);
+            end
+        end
     end
 
     methods (Test)
@@ -206,55 +234,22 @@ classdef SourceClusterStatsTest < matlab.unittest.TestCase
         %REFUSESSUBJECTSWHOSESCALPMONTAGESDIFFER  A group source analysis
         %   needs one source space, so differing montages are refused rather
         %   than silently intersected, and the error has to be actionable.
-        %
-        %   THE NEGATIVE CASE IS COVERED BY theWholePipelineRunsOnRealSubjects,
-        %   not by an assertion here. That test runs on a real pair which
-        %   differs by a photodiode channel, and it passes only because the
-        %   comparison counts electrodes the template can position and
-        %   ignores everything else. Were auxiliary channels compared, it
-        %   would fail: a genuine test of the same property, and a far
-        %   cheaper one than running a whole analysis to prove a negative.
+        %   That a channel the template cannot position is no difference is in
+        %   fiveSubjectsGetTheSmallestPTheyCanGet.
             FieldTripFixtures.require(testCase);
-            files = testCase.realSubjectAverages();
-            testCase.assumeNotEmpty(files, 'Needs the cached BCN2025 averages.');
-
-            folder = testCase.applyFixture( ...
-                matlab.unittest.fixtures.TemporaryFolderFixture()).Folder;
-
-            copies = cell(1, 2);
-            for k = 1:2
-                loaded = load(files{k}, 'EEG');
-                if k == 2
-                    % Drop a real scalp electrode: Cz if present, else the
-                    % first one the template positions.
-                    labels = lower({loaded.EEG.chanlocs.labels});
-                    drop = find(strcmp(labels, 'cz'), 1);
-                    if isempty(drop)
-                        [~, hasPos] = TransTools.TemplateScalpLocs( ...
-                            loaded.EEG.chanlocs, TransTools.Template1005File());
-                        drop = find(hasPos, 1);
-                    end
-                    keep = true(1, numel(loaded.EEG.chanlocs));
-                    keep(drop) = false;
-                    loaded.EEG.chanlocs = loaded.EEG.chanlocs(keep);
-                    loaded.EEG.data = loaded.EEG.data(keep, :, :);
-                    loaded.EEG.nbchan = nnz(keep);
-                end
-                copies{k} = fullfile(folder, sprintf('Average_subject%d.mat', k));
-                EEG = loaded.EEG; %#ok<NASGU>
-                save(copies{k}, 'EEG', '-v7.3');
-            end
-
-            L = load(copies{1}, 'EEG');
-            bins = {L.EEG.bindesc.label};
-            testCase.assumeGreaterThanOrEqual(numel(bins), 2, 'Needs two bins.');
-            contrast = struct('mode', 'paired', 'binA', bins{1}, 'binB', bins{2});
+            testCase.assumeTrue(~isempty(which('readlocs')), 'EEGLAB is not on the path.');
+            files = testCase.syntheticAverages(2);
+            loaded = load(files{2}, 'EEG');
+            EEG = loaded.EEG;
+            keep = ~strcmp({EEG.chanlocs.labels}, 'Cz');
+            EEG.chanlocs = EEG.chanlocs(keep);
+            EEG.data = EEG.data(keep, :, :);
+            EEG.nbchan = nnz(keep);
+            save(files{2}, 'EEG');
 
             % errorFrom, not verifyError: verifyError returns nothing, and
             % the message is the thing under test here, not just the id.
-            err = testCase.errorFrom(@() SourceClusterStats(copies, contrast, ...
-                struct('TimeWindow', [200, 400], 'ResampleHz', 100, ...
-                       'numrandomization', 10)));
+            err = testCase.errorFrom(@() SourceClusterStats(files, struct('mode', 'vsZero', 'bin', 'A'), struct()));
             testCase.verifyEqual(err.identifier, 'Alakazam:SourceClusterStats');
 
             testCase.verifySubstring(err.message, 'not all on the same montage', ...
@@ -280,6 +275,33 @@ classdef SourceClusterStatsTest < matlab.unittest.TestCase
             [x, y, z] = sphere(10);
             p = unique([x(:), y(:), z(:)], 'rows');
             s = struct('pos', p, 'tri', convhull(p(:, 1), p(:, 2), p(:, 3)));
+        end
+
+        function files = syntheticAverages(testCase, n)
+        %SYNTHETICAVERAGES  N averages on 20 electrodes, with one topography
+        %   of some 10 uV from 100 to 200 ms, the same in everyone, in noise
+        %   of 0.1 uV. The first has a photodiode channel besides.
+            folder = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture()).Folder;
+            stream = RandStream('twister', 'Seed', 4);
+            labels = {'Fp1', 'Fp2', 'F7', 'F3', 'Fz', 'F4', 'F8', 'T7', 'C3', 'Cz', ...
+                'C4', 'T8', 'P7', 'P3', 'Pz', 'P4', 'P8', 'O1', 'Oz', 'O2'};
+            times = -100:10:300;
+            effect = 10 * randn(stream, numel(labels), 1) * (times >= 100 & times <= 200);
+            files = cell(1, n);
+            for k = 1:n
+                data = effect + 0.1 * randn(stream, size(effect));
+                names = labels;
+                if k == 1
+                    names{end + 1} = 'Photodiode'; %#ok<AGROW>
+                    data(end + 1, :) = 5000; %#ok<AGROW>
+                end
+                EEG = struct('data', data, 'chanlocs', struct('labels', names), 'times', times, ...
+                    'srate', 100, 'nbchan', numel(names), 'trials', 1, 'pnts', numel(times), ...
+                    'DataFormat', 'Averaged', 'id', 'Average', 'setname', sprintf('s%d', k), ...
+                    'bindesc', struct('index', 1, 'label', 'A', 'combo', [], 'n', 40));
+                files{k} = fullfile(folder, sprintf('s%d.mat', k));
+                save(files{k}, 'EEG');
+            end
         end
 
         function files = realSubjectAverages(~)

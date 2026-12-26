@@ -8,12 +8,11 @@ function EnsureGiftiReader()
 %   ft_hastoolbox still believes it is loaded and never re-adds it, and the
 %   next read fails with a bare "Undefined function 'gifti'".
 %
-%   THAT IS NOT HYPOTHETICAL, and it has now bitten twice. matlab.unittest's
-%   PathFixture restores the path when a test class tears down, so a class
-%   that reads a template surface leaves the NEXT class unable to read the
-%   same file it had just read successfully. The failure appears in innocent
-%   code, in a different file, and only when the classes run in a particular
-%   order, which is the worst combination to debug from.
+%   THAT IS NOT HYPOTHETICAL. matlab.unittest's PathFixture restores the path
+%   when a test class tears down, so a class that reads a template surface
+%   leaves the NEXT class unable to read the same file. The failure appears in
+%   innocent code, in a different file, and only when the classes run in a
+%   particular order, which is the worst combination to debug from.
 %
 %   Checking costs one which() and makes any caller independent of
 %   FieldTrip's own path bookkeeping. Every place that reads a template

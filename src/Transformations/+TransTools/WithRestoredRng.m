@@ -19,11 +19,10 @@ function varargout = WithRestoredRng(fn)
 %   failure points at ICA, because by then the ICA has long finished and
 %   succeeded.
 %
-%   This was found when a new test that runs a real decomposition caused
-%   fifty-two unrelated tests to fail in the same process, in files that had
-%   nothing to do with ICA. In a test run the damage is visible; in a
-%   working session, where a user might run ICA and then a cluster test, it
-%   would surface as an inexplicable error from an unrelated feature.
+%   In a test run that shows: one test that runs a real decomposition can fail
+%   fifty others that have nothing to do with ICA. In a working session, where
+%   a user might run ICA and then a cluster test, it would surface as an
+%   inexplicable error from an unrelated feature.
 %
 %   rng('default') is what leaves legacy mode; the saved state is then
 %   restored on top of it, so the caller's own reproducibility is preserved

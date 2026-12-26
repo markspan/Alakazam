@@ -9,11 +9,10 @@ function settings = TransformOptionsDialog(varargin)
 %           {'Start'; 'Start'}, stored.Start, ...
 %           {'Stop'; 'Stop'}, stored.Stop);
 %
-%   The arguments mirror uiextras.settingsdlg's, which this replaced (a
-%   classic Java/AWT dialog, see migration.md): 'title' and 'Description'
-%   set the header, 'separator' inserts a section heading, and every other
-%   argument is a {label; fieldname} pair (or a bare fieldname) followed by
-%   the field's default. OK returns a struct with one field per fieldname.
+%   'title' and 'Description' set the header, 'separator' inserts a section
+%   heading, and every other argument is a {label; fieldname} pair (or a
+%   bare fieldname) followed by the field's default, as in the settingsdlg of
+%   the File Exchange. OK returns a struct with one field per fieldname.
 %
 %   WHAT A DEFAULT CAN BE. A plain value makes the field its kind implies,
 %   as it always has: a cellstr a drop-down (its first entry chosen), a
@@ -34,10 +33,9 @@ function settings = TransformOptionsDialog(varargin)
 %     DialogFields.Plot       a preview redrawn from the current values
 %
 %   and any field takes 'EnabledWhen', @(values) ..., which greys it out
-%   while the other fields' values say it does not apply. These are what
-%   used to push a transformation into writing a dialog of its own; with
-%   them the generated one goes further before that escape hatch is needed,
-%   and a new kind of field is a class in the package, not a change here.
+%   while the other fields' values say it does not apply. With these, few
+%   transformations need a dialog of their own, and a new kind of field is a
+%   class in the package, not a change here.
 %
 %   THE MANUAL. A ? in the title bar opens the step's manual in the web
 %   browser: the step TransTools.invoke is running (TransTools.CurrentTool,
@@ -51,10 +49,9 @@ function settings = TransformOptionsDialog(varargin)
 %
 %   Cancelling (or closing the window) returns SETTINGS = [] (empty). This
 %   deliberately does NOT match settingsdlg's own contract, which returned
-%   the defaults on Cancel, indistinguishable from pressing OK: clicking
-%   Cancel on Baseline's options used to run Baseline with its defaults and
-%   add a node nobody asked for. Every call site MUST check
-%   `if isempty(settings) ... end` and abort.
+%   the defaults on Cancel, indistinguishable from pressing OK: a cancelled
+%   step would then run with its defaults and add a node nobody asked for.
+%   Every call site MUST check `if isempty(settings) ... end` and abort.
 %
 %   See also DIALOGFIELDS.FIELD, DIALOGFIELDS.FROMDEFAULT, MULTISELECTFIELD,
 %   SETTINGSDIALOG (the application's own settings, schema-driven).

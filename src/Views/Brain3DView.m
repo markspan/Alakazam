@@ -39,11 +39,12 @@ classdef Brain3DView < AlakazamView
 %       Every source-mode redraw titles the axes with a one-line fit
 %       readout ("Fit: NN% variance explained", see fitVarianceLabel),
 %       backed by TransTools.InverseSolution's own INFO.ResidualVariance.
-%       This is comparable across all three methods (unlike their colour
-%       scales), but it is a check on the FORWARD MODEL/registration, not
-%       on anatomical accuracy -- a good fit does not mean any one
-%       vertex's activity is correctly localized, only that SOME current
-%       distribution close to this one explains the scalp data well.
+%       It is comparable between dSPM and eLORETA (unlike their colour
+%       scales; sLORETA's standardized values have no such readout), but
+%       it is a check on the FORWARD MODEL/registration, not on anatomical
+%       accuracy -- a good fit does not mean any one vertex's activity is
+%       correctly localized, only that SOME current distribution close to
+%       this one explains the scalp data well.
 %
 %   The 3D-mesh sibling of ScalpDistributionView: same shared resolution
 %   (TransTools.ResolveScalpDistribution, via the Brain3D transformation
@@ -207,18 +208,14 @@ classdef Brain3DView < AlakazamView
             % TransTools.AddSharedColorbar for why not attached directly to
             % Axes, and for why its handle is kept (rebuildColorbar swaps
             % its scale/label between the two Projection modes). Built
-            % AFTER the first redraw() above, not before: reverted back to
-            % this order after a real, reported regression (the colorbar
-            % rendering noticeably smaller) when it was briefly moved
-            % before redraw() for cross-file ordering consistency -- a
-            % hidden axes created before anything else in the tab forces a
-            % layout pass appears to get sized against a stale/placeholder
-            % container, the same kind of "not yet actually placed" quirk
-            % AlakazamPlotter.m's own comment documents for a freshly
-            % constructed uiaxes' reported pixel width. Not fully root-
-            % caused (no live MATLAB session to confirm the exact
-            % mechanism) -- if this regresses again, suspect this ordering
-            % first.
+            % AFTER the first redraw() above, not before: a hidden axes
+            % created before anything else in the tab forces a layout pass
+            % appears to get sized against a placeholder container, and the
+            % colorbar then renders noticeably smaller. It is the same kind
+            % of "not yet actually placed" quirk AlakazamPlotter.m's own
+            % comment documents for a freshly constructed uiaxes' reported
+            % pixel width. The exact mechanism is not known: if the colorbar
+            % comes out small, suspect this ordering first.
             this.ColorbarAxes = TransTools.AddSharedColorbar(this.Grid, axRow, 2, ...
                 TransTools.DivergingColormap(), [-eeg.ScalpMapLimit, eeg.ScalpMapLimit], "Amplitude (\muV)");
         end
@@ -281,12 +278,6 @@ classdef Brain3DView < AlakazamView
         function key = storedEstimateKey(this, method, signed, noiseModel)
         %STOREDESTIMATEKEY  What this view would need a stored estimate to be.
         %
-        %   The window and rate are deliberately EMPTY. This view scrubs the
-        %   whole epoch at its own sample rate, so only an estimate stored
-        %   over all of it can serve; one windowed for a cluster test is a
-        %   different fit, and asking for it here would be asking for the
-        %   wrong thing rather than for less of the right thing.
-        %
         %   RegParam is TransTools.InverseSolution's own default because this
         %   view does not expose regularisation. If it ever does, this has to
         %   follow, or the view would silently accept estimates made at a
@@ -299,18 +290,15 @@ classdef Brain3DView < AlakazamView
             % THE RESOLVED LABELS, not the dataset's own. The stored
             % estimate's key records the channels BuildSourceForwardModel
             % actually resolved against the 10-5 template, which is a subset
-            % in a different order from what the dataset offered. Building
-            % this key from the dataset's labels instead meant it could
-            % never match anything, and the reuse path was simply dead.
+            % in a different order from what the dataset offered. A key of
+            % the dataset's labels would never match anything.
             key = SourceCache.Key(this.SourceResolvedLabels, struct( ...
                 'SourceSpace', size(this.SourceModel.pos, 1), ...
                 'Method',      method, ...
                 'Orientation', orientation, ...
                 'RegParam',    0.05, ...
                 'NoiseModel',  noiseModel, ...
-                'SNR',         3, ...
-                'TimeWindow',  [], ...
-                'ResampleHz',  []));
+                'SNR',         3));
         end
 
         function onBinChanged(this, binIdx)
@@ -320,10 +308,8 @@ classdef Brain3DView < AlakazamView
         %   ScalpDistributionView's own hook -- the mesh has none.
         %   Source-estimate mode needs recomputing for the new bin (see
         %   ensureSourceReady); if that fails, falls back to Scalp mode
-        %   (via switchToMode, same as onModeChanged's own switch -- see
-        %   its header comment for why that matters here too: without it,
-        %   this fallback used to silently reset the camera to the
-        %   default view, unlike a dropdown-triggered fallback) with a
+        %   (via switchToMode, same as onModeChanged's own switch, so that
+        %   the camera stays where the user turned it) with a
         %   friendly alert rather than leaving Source mode showing a stale
         %   bin's data under the new bin's label.
             this.SelectedBin = binIdx;
@@ -528,11 +514,10 @@ classdef Brain3DView < AlakazamView
             % with it, since those are displayed and recomputing an inverse
             % to recover two strings would defeat the point.
             %
-            % In practice this matches only when the estimate was stored over
-            % the WHOLE epoch at full rate, because that is what this view
-            % scrubs through. A stored estimate windowed for a cluster test
-            % is a different fit and is correctly refused, so the two uses do
-            % not share a node unless the user asked for the wide one.
+            % IT HAS TO HOLD THE WHOLE EPOCH AT THE DATASET'S OWN RATE, which
+            % is what the two empty fields ask for, because redraw indexes it
+            % by the dataset's samples: one stored for a window, or at a lower
+            % rate, would put the map of another moment under the slider.
             %
             % Asked BEFORE the data is reordered and the surface normals are
             % built: both are pure setup for an inverse that may not need to
@@ -549,7 +534,8 @@ classdef Brain3DView < AlakazamView
                 noiseModel = 'baseline';
             end
             [stored, storedInfo] = SourceCache.Lookup(eeg, ...
-                this.binLabelFor(this.SelectedBin), this.storedEstimateKey(method, signed, noiseModel));
+                this.binLabelFor(this.SelectedBin), this.storedEstimateKey(method, signed, noiseModel), ...
+                struct('TimeWindow', [], 'ResampleHz', []));
 
             if ~isempty(stored)
                 this.SourcePower = stored;
@@ -639,8 +625,7 @@ classdef Brain3DView < AlakazamView
         %   (NaN): its filter yields a standardized statistic rather than a
         %   current, so there is nothing to project back through the
         %   leadfield. No title is better than a title reading "Fit: NaN%",
-        %   or worse, the -4403% a real recording produced when this was
-        %   computed for it regardless.
+        %   or "Fit: -4403%", were it computed regardless.
             if isnan(this.SourceResidualVariance)
                 s = '';
                 return;

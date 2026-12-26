@@ -9,10 +9,9 @@ function openOrAsk(this, alert)
 %   filled in; its OK opens the workspace. Nothing is created or changed
 %   before then.
 %
-%   This used to go straight to open(), which made any missing folder it
-%   could: a Raw folder whose data had moved to another disk came back as
-%   a new empty folder, and the tree as an empty tree, with nothing to say
-%   why.
+%   Going straight to open() would make any missing folder it could: a Raw
+%   folder whose data had moved to another disk would come back as a new
+%   empty folder, and the tree as an empty tree, with nothing to say why.
 %
 %   OPENORASK(THIS, ALERT) shows the message with ALERT, called as uialert
 %   is (figure, message, title, name-value pairs with a CloseFcn); the

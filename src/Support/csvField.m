@@ -4,9 +4,6 @@ function field = csvField(value)
 %   arguments into sprintf/fprintf format strings elsewhere, never as
 %   literal format text, so a stray '%' in VALUE (e.g. a percent-labelled
 %   bin name) needs no escaping here.
-%
-%   Previously reimplemented, identically, in exportMeasurementsCSV.m,
-%   exportSpectralCSV.m and exportGrandAveragesCSV.m; consolidated here.
     field = char(string(value));
     if any(field == ',' | field == '"' | field == newline)
         field = ['"' strrep(field, '"', '""') '"'];

@@ -86,8 +86,10 @@ if isfield(input, 'bindesc') && ~isempty(input.bindesc)
     stErr = nan(nchan, npnts, nbin);
     aSME  = nan(nchan, nbin);   % analytic standardized measurement error, per channel/bin
     noiseCov  = nan(nchan, nchan, nbin);
+    binTrials = cell(1, nbin);
     for b = 1:nbin
         idx = TransTools.BinTrials(input, b);
+        binTrials{b} = reshape(idx, 1, []);
         EEG.bindesc(b).n = keptTrials(input.data(:, :, idx));
         if isempty(idx)
             continue;
@@ -100,26 +102,24 @@ if isfield(input, 'bindesc') && ~isempty(input.bindesc)
 
     % Second pass: combination (difference) bins defined in DefineBins with
     % "bin N = bin A - bin B". They have no trials of their own; their average
-    % is the signed sum of the referenced bins' averages, and the standard
-    % error propagates as the root of the summed squared errors. A
-    % combination bin may itself reference another combination bin (a
-    % difference-of-differences, e.g. an interaction effect), so these are
-    % computed in the dependency order TransTools.ComboOrder works out, the
-    % one resolver ComputeErsp and Unfold.fitBins share with this.
+    % is the signed sum of the referenced bins' averages, and its errors
+    % follow from those bins' trials (combinationError). A combination bin may
+    % itself reference another combination bin (a difference of differences,
+    % e.g. an interaction effect), so these are computed in the dependency
+    % order TransTools.ComboOrder works out, the one resolver ComputeErsp and
+    % Unfold.fitBins share with this, and WEIGHTS keeps what each comes down to
+    % in bins that hold trials.
     [steps, unresolved] = TransTools.ComboOrder(input.bindesc);
+    weights = eye(nbin);
     for s = steps
         acc     = zeros(nchan, npnts);
-        varAcc  = zeros(nchan, npnts);
-        smeAcc  = zeros(nchan, 1);
-        covAcc  = zeros(nchan, nchan);
+        weights(s.target, :) = 0;
         nParts = strings(1, numel(s.parts));
         for t = 1:numel(s.parts)
             r      = s.parts(t);
             coeff  = s.coeffs(t);
             acc    = acc    + coeff * data(:, :, r);
-            varAcc = varAcc + (coeff * stErr(:, :, r)).^2;
-            smeAcc = smeAcc + (coeff * aSME(:, r)).^2;
-            covAcc = covAcc + coeff^2 * noiseCov(:, :, r);   % independent trials
+            weights(s.target, :) = weights(s.target, :) + coeff * weights(r, :);
             if coeff < 0;         sign = "-";
             elseif t == 1;        sign = "";
             else;                 sign = "+";
@@ -127,9 +127,11 @@ if isfield(input, 'bindesc') && ~isempty(input.bindesc)
             nParts(t) = sign + string(EEG.bindesc(r).n);
         end
         data(:, :, s.target)  = acc;
-        stErr(:, :, s.target) = sqrt(varAcc);
-        aSME(:, s.target)     = sqrt(smeAcc);
-        noiseCov(:, :, s.target) = covAcc;
+        used = find(weights(s.target, :));
+        w = weights(s.target, used);
+        [stErr(:, :, s.target), aSME(:, s.target), share] = combinationError( ...
+            input.data, binTrials(used), w, stErr(:, :, used), aSME(:, used));
+        noiseCov(:, :, s.target) = trialCov * share;
         % A combination bin has no trials of its own; report the
         % constituent bins' (signed) trial counts, e.g. "68-74", or, for
         % a nested combination, another such string, rather than the
@@ -216,9 +218,8 @@ function n = keptTrials(trials)
 %KEPTTRIALS  How many trials of a bin went into its average: those not
 %   rejected as a whole epoch (every sample NaN). This is the count the
 %   legend shows, averagedToErpset exports as ERPLAB's accepted trials, and
-%   a weighted grand average weights by; it used to count the rejected
-%   trials too. A trial rejected on some channels only still counts, since
-%   the other channels' averages include it.
+%   a weighted grand average weights by. A trial rejected on some channels
+%   only still counts, since the other channels' averages include it.
     if isempty(trials)
         n = 0;
         return;
@@ -240,6 +241,58 @@ function se = standardError(trials)
     n = sum(~isnan(trials), 3);
     se = std(trials, 0, 3, 'omitnan') ./ sqrt(n);
     se(n < 2) = NaN;
+end
+
+function [se, sme, share] = combinationError(trials, binTrials, w, stErr, aSME)
+%COMBINATIONERROR  The errors of a weighted sum of bins' averages.
+%
+%   [SE, SME, SHARE] = combinationError(TRIALS, BINTRIALS, W, STERR, ASME), for
+%   bins holding the trials BINTRIALS{k} of TRIALS, with weights W and their
+%   own errors STERR and ASME, returns the standard error, the aSME, and the
+%   factor that turns the noise covariance of one trial into that of the sum.
+%
+%   WITH DIFFERENT TRIALS IN EACH BIN the averages are independent and the
+%   squared errors add up. A trial in several of the bins moves all of their
+%   averages together, so what it adds to the sum is counted per trial
+%   instead: SE^2 = sum over trials of (sum_k w_k r_ik / sqrt(n_k (n_k - 1)))^2,
+%   r_ik being trial i's distance from the average of bin k. That is the first
+%   rule where no trial is shared, and 0 for a bin less itself.
+    kept = cellfun(@(idx) keptTrials(trials(:, :, idx)), binTrials);
+    perTrial = zeros(1, size(trials, 3));
+    timesUsed = zeros(1, size(trials, 3));
+    for k = 1:numel(w)
+        idx = binTrials{k};
+        inAverage = idx(reshape(any(~isnan(trials(:, :, idx)), [1 2]), 1, []));
+        perTrial(inAverage) = perTrial(inAverage) + w(k) / max(kept(k), 1);
+        timesUsed(idx) = timesUsed(idx) + 1;
+    end
+    share = sum(perTrial .^ 2);
+
+    if all(timesUsed <= 1)
+        se  = sqrt(sum(reshape(w, 1, 1, []) .^ 2 .* stErr .^ 2, 3));
+        sme = sqrt(sum(reshape(w, 1, []) .^ 2 .* aSME .^ 2, 2));
+        return;
+    end
+    se  = summedError(trials, binTrials, w);
+    sme = summedError(mean(trials, 2, 'omitnan'), binTrials, w);
+end
+
+function se = summedError(values, binTrials, w)
+%SUMMEDERROR  combinationError's second rule, for VALUES (channels x samples x
+%   trials). A rejected value (NaN) is not in the average, so it adds nothing.
+%   Unknown (NaN) where a bin has fewer than two values, as standardError.
+    distance = zeros(size(values));
+    tooFew = false(size(values, 1), size(values, 2));
+    for k = 1:numel(w)
+        x = values(:, :, binTrials{k});
+        n = sum(~isnan(x), 3);
+        r = (x - mean(x, 3, 'omitnan')) ./ sqrt(n .* max(n - 1, 1));
+        r(isnan(r)) = 0;
+        distance(:, :, binTrials{k}) = distance(:, :, binTrials{k}) + w(k) * r;
+        tooFew = tooFew | n < 2;
+    end
+    se = sqrt(sum(abs(distance) .^ 2, 3));      % abs: a complex spectrum is averaged too
+    se(tooFew) = NaN;
 end
 
 function sme = windowedSME(trials)

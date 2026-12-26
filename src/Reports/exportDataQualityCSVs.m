@@ -54,7 +54,7 @@ function writeBlinkCsv(file, entries)
 %   could be assessed, and how many hold a blink.
     fid = openOrThrow(file);
     closeFile = onCleanup(@() fclose(fid));
-    fprintf(fid, 'dataset,group,session,bin,source,n_trials,n_assessed,n_blinks,pct_blinks\n');
+    fprintf(fid, 'dataset,group,session,bin,source,corrected,n_trials,n_assessed,n_blinks,pct_blinks\n');
     for e = 1:numel(entries)
         entry = entries(e);
         if ~isfield(entry.quality, 'blinks')
@@ -62,9 +62,10 @@ function writeBlinkCsv(file, entries)
         end
         rows = entry.quality.blinks;
         for r = 1:numel(rows)
-            fprintf(fid, '%s,%s,%s,%s,%s,%s,%s,%s,%s\n', ...
+            fprintf(fid, '%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n', ...
                 csvField(entry.subject), csvField(entry.group), csvField(entry.session), ...
-                csvField(rows(r).bin), csvField(rows(r).source), num(rows(r).n_trials), ...
+                csvField(rows(r).bin), csvField(rows(r).source), csvField(rows(r).corrected), ...
+                num(rows(r).n_trials), ...
                 num(rows(r).n_assessed), num(rows(r).n_blinks), num(rows(r).pct_blinks));
         end
     end

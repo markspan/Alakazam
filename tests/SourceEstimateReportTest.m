@@ -28,6 +28,8 @@ classdef (TestTags = {'Slow'}) SourceEstimateReportTest < matlab.unittest.TestCa
         function addSourceToPath(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
+                fullfile(root, 'src', 'Support')));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(root, 'src', 'Transformations')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture( ...
                 fullfile(root, 'src', 'Reports')));
@@ -51,7 +53,7 @@ classdef (TestTags = {'Slow'}) SourceEstimateReportTest < matlab.unittest.TestCa
         %   print "NaN%", which reads as a failed computation.
             assets = SourceEstimateReportTest.emptyAssets();
             assets(1) = struct('BinLabel', 'Target', 'Method', 'sloreta', ...
-                'MethodLabel', 'sLORETA (standardized)', 'ImagePath', 'images/x.png', ...
+                'MethodLabel', 'sLORETA (standardised)', 'ImagePath', 'images/x.png', ...
                 'ResidualVariance', NaN, 'InstantMs', 200);
 
             text = ReportSections.sourceEstimateSection(assets);
@@ -68,7 +70,7 @@ classdef (TestTags = {'Slow'}) SourceEstimateReportTest < matlab.unittest.TestCa
             testCase.verifySubstring(text, '## Source Estimate (Exploratory)');
             testCase.verifySubstring(text, '### Target');
             testCase.verifySubstring(text, '### Standard');
-            testCase.verifySubstring(text, 'dSPM (noise-normalized)');
+            testCase.verifySubstring(text, 'dSPM (noise-normalised)');
             testCase.verifySubstring(text, 'eLORETA (source amplitude)');
             % ResidualVariance 0.09 -> 91% variance explained, 0.30 -> 70%.
             testCase.verifySubstring(text, '91%');
@@ -95,7 +97,7 @@ classdef (TestTags = {'Slow'}) SourceEstimateReportTest < matlab.unittest.TestCa
         %   exists to prevent everywhere else in this package.
             assets = SourceEstimateReportTest.emptyAssets();
             assets(1) = struct('BinLabel', 'A [vs] B', 'Method', 'mne', ...
-                'MethodLabel', 'dSPM (noise-normalized)', 'ImagePath', 'images/x.png', ...
+                'MethodLabel', 'dSPM (noise-normalised)', 'ImagePath', 'images/x.png', ...
                 'ResidualVariance', 0.1, 'InstantMs', 200);
             text = ReportSections.sourceEstimateSection(assets);
             testCase.verifySubstring(text, 'A \[vs\] B');
@@ -125,7 +127,7 @@ classdef (TestTags = {'Slow'}) SourceEstimateReportTest < matlab.unittest.TestCa
             qmd = generateQuartoReport(entries, 'x.csv', assets);
 
             testCase.verifySubstring(qmd, '## Source Estimate (Exploratory)');
-            testCase.verifySubstring(qmd, 'dSPM (noise-normalized)');
+            testCase.verifySubstring(qmd, 'dSPM (noise-normalised)');
             % Appended AFTER the statistical summary, not interleaved with
             % it -- see generateQuartoReport's own comment for why.
             summaryPos = strfind(qmd, '## Summary Across All Tests');
@@ -234,7 +236,7 @@ classdef (TestTags = {'Slow'}) SourceEstimateReportTest < matlab.unittest.TestCa
             assets = struct( ...
                 'BinLabel',         {'Target',                      'Target',                        'Standard',                     'Standard'}, ...
                 'Method',           {'mne',                         'eloreta',                        'mne',                          'eloreta'}, ...
-                'MethodLabel',      {'dSPM (noise-normalized)',     'eLORETA (source amplitude)',     'dSPM (noise-normalized)',      'eLORETA (source amplitude)'}, ...
+                'MethodLabel',      {'dSPM (noise-normalised)',     'eLORETA (source amplitude)',     'dSPM (noise-normalised)',      'eLORETA (source amplitude)'}, ...
                 'ImagePath',        {'images/source_bin1_mne.png',  'images/source_bin1_eloreta.png', 'images/source_bin2_mne.png',   'images/source_bin2_eloreta.png'}, ...
                 'ResidualVariance', {0.09,                          0.20,                              0.30,                          0.25}, ...
                 'InstantMs',        {180,                           180,                               110,                           110});

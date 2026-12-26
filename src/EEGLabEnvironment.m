@@ -303,13 +303,11 @@ classdef EEGLabEnvironment
         %NEWESTEEGLABFOLDER  The newest EEGLAB install under
         %   <home>/Documents/MATLAB/eeglab, or '' if there is none.
         %
-        %   This used to be a hardcoded 'eeglab2026.0.0', which stopped
-        %   resolving the moment EEGLAB updated itself: EEGLAB's own
-        %   eeglab_update unzips the new release into a folder named after
-        %   the NEW version and renames the previous one with an '_old'
-        %   suffix, so the hardcoded name pointed at a folder that no longer
-        %   existed. Any version-specific path here is wrong by
-        %   construction; the version has to be discovered.
+        %   THE VERSION IS DISCOVERED, never written here. EEGLAB's own
+        %   eeglab_update unzips a new release into a folder named after the
+        %   NEW version and renames the previous one with an '_old' suffix,
+        %   so a path with a version in it stops resolving the moment EEGLAB
+        %   updates itself.
         %
         %   '_old' folders are skipped deliberately. They are complete,
         %   working installs, so a plain search finds them and may well
@@ -392,18 +390,14 @@ classdef EEGLabEnvironment
                 return; % already available
             end
 
-            % LEGACY-JAVA-GUI: questdlg is a classic Java/AWT dialog, not
-            % a uifigure -- see migration.md's "old-style Java-based
-            % graphics" checklist. Runs at app startup, before MainFigure
-            % exists, so there is no uifigure yet to parent a modern
-            % replacement to.
-            answer = questdlg([ ...
+            % At start-up there is no main window yet to ask this in.
+            install = confirmAction([], [ ...
                 'EEGLAB was not found on the MATLAB path, and Alakazam requires it. ', ...
                 'Download and install the latest EEGLAB now (about 150 MB) into ', ...
                 'your Documents/MATLAB folder?'], ...
                 'EEGLAB not found', ...
-                'Download and install', 'Cancel', 'Download and install');
-            if ~strcmp(answer, 'Download and install')
+                'Download and install', 'Cancel');
+            if ~install
                 error('Alakazam:eeglabMissing', ...
                     'I''m afraid EEGLAB is required but was not found on the MATLAB path.');
             end
@@ -435,9 +429,7 @@ classdef EEGLabEnvironment
             if ~isempty(which('pop_loadset'))
                 return; % EEGLAB has already been initialized this session
             end
-            % LEGACY-JAVA-GUI: errordlg, see the note in ensureEEGLab
-            % above (same "runs before MainFigure exists" reason).
-            uiwait(errordlg([ ...
+            uiwait(infoDialog([ ...
                 'I''m afraid EEGLAB is on the MATLAB path, but has not been run yet in this ', ...
                 'MATLAB session. EEGLAB only adds its own subfolders and plugin ', ...
                 'functions (pop_loadset, plugin_askinstall, ...) to the path once ', ...
@@ -445,7 +437,7 @@ classdef EEGLabEnvironment
                 'Would you run eeglab once (type "eeglab" at the MATLAB command prompt), ', ...
                 'then start Alakazam again? You can close EEGLAB''s own window ', ...
                 'once it opens; Alakazam does not need it to stay open.'], ...
-                'EEGLAB not yet initialized'));
+                'EEGLAB not yet initialized', 'error'));
             error('Alakazam:eeglabNotInitialized', ...
                 'I''m afraid EEGLAB has not been run yet in this MATLAB session. Would you run eeglab once, then start Alakazam again?');
         end
@@ -503,13 +495,12 @@ classdef EEGLabEnvironment
             if isempty(missing)
                 return;
             end
-            % LEGACY-JAVA-GUI: warndlg, see the note in ensureEEGLab above.
-            warndlg(sprintf([ ...
+            infoDialog(sprintf([ ...
                 'The following MATLAB toolbox(es) were not found:\n\n%s\n\n', ...
                 'Alakazam will still start, but the features that need them ', ...
                 'will fail. Install them from MATLAB''s Add-On Explorer ', ...
                 '(Home tab > Add-Ons), or ask whoever manages your MATLAB licence.'], ...
-                strjoin(missing, newline)), 'Missing MATLAB toolbox(es)');
+                strjoin(missing, newline)), 'Missing MATLAB toolbox(es)', 'warning');
         end
     end
 end

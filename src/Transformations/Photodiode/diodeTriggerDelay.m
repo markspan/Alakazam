@@ -130,15 +130,14 @@ function report = diodeTriggerDelay(onsets, events, srate, opts)
         '%d paired onsets, IQR %.1f ms, range %.1f to %.1f).'], ...
         report.medianMs, report.n, report.iqrMs, report.minMs, report.maxMs);
 
-    % WHAT TO CORRECT BY DEPENDS ON WHETHER THE TRIGGERS AGREE, and until
-    % this was looked at on a real recording it assumed they always do. They
-    % do not. Measured on one: s50 and s51 sat 21.5 ms after the screen
-    % change while s102 to s111 sat at 2.0 ms, because the two families are
-    % sent at different points in the flip cycle. One median pooled across
-    % them describes neither, and shifting every trigger by it would apply a
-    % twenty millisecond monitor correction to markers that never had one,
-    % which is a real error introduced into the data rather than a wrong
-    % number in a table.
+    % WHAT TO CORRECT BY DEPENDS ON WHETHER THE TRIGGERS AGREE, and they do
+    % not always. Measured on one recording: s50 and s51 sat 21.5 ms after
+    % the screen change while s102 to s111 sat at 2.0 ms, because the two
+    % families are sent at different points in the flip cycle. One median
+    % pooled across them describes neither, and shifting every trigger by it
+    % would apply a twenty millisecond monitor correction to markers that
+    % never had one, which is a real error introduced into the data rather
+    % than a wrong number in a table.
     if disagree(report.byType)
         report.summary = sprintf(['%s\n\nThese triggers do NOT share one lag: %s. A ' ...
             'single shift would be wrong for at least one of them. Correct each type ' ...

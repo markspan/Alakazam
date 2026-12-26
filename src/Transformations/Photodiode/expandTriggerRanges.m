@@ -25,9 +25,9 @@ function expanded = expandTriggerRanges(parts)
 %   regexp only reports the outermost capturing group at each nesting level
 %   ("tokens" silently drops a group captured inside another group), so
 %   '^(\d+):(\d+)(?::(\d+))?$' looks right and is wrong: against "40:2:48"
-%   it returns just two tokens, the innermost step silently lost. Confirmed
-%   empirically before writing this. Trying the with-step pattern first and
-%   falling back to the plain one sidesteps nesting entirely.
+%   it returns just two tokens, the innermost step silently lost. Trying the
+%   with-step pattern first and falling back to the plain one sidesteps
+%   nesting entirely.
 %
 %   See also PHOTODIODEDIALOG.
     MAX_RANGE = 500;

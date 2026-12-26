@@ -4,9 +4,8 @@ function CreateTreeComponent(this)
 %   Alakazam.GrandAveragesTreePanel, ReportsTree into
 %   Alakazam.ReportsTreePanel (top/middle/bottom thirds of the reserved
 %   TreeGrid area -- see Alakazam.setupMainWindow). WorkSpaceTree is a
-%   uihtml/CEF component and, unlike the old Java-Swing uiextras.jTree.Tree,
-%   needs a real uifigure-family host; each is built directly into its own
-%   panel, no separate wrapper object needed.
+%   uihtml component that needs a real uifigure-family host; each is built
+%   directly into its own panel, no separate wrapper object needed.
 %
 %   All three trees wire back to the SAME Alakazam callback methods
 %   (onSelectionChanged, onNodeDoubleClicked, onNodeDropped,

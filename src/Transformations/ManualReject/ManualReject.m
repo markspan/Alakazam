@@ -77,9 +77,8 @@ else
 end
 end
 
-% The per-trial interpolation this used to carry as a local function now
-% lives in TransTools.InterpolateFlaggedCells, shared with ArtefactDetect's
-% own Interpolate scope. It also records EEG.etc.alz.interpolated, without
-% which reconstructed cells are invisible to the data-quality report: they
-% are no longer NaN, so nothing downstream can tell them from data that was
-% never flagged.
+% The per-trial interpolation is TransTools.InterpolateFlaggedCells, shared
+% with ArtefactDetect's own Interpolate scope. It also records
+% EEG.etc.alz.interpolated, without which reconstructed cells are invisible
+% to the data-quality report: they are no longer NaN, so nothing downstream
+% can tell them from data that was never flagged.

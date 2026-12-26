@@ -53,15 +53,11 @@ function [EEG, added, replaced, removed] = ApplyDerivations(EEG, text)
 %   ADDED, REPLACED and REMOVED name the channels that are new, that were
 %   overwritten, and that are gone, comparing the result with the input.
 %
-%   NOTHING IS STRIPPED FIRST. Until 2026-10-22 every channel marked
-%   'derived' was removed before the block ran, so that running a block
-%   again replaced its channels rather than stacking duplicates. That also
-%   removed the channels an earlier step had derived: deriving ECG2 from ECG
-%   in one step, removing ECG, and then deriving ECG from ECG2 in another
-%   failed with "ECG2 is not a channel", although the dialog listed it. A
-%   name that already exists is now overwritten, which keeps re-running
-%   free of duplicates, and a step re-run (Recalculate, replay) starts from
-%   its parent's data in any case.
+%   NOTHING IS STRIPPED FIRST. A name that already exists is overwritten,
+%   which keeps re-running a block free of duplicates, and a step re-run
+%   (Recalculate, replay) starts from its parent's data in any case. Taking
+%   out every channel marked 'derived' first would also remove the ones an
+%   earlier step derived, which this block may need.
 %
 %   The per-channel arrays beside EEG.data follow the channels (see
 %   TransTools.AlignChannelCompanions): a computed channel's standard error,

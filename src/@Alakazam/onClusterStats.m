@@ -16,8 +16,7 @@ function onClusterStats(this)
     candidateIncluded = candidateIncluded(erpMask);
 
     if numel(candidateFiles) < 2
-        % LEGACY-JAVA-GUI: msgbox, see the note near onListEvents.
-        msgbox(['A cluster test needs at least two Averaged ERP datasets, and fewer ' ...
+        infoDialog(['A cluster test needs at least two Averaged ERP datasets, and fewer ' ...
                 'than two were found in this workspace. Run Average on more subjects first.' ...
                 this.unrootedAveragesHint()], ...
                 'Not enough subjects');
@@ -44,8 +43,7 @@ function onClusterStats(this)
     try
         summary = ClusterStats(spec.sourceFiles, spec.contrast, spec.opts);
     catch err
-        % LEGACY-JAVA-GUI: warndlg, see the note near onListEvents.
-        warndlg(err.message, 'Cluster test failed');
+        infoDialog(err.message, 'Cluster test failed', 'warning');
         return;
     end
 
@@ -87,15 +85,13 @@ function onClusterStats(this)
             this.persistReportNode(reportLabel, htmlFile, qmdFile);
             this.Plotter.plotCurrent();
         else
-            % LEGACY-JAVA-GUI: warndlg, see the note near onListEvents.
-            warndlg(sprintf(['The cluster report (.qmd) was written to the Reports folder but could ' ...
+            infoDialog(sprintf(['The cluster report (.qmd) was written to the Reports folder but could ' ...
                 'not be rendered automatically: %s\n\nRender it yourself with:\nquarto render "%s"'], ...
-                renderError, qmdFile), 'Report not rendered');
+                renderError, qmdFile), 'Report not rendered', 'warning');
         end
     catch ME
-        % LEGACY-JAVA-GUI: warndlg, see the note near onListEvents.
-        warndlg(sprintf('The cluster test result above is valid, but the companion report could not be generated: %s', ...
-            ME.message), 'Could not generate report');
+        infoDialog(sprintf('The cluster test result above is valid, but the companion report could not be generated: %s', ...
+            ME.message), 'Could not generate report', 'warning');
     end
 end
 

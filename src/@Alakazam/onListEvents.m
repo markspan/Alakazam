@@ -18,11 +18,6 @@ function onListEvents(this)
     end
     titleText = sprintf('Events in "%s"', node.Name);
 
-    % The message is an infoDialog, a uifigure. The LEGACY-JAVA-GUI note
-    % other sites refer to: msgbox is a classic Java/AWT dialog, not a
-    % uifigure (migration.md's "old-style Java-based graphics" checklist);
-    % here it gave way to infoDialog so the guided tour, whose first steps
-    % list these events, can point at the OK that closes the list.
     if ~isfield(EEG, "event") || isempty(EEG.event)
         infoDialog("This dataset has no events.", titleText);
         return;

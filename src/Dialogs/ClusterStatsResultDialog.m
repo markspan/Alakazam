@@ -58,8 +58,14 @@ function lines = narrativeText(summary, contrastLabel)
         summary.nSubjects, permText, upper(summary.opts.correctm)), '', ...
         sprintf('%d cluster(s) found, %d significant at p < %.3g.', ...
         numel(summary.clusters), nSig, summary.opts.alpha)};
+    resolution = ClusterStats.resolutionOf(summary);
+    lines = [lines, {sprintf('The smallest p this test can give is %s.', resolution.text)}];
+    limit = ClusterStats.cannotReach(resolution, summary.opts.alpha);
+    if ~isempty(limit)
+        lines = [lines, {limit}];
+    end
     if nSig > 0
-        best = summary.clusters(1); % summarizeClusterStat already sorts by p ascending
+        best = summary.clusters(1); % already sorted by p ascending
         lines = [lines, {'', sprintf(['The strongest effect is a %s cluster spanning %s, %.0f to %.0f ms ' ...
             '(p = %.4g).'], best.sign, strjoin(best.channels, ', '), ...
             best.timeRangeMs(1), best.timeRangeMs(2), best.pValue)}];

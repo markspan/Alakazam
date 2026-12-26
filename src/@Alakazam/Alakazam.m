@@ -31,7 +31,7 @@ classdef Alakazam < handle
 %   Developed by
 %   M.M. Span, University of Groningen, Department of Experimental Psychology.
 %
-%   See also ALAKAZAMPLOTTER, EEGLABENVIRONMENT, WORKSPACE, BUILDTOOLBARALAKAZAM.
+%   See also ALAKAZAMPLOTTER, EEGLABENVIRONMENT, WORKSPACE, ALAKAZAMRIBBON.
 
     properties (Transient = true)
         RootDir         % char, absolute path to the authored source tree (src/)
@@ -98,7 +98,7 @@ classdef Alakazam < handle
         entries = collectMeasurementEntries(this)
         entries = collectSpectralEntries(this)
         entries = collectEntriesWithField(this, fieldName)
-        entries = collectDataQualityEntries(this, files)
+        [entries, leftOut] = collectDataQualityEntries(this, files)
         files = subjectAverageFiles(this)
         restoreDir = enterRepoRoot(this)
         loadAndPlotNode(this, eventData, sourceTree, action)

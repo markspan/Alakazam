@@ -78,6 +78,23 @@ classdef (TestTags = {'Slow'}) InverseFilterCacheTest < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function fieldTripsFiltersDoNotDependOnTheData(testCase)
+        %FIELDTRIPSFILTERSDONOTDEPENDONTHEDATA  The premise above, held to
+        %   FieldTrip itself, as TransTools.InverseSolution calls it. Cropping
+        %   a stored estimate (SourceCache.Lookup) rests on it too.
+            [lf, elec, head] = deal(testCase.Leadfield, testCase.Elec, testCase.Headmodel);
+            keep = {'keepfilter', 'yes'};
+            solve = struct( ...
+                'mne',     @(x) ft_inverse_mne(lf, elec, head, x, 'noisecov', eye(size(x, 1)), 'lambda', 1, keep{:}), ...
+                'sloreta', @(x) ft_inverse_sloreta(lf, elec, head, x, x * x' / size(x, 2), 'lambda', 0.05, keep{:}), ...
+                'eloreta', @(x) ft_inverse_eloreta(lf, elec, head, x, x * x' / size(x, 2), 'lambda', 0.05, keep{:}));
+            for method = fieldnames(solve)'
+                one = FieldTripFixtures.quietly(@() solve.(method{1})(testCase.data(1, 1)));
+                two = FieldTripFixtures.quietly(@() solve.(method{1})(testCase.data(2, 7)));
+                testCase.verifyEqual(two.filter, one.filter, method{1});
+            end
+        end
+
         function repeatedCallsGiveIdenticalResults(testCase)
         %REPEATEDCALLSGIVEIDENTICALRESULTS  The cache must change speed and
         %   nothing else.

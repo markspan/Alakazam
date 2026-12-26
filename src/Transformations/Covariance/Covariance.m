@@ -45,13 +45,15 @@ function [EEG, options] = Covariance(input, varargin)
 %      40 trials and one from 4 should not look alike in the output when
 %      they are not alike in reliability.
 %
-%      TOOLBOX OR OWN CODE. MATLAB's cov and corrcoef give the raw estimate,
-%      and on clean data this matches them (CovarianceTest). MATLAB, EEGLAB
-%      and FieldTrip have no Ledoit-Wolf covariance estimator (robustcov, in
-%      the Statistics and Machine Learning Toolbox, is a different,
-%      outlier-resistant one), so the shrinkage is Ledoit and Wolf's closed
-%      form written here, as are the complete-observation rule and the per-bin
-%      pooling.
+%      TOOLBOX OR OWN CODE. MATLAB's cov(X, 1) and corrcoef give the raw
+%      estimate, and on clean data this matches them (CovarianceTest). The
+%      Ledoit-Wolf estimator is in MATLAB's Financial Toolbox only
+%      (covarianceShrinkage), which Alakazam does not require, so the
+%      shrinkage is their closed form written here; CovarianceTest holds it to
+%      the formula evaluated observation by observation. (robustcov, in the
+%      Statistics and Machine Learning Toolbox, is a different,
+%      outlier-resistant estimator.) The complete-observation rule and the
+%      per-bin pooling are Alakazam's.
 %
 %   Signature (Alakazam transformation contract):
 %     [EEG, options] = Covariance(input)        % interactive dialog
@@ -66,7 +68,7 @@ end
 STATS  = {'Covariance', 'Correlation'};
 SHRINK = {'Ledoit-Wolf', 'None'};
 
-labels = channelLabels(input);
+labels = TransTools.ChannelLabels(input);
 if interactive
     stored = TransformSettings.get('Covariance');
     if isempty(stored) || ~isstruct(stored)
@@ -110,8 +112,8 @@ end
 wantCorrelation = startsWith(lower(char(string(TransTools.FieldOr(options, 'Statistic', STATS{1})))), 'corr');
 shrink = startsWith(lower(char(string(TransTools.FieldOr(options, 'Shrinkage', SHRINK{1})))), 'ledoit');
 
-[lo, hi] = windowRange(input, TransTools.FieldOr(options, 'Start', 0), ...
-    TransTools.FieldOr(options, 'Stop', 0), size(input.data, 2));
+[lo, hi] = TransTools.WindowOrEpoch(input, TransTools.FieldOr(options, 'Start', 0), ...
+    TransTools.FieldOr(options, 'Stop', 0), 'Alakazam:Covariance');
 
 [binTrialSets, binLabels] = binning(input);
 nBins = numel(binTrialSets);
@@ -192,6 +194,10 @@ function [S, delta] = ledoitWolf(X, S, n)
 %   delta is clamped to [0, 1]: the closed form can stray outside it on
 %   small samples, and a negative shrinkage (extrapolating AWAY from the
 %   target) or one above 1 (overshooting past it) is never what is wanted.
+%
+%   The formula takes the observations as independent. Neighbouring EEG
+%   samples are not, so delta is smaller than the best one (Bartz and
+%   Mueller, 2014).
     p = size(X, 1);
     m = trace(S) / p;
     dSq = sum((S - m * eye(p)).^2, 'all');           % ||S - m I||_F^2
@@ -245,29 +251,11 @@ function [sets, labels] = binning(input)
     end
 end
 
-function [lo, hi] = windowRange(EEG, startMs, stopMs, nSamp)
-    lo = 1; hi = nSamp;
-    if stopMs <= startMs || ~isfield(EEG, 'times') || isempty(EEG.times)
-        return;
-    end
-    % FieldTrip's rule for a latency range: the nearest sample at each end,
-    % and a window wholly outside the epoch refused (TransTools.WindowSamples).
-    [lo, hi] = TransTools.WindowSamples(EEG.times, startMs, stopMs, 'Alakazam:Covariance', 'window');
-end
-
 function ms = windowMs(EEG, lo, hi)
     if isfield(EEG, 'times') && numel(EEG.times) >= hi
         ms = [EEG.times(lo), EEG.times(hi)];
     else
         ms = [NaN, NaN];
-    end
-end
-
-function labels = channelLabels(EEG)
-    if isfield(EEG, 'chanlocs') && ~isempty(EEG.chanlocs) && isfield(EEG.chanlocs, 'labels')
-        labels = cellfun(@(s) char(string(s)), {EEG.chanlocs.labels}, 'UniformOutput', false);
-    else
-        labels = arrayfun(@(i) sprintf('ch%d', i), 1:size(EEG.data, 1), 'UniformOutput', false);
     end
 end
 

@@ -312,6 +312,16 @@ what Deconvolve fits against. The time to the next and to the previous event
 of every type is measured for each trial as it is cut, and becomes a sort key
 of the ERP image (@fig-first-epochs).
 
+**Breaks in the recording.** Where a recording was paused, or a stretch was
+cut out of it, EEGLAB and Alakazam mark the join with a `boundary` event. The
+samples on either side do not belong together: a filter starts anew there, and
+the time between them is not what the axis says. An epoch that crosses such a
+join is therefore left empty, by the rule EEGLAB uses when it drops one. The
+trial keeps its place, so the trial numbers do not shift, and it counts as
+rejected in every step after it. The Command Window says how many there were,
+and the data-quality report counts them per recording, apart from the epochs
+that artefact detection rejected.
+
 **Toolbox or own code.** DefineBins replaces ERPLAB's EVENTLIST and
 BINLISTER; an ERPLAB bin descriptor file is translated into a bin script
 rather than run. On Luck's N2pc data [@luckApplied] it puts 642 of 642
@@ -343,10 +353,13 @@ For each bin, channel and time point, with $x_i$ the kept trials:
 
 A **combination bin** $c = \sum_k w_k b_k$ is computed from its bins'
 averages, $\bar x_c = \sum_k w_k \bar x_{b_k}$, and its standard error as
-$\sqrt{\sum_k w_k^2\,\mathrm{SE}_{b_k}^2}$. This treats the bins as
-independent, which is exact when they hold different trials, as they
-usually do. Its legend shows the counts it was formed from, such as
-`n=57-54`.
+$\sqrt{\sum_k w_k^2\,\mathrm{SE}_{b_k}^2}$ when the bins hold different
+trials, as they usually do. A trial in several of the bins moves all of
+their averages at once, so its part in the error is then counted per trial,
+with $r_{ik}$ its distance from the average of bin $k$ and $n_k$ the trials
+kept there: $\sqrt{\sum_i (\sum_k w_k r_{ik} / \sqrt{n_k (n_k - 1)})^2}$. The
+two agree when no trial is shared, and a bin less itself has an error of
+zero. Its legend shows the counts it was formed from, such as `n=57-54`.
 
 The aSME describes one score, the mean amplitude over the whole epoch. The
 data-quality report computes the SME of the scores actually measured, in

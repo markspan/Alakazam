@@ -7,8 +7,7 @@ classdef SpectralMeasureView < AlakazamView
 %
 %   CHANNEL AND BIN ARE DROPDOWNS ABOVE THE PLOT, as in FourierView,
 %   EpochView and TimeFrequencyView, built by the same
-%   TransTools.BuildChannelDropdown and BuildBinDropdown, instead of the row
-%   of step and pan buttons below the plot it used to have. The bin dropdown
+%   TransTools.BuildChannelDropdown and BuildBinDropdown. The bin dropdown
 %   is left out when there is one bin. Up/down arrows step the channel,
 %   left/right the bin, and a focus shared from another view sets both; the
 %   dropdowns follow all of them.
@@ -159,7 +158,7 @@ classdef SpectralMeasureView < AlakazamView
         %   in, towards you out, with no limit but a sane one (see
         %   ZoomSliders.scrollYZoom). Dispatched centrally by
         %   Alakazam.dispatchWheel. The channel is stepped with the up and
-        %   down keys, which the wheel used to do as well.
+        %   down keys.
             this.Zoom.scrollYZoom(callbackData.VerticalScrollCount);
             this.notifyActivated();
         end
@@ -206,9 +205,7 @@ classdef SpectralMeasureView < AlakazamView
         %APPLYFOCUS  Show FOCUS.Channel and FOCUS.Bin where this dataset has
         %   them. A label it does not carry leaves that part of the view on
         %   its own default, the ordinary case when moving between datasets
-        %   with different channels or conditions. The bin used to be left
-        %   out, so stepping to the next node reset the view to the first
-        %   condition while the other views kept theirs.
+        %   with different channels or conditions.
             if ~isstruct(focus) || isempty(this.EEG)
                 return;
             end

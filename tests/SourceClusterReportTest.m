@@ -108,6 +108,8 @@ classdef (TestTags = {'Slow'}) SourceClusterReportTest < matlab.unittest.TestCas
             qmd = generateSourceClusterStatsReport(summary, testCase.assetFixture());
 
             testCase.verifySubstring(qmd, '| Permutations | 4096 |');
+            testCase.verifySubstring(qmd, ['| Smallest attainable p | ' ...
+                ClusterStats.permutationResolution(4096, summary.contrast, summary.nSubjects, 0).text]);
             testCase.verifySubstring(qmd, 'threshold-free cluster enhancement');
             testCase.verifySubstring(qmd, 'dSPM');
             testCase.verifySubstring(qmd, 'signed, projected onto the cortical normal');

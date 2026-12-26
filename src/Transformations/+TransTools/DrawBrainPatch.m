@@ -1,10 +1,9 @@
 function brainPatch = DrawBrainPatch(ax, vertices, faces, vertexData, cmap, climRange, brainPatch)
 %DRAWBRAINPATCH  Draw (or update in place) a coloured, rotatable brain-mesh
-%   patch in AX -- the shared create-vs-update/lighting/starting-view
-%   boilerplate DrawBrainMap.m (scalp-topography projection) and
-%   DrawSourceMap.m (MNE source estimate) each independently reimplemented,
-%   byte-for-byte identical apart from the colormap/colour range/mesh they
-%   draw -- consolidated here so the two cannot silently drift apart.
+%   patch in AX: the create-vs-update/lighting/starting-view boilerplate
+%   shared by DrawBrainMap.m (scalp-topography projection) and
+%   DrawSourceMap.m (MNE source estimate), which differ only in the
+%   colormap/colour range/mesh they draw.
 %
 %   VERTICES/FACES are the mesh geometry (Nx3 mm / Mx3, 1-based -- either
 %   DrawBrainMap's own display mesh or DrawSourceMap's cortical-sheet

@@ -346,13 +346,18 @@ end
 function text = trialTable(subject, defineStep, rejectSteps)
 %TRIALTABLE  The trials DefineBins cut, one row each: its number, its first
 %   and last sample, its offset (the samples before the anchor), a 0/1
-%   column per bin, and a 0/1 column per rejecting step after it.
+%   column per bin, one for the trials left empty because they cross a break
+%   in the recording (when there are any), and one per rejecting step after it.
     d = subject.contexts(defineStep).decision;
     nTrials = numel(d.epochStart);
     columns = [{'trial', 'begsample', 'endsample', 'offset'}, ...
         arrayfun(@(b) sprintf('bin_%d', b.index), d.bins, 'UniformOutput', false)];
     values = [(1:nTrials)', d.epochStart, d.epochStart + d.pnts - 1, repmat(d.offset, nTrials, 1), ...
         double(d.membership)];
+    if any(TransTools.FieldOr(d, 'spansBreak', false))
+        columns{end + 1} = 'spans_break';
+        values(:, end + 1) = double(d.spansBreak);
+    end
     for k = rejectSteps(rejectSteps > defineStep)
         columns{end + 1} = sprintf('rejected_%d', k); %#ok<AGROW>
         flag = zeros(nTrials, 1);

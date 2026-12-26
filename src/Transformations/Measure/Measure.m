@@ -277,9 +277,9 @@ function m = computeWindow(EEG, win, allLabels, nBins)
     % Resolve the Channels field into one output "channel" per spec (a
     % single electrode, or a "{A+B+C}" pool), and build each spec's virtual
     % waveform V(c,:,b): the electrode itself, or the NaN-tolerant mean of
-    % a pool's members. Every measure below then runs on V exactly as it
-    % used to run on a single electrode -- pooling is just "measure the
-    % averaged waveform", invisible to the rest of the maths.
+    % a pool's members. Every measure below then runs on V as it would on a
+    % single electrode -- pooling is just "measure the averaged waveform",
+    % invisible to the rest of the maths.
     specs = measureChannelSpecs(win.channels, allLabels, win.label);
     nCh = numel(specs);
     nSamp = size(EEG.data, 2);

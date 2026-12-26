@@ -45,13 +45,11 @@ function block = lmmSection(windowLabel, measureType, binLabels, plan)
 %   these three files changed no existing report's statistics.
 %
 %   CLUSTERED ACROSS CHANNELS -- see pairedSection's own header comment for
-%   why. The per-effect "the model revealed a significant effect of X,
-%   F(...)..." sentence is gone: the fixed-effect table (now with a Channel
-%   column, one row per channel per effect) already carries F/df/p AND the
-%   partial eta-squared this used to add in a follow-up sentence, so the
-%   sentence would only restate the table. Likewise the standardized
-%   coefficients and post-hoc contrasts are one table each, across every
-%   channel, not one set of tables per channel.
+%   why. No sentence restates an effect: the fixed-effect table (with a
+%   Channel column, one row per channel per effect) carries F/df/p AND the
+%   partial eta-squared. Likewise the standardized coefficients and post-hoc
+%   contrasts are one table each, across every channel, not one set of tables
+%   per channel.
 %
 %   See also REPORTDESIGNPLAN, PAIREDSECTION, BETWEENSECTION.
     view = presentation(plan);

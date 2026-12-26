@@ -6,9 +6,7 @@ function lines = circularStatsLines()
 %   whole block, with its caption.
 %
 %   Shared by circularSection (the ordinary bins) and comboSectionDescriptiveOnly
-%   (a combination bin of a circular measure). The combination bin used to get a
-%   linear mean and SD instead, directly under a sentence saying linear
-%   statistics are not valid for an angle. See circularSection for the
+%   (a combination bin of a circular measure). See circularSection for the
 %   statistics themselves and why they are computed this way.
 %
 %   See also CIRCULARSECTION, COMBOSECTIONDESCRIPTIVEONLY.

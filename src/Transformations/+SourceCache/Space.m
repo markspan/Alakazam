@@ -1,7 +1,7 @@
 function space = Space(EEG, fallback)
 %SPACE  Which template cortical sheet to work on for a dataset.
 %
-%   SPACE = StoredSourceSpace(EEG, FALLBACK) returns the sheet a stored
+%   SPACE = SourceCache.Space(EEG, FALLBACK) returns the sheet a stored
 %   source estimate was computed on, or FALLBACK when the dataset carries
 %   none (or carries something unrecognisable).
 %
@@ -26,7 +26,7 @@ function space = Space(EEG, fallback)
 %   hand-edited estimate cannot send a caller looking for a mesh file that
 %   does not exist.
 %
-%   See also TRANSTOOLS.STOREDSOURCEESTIMATE, TRANSTOOLS.SOURCEESTIMATEKEY,
+%   See also SOURCECACHE.LOOKUP, SOURCECACHE.KEY,
 %   TRANSTOOLS.BUILDSOURCEFORWARDMODEL.
     if nargin < 2 || isempty(fallback)
         fallback = 20484;

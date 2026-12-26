@@ -18,7 +18,7 @@ function options = PhotodiodeDialog(EEG)
 %   See also PHOTODIODE, DETECTDIODEONSETS, DIODETRIGGERDELAY.
     options = [];
 
-    labels = channelLabels(EEG);
+    labels = TransTools.ChannelLabels(EEG);
     guess = guessDiode(labels);
 
     [accentColor, bgColor] = dialogChromeColors();
@@ -432,18 +432,6 @@ function options = PhotodiodeDialog(EEG)
         options = [];
         uiresume(fig);
         delete(fig);
-    end
-end
-
-function labels = channelLabels(EEG)
-    n = size(EEG.data, 1);
-    labels = arrayfun(@(k) sprintf('Channel %d', k), 1:n, 'UniformOutput', false);
-    if isfield(EEG, 'chanlocs') && numel(EEG.chanlocs) == n
-        for k = 1:n
-            if ~isempty(EEG.chanlocs(k).labels)
-                labels{k} = char(EEG.chanlocs(k).labels);
-            end
-        end
     end
 end
 

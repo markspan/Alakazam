@@ -55,36 +55,11 @@ function [coh, detFreq, refAmp, ampFreqs] = ComputeCoherenceTopography(input, op
 %   into one map per bin; the electrode positions are EEGLAB's (readlocs and
 %   the 10-5 template) and the map is drawn by TransTools.DrawScalpMap, a port
 %   of EEGLAB's topoplot.
-    srate = input.srate;
-    [nChan, nSamp, ~] = size(input.data);
+    nChan = size(input.data, 1);
     refIdx = opts.RefIndex;
-
-    method    = lower(char(string(TransTools.FieldOr(opts, 'Method', 'window'))));
-    tagSource = lower(char(string(TransTools.FieldOr(opts, 'TagSource', 'band'))));
-    if ~any(strcmp(method, {'frames', 'window'}))
-        throw(MException('Alakazam:ComputeCoherenceTopography', ...
-            'I''m afraid the coherence method must be "frames" or "window", not "%s".', method));
-    end
-    if ~any(strcmp(tagSource, {'reference', 'band'}))
-        throw(MException('Alakazam:ComputeCoherenceTopography', ...
-            'I''m afraid the tag source must be "reference" or "band", not "%s".', tagSource));
-    end
-
-    startMs = TransTools.FieldOr(opts, 'TimeStart', 0);
-    stopMs  = TransTools.FieldOr(opts, 'TimeStop', 0);
-    [lo, hi] = windowRange(input, startMs, stopMs, nSamp);
-    win  = lo:hi;
-    nwin = numel(win);
-    t     = (0:nwin - 1) / srate;
-    taper = hann(nwin);
-
-    frameOpts = struct('WinSize', max(4, round(TransTools.FieldOr(opts, 'WindowMs', 510) / 1000 * srate)), ...
-        'Taper', TransTools.FieldOr(opts, 'Taper', 'Hann'), ...
-        'Times', TransTools.FieldOr(input, 'times', []), 'TimeStart', NaN, 'TimeStop', NaN);
-    if stopMs > startMs
-        frameOpts.TimeStart = startMs;
-        frameOpts.TimeStop = stopMs;
-    end
+    method    = oneOf(TransTools.FieldOr(opts, 'Method', 'window'), {'frames', 'window'}, 'coherence method');
+    tagSource = oneOf(TransTools.FieldOr(opts, 'TagSource', 'band'), {'reference', 'band'}, 'tag source');
+    window = analysisWindow(input, opts);
 
     fixedF = TransTools.FieldOr(opts, 'Frequency', 0);
     step   = TransTools.FieldOr(opts, 'FreqStep', 0.1);
@@ -119,33 +94,11 @@ function [coh, detFreq, refAmp, ampFreqs] = ComputeCoherenceTopography(input, op
             fUse = fixedF;
         elseif strcmp(tagSource, 'reference')
             fUse = refPeak(b);
-            if ~isfinite(fUse)
-                continue;   % the reference has no component to take as the tag
-            end
         else
-            V    = input.data(:, win, tr);              % nChan x nwin x nTr
-            Vref = reshape(V(refIdx, :, :), nwin, []);  % nwin x nTr
-            % The evoked (phase-locked) magnitude is |mean over trials of the
-            % tapered DFT|. The DFT is linear, so that equals the DFT of the
-            % trial MEAN, so the trials are averaged once and each search
-            % frequency transforms one column instead of every trial: 161
-            % frequencies over about a hundred trials was some 16,000 column
-            % transforms per bin, and is now 161. A rejected trial is left out:
-            % it is NaN, and let into the mean it made every amplitude NaN, and
-            % max of all NaN is the first entry, so the tag silently became the
-            % bottom of the search band (55 Hz, coherence .115, for a 60 Hz tag).
-            intact = all(isfinite(Vref), 1);
-            if ~any(intact)
-                continue;                              % nothing left to find a tag in
-            end
-            evoked = mean(Vref(:, intact), 2);         % nwin x 1
-            amp = zeros(numel(ampFreqs), 1);
-            for k = 1:numel(ampFreqs)
-                amp(k) = abs(TransTools.Tdft(evoked, ampFreqs(k), t, taper));
-            end
-            refAmp(:, b) = amp;
-            [~, ix] = max(amp);
-            fUse = ampFreqs(ix);
+            [fUse, refAmp(:, b)] = strongestInBand(input.data(refIdx, window.samples, tr), ampFreqs, window);
+        end
+        if ~isfinite(fUse)
+            continue;   % the reference has no component to take as the tag
         end
         detFreq(b) = fUse;
 
@@ -158,29 +111,9 @@ function [coh, detFreq, refAmp, ampFreqs] = ComputeCoherenceTopography(input, op
         one = nan(nChan, numel(subsets));
         for k = 1:numel(subsets)
             if strcmp(method, 'frames')
-                all3 = input.data(:, :, subsets{k});                  % nChan x nSamp x nTr
-                R = reshape(all3(refIdx, :, :), nSamp, []);           % nSamp x nTr
-                for c = 1:nChan
-                    if c == refIdx; continue; end        % self-coherence is trivially 1
-                    one(c, k) = TransTools.FrameCoherence( ...
-                        reshape(all3(c, :, :), nSamp, []), R, srate, fUse, frameOpts);
-                end
+                one(:, k) = frameCoherences(input.data(:, :, subsets{k}), refIdx, input.srate, fUse, window.frames);
             else
-                V    = input.data(:, win, subsets{k});                % nChan x nwin x nTr
-                Vref = reshape(V(refIdx, :, :), nwin, []);            % nwin x nTr
-                Xref = TransTools.Tdft(Vref, fUse, t, taper);         % 1 x nTr
-                for c = 1:nChan
-                    if c == refIdx; continue; end    % self-coherence is trivially 1
-                    Xc = TransTools.Tdft(reshape(V(c, :, :), nwin, []), fUse, t, taper);
-                    % A trial missing from either side is left out of both, so
-                    % the ratio stays a coherence and a rejected trial does not
-                    % blank the map.
-                    usable = isfinite(Xc) & isfinite(Xref);
-                    den = sum(abs(Xc(usable)) .^ 2) * sum(abs(Xref(usable)) .^ 2);
-                    if den > 0
-                        one(c, k) = abs(sum(Xc(usable) .* conj(Xref(usable)))) ^ 2 / den;
-                    end
-                end
+                one(:, k) = windowCoherences(input.data(:, window.samples, subsets{k}), refIdx, fUse, window);
             end
         end
         coh(:, b) = mean(one, 2);
@@ -188,13 +121,89 @@ function [coh, detFreq, refAmp, ampFreqs] = ComputeCoherenceTopography(input, op
 end
 
 % ======================================================================= %
-function [lo, hi] = windowRange(input, startMs, stopMs, nSamp)
-%WINDOWRANGE  Sample range for a [startMs, stopMs] window; the whole epoch when
-%   the window is unset or degenerate.
-    if stopMs <= startMs || ~isfield(input, 'times') || isempty(input.times)
-        lo = 1; hi = nSamp; return;
+function value = oneOf(value, allowed, what)
+    value = lower(char(string(value)));
+    if ~any(strcmp(value, allowed))
+        throw(MException('Alakazam:ComputeCoherenceTopography', ...
+            'I''m afraid the %s must be "%s" or "%s", not "%s".', what, allowed{:}, value));
     end
-    % FieldTrip's rule for a latency range: the nearest sample at each end,
-    % and a window wholly outside the epoch refused (TransTools.WindowSamples).
-    [lo, hi] = TransTools.WindowSamples(input.times, startMs, stopMs, 'Alakazam:CoherenceTopography', 'window');
+end
+
+function window = analysisWindow(input, opts)
+%ANALYSISWINDOW  The window [TimeStart, TimeStop] in ms, or the whole epoch when
+%   it is unset: .samples, its .t in seconds and .taper for the one-window
+%   transforms, and .frames, the options of TransTools.FrameCoherence.
+    startMs = TransTools.FieldOr(opts, 'TimeStart', 0);
+    stopMs  = TransTools.FieldOr(opts, 'TimeStop', 0);
+    isSet   = stopMs > startMs;
+    [lo, hi] = TransTools.WindowOrEpoch(input, startMs, stopMs, 'Alakazam:CoherenceTopography');
+    window.samples = lo:hi;
+    n = numel(window.samples);
+    window.t = (0:n - 1) / input.srate;
+    window.taper = hann(n);
+
+    window.frames = struct( ...
+        'WinSize', max(4, round(TransTools.FieldOr(opts, 'WindowMs', 510) / 1000 * input.srate)), ...
+        'Taper', TransTools.FieldOr(opts, 'Taper', 'Hann'), ...
+        'Times', TransTools.FieldOr(input, 'times', []), 'TimeStart', NaN, 'TimeStop', NaN);
+    if isSet
+        window.frames.TimeStart = startMs;
+        window.frames.TimeStop = stopMs;
+    end
+end
+
+function [frequency, amplitude] = strongestInBand(reference, frequencies, window)
+%STRONGESTINBAND  The frequency at which the reference (1 x samples x trials)
+%   has its largest evoked, phase-locked amplitude, and that amplitude at every
+%   one of FREQUENCIES. NaN when no trial is intact.
+%
+%   The evoked magnitude is |mean over trials of the tapered DFT|. The DFT is
+%   linear, so the trials are averaged once and each frequency transforms one
+%   column instead of every trial. A rejected trial is left out: let into the
+%   mean, its NaN would make every amplitude NaN, and max of all NaN is the
+%   first entry, the bottom of the search band.
+    frequency = NaN;
+    amplitude = nan(numel(frequencies), 1);
+    trials = reshape(reference, size(reference, 2), []);
+    intact = all(isfinite(trials), 1);
+    if ~any(intact)
+        return;
+    end
+    evoked = mean(trials(:, intact), 2);
+    for k = 1:numel(frequencies)
+        amplitude(k) = abs(TransTools.Tdft(evoked, frequencies(k), window.t, window.taper));
+    end
+    [~, at] = max(amplitude);
+    frequency = frequencies(at);
+end
+
+function coh = frameCoherences(data, refIdx, srate, frequency, frameOpts)
+%FRAMECOHERENCES  Each channel's frame-averaged coherence to the reference; the
+%   reference itself, trivially 1, is left NaN.
+    [nChan, nSamp, ~] = size(data);
+    coh = nan(nChan, 1);
+    reference = reshape(data(refIdx, :, :), nSamp, []);
+    for c = setdiff(1:nChan, refIdx)
+        coh(c) = TransTools.FrameCoherence(reshape(data(c, :, :), nSamp, []), reference, ...
+            srate, frequency, frameOpts);
+    end
+end
+
+function coh = windowCoherences(data, refIdx, frequency, window)
+%WINDOWCOHERENCES  Each channel's coherence to the reference from one tapered
+%   DFT bin per trial; the reference itself is left NaN. A trial missing from
+%   either side is left out of both, so the ratio stays a coherence and a
+%   rejected trial does not blank the map.
+    [nChan, nSamp, ~] = size(data);
+    coh = nan(nChan, 1);
+    transform = @(c) TransTools.Tdft(reshape(data(c, :, :), nSamp, []), frequency, window.t, window.taper);
+    Xref = transform(refIdx);                    % 1 x trials
+    for c = setdiff(1:nChan, refIdx)
+        Xc = transform(c);
+        usable = isfinite(Xc) & isfinite(Xref);
+        den = sum(abs(Xc(usable)) .^ 2) * sum(abs(Xref(usable)) .^ 2);
+        if den > 0
+            coh(c) = abs(sum(Xc(usable) .* conj(Xref(usable)))) ^ 2 / den;
+        end
+    end
 end

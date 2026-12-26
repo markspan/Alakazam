@@ -56,11 +56,7 @@ function [EEG, options] = DCDetrend(input, varargin)
 %   robustfit (Statistics and Machine Learning Toolbox) with Huber weights,
 %   on the sample index z-scored over the epoch. MATLAB's detrend fits over
 %   every sample it is given, so it could not serve. What is Alakazam's is
-%   the choice of channels, the guard above and the report. This used to fit
-%   by its own mldivide and a five-iteration Huber IRLS, and to take the
-%   samples inside the fitting range rather than the nearest; least squares
-%   is unchanged by the switch, the robust fit moves slightly (robustfit
-%   adjusts for leverage and iterates to convergence).
+%   the choice of channels, the guard above and the report.
 %   FieldTripReferenceTest holds the least-squares fit to ft_preprocessing
 %   and ft_preproc_polyremoval on epochs; DCDetrendTest checks known drifts
 %   and MATLAB's detrend over the whole epoch.

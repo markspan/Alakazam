@@ -50,15 +50,18 @@ function [ output, options ] = Fourier( varargin )
 %         'PSD' IS THE ONLY CALIBRATED ONE. It is a Welch periodogram in
 %         units^2/Hz: its integral over frequency equals the signal's mean
 %         square, so it can be compared against other software and against
-%         published values. Power and PowerDens cannot: they inherit the
-%         single-sided AMPLITUDE convention (a sinusoid of amplitude A reads
-%         A in 'Volt', which is right for an amplitude spectrum and is the
-%         documented BrainVision parity) and then square it, so their
-%         integral misses by exactly 2x in one direction or the other. They
-%         are kept exactly as they were, since changing them would silently
-%         alter every spectrum this app has ever produced; reach for 'PSD'
-%         when the number itself has to mean something, and for the others
-%         when you want continuity with existing analyses.
+%         published values. Power and PowerDens cannot: they square the
+%         single-sided AMPLITUDE of 'Volt', as BrainVision Analyzer does, so
+%         their integral misses by exactly 2x in one direction or the other.
+%
+%         THE TAPER'S CORRECTION, for all outputs but PSD, is Analyzer's: one
+%         factor per window, 1 / rms(window), which gives the tapered data
+%         the total variance of the data before it (Analyzer 2 User Manual,
+%         Fast Fourier Transform, "Brief description of how the data window
+%         works"). It is a correction for power, not for the height of a
+%         peak: a sinusoid of amplitude A reads A untapered, and
+%         A * mean(window) / rms(window) tapered, .816 A under a full Hanning
+%         window. For the amplitude at one frequency use SpectralMeasure.
 %       - FullSpectrum : logical; when true the (one-sided) magnitude is
 %         doubled (fs = 2 below) to account for the folded negative half.
 %       - Window : Windowing function used ('Hanning', 'Hamming', etc.; see
@@ -75,8 +78,8 @@ function [ output, options ] = Fourier( varargin )
 %   - If 'opts' is not provided, the dialog is shown to collect them.
 %   - Supports windowing functions like Hanning, Hamming, Bartlett, etc.
 %   - Computes the Fourier transform for each segment of the input data.
-%   - Per-segment normalization ('norm' below) always compares the windowed
-%     signal's variance against the unwindowed signal's, unconditionally.
+%   - A channel rejected in a segment (NaN) is blank there; the others are not
+%     affected.
 %
 %   Example:
 %   --------
@@ -90,11 +93,11 @@ function [ output, options ] = Fourier( varargin )
 %         TOOLBOX OR OWN CODE. The transform is MATLAB's fft and the windows
 %         are the Signal Processing Toolbox's (TransTools.WindowByName).
 %         EEGLAB's spectopo gives a Welch spectrum in dB and FieldTrip's
-%         ft_freqanalysis('mtmfft') a power spectrum; neither offers the
-%         amplitude outputs that reproduce BrainVision Analyzer's (Volt and
-%         the rest, kept for continuity with analyses made there), nor the
-%         complex output that lets Average form an evoked spectrum. The
-%         calibrated output, PSD, is the quantity FieldTrip computes:
+%         ft_freqanalysis('mtmfft') a power spectrum, or complex coefficients
+%         with cfg.output = 'fourier'; neither has the amplitude outputs on
+%         BrainVision Analyzer's documented scale (Volt and the rest, kept
+%         for continuity with analyses made there). The calibrated output,
+%         PSD, is the power FieldTrip computes, per hertz instead of per bin:
 %         FieldTripReferenceTest holds it to ft_freqanalysis to 1e-15.
 %
 %   See also: fft, TransTools.BusyGate
@@ -106,13 +109,6 @@ function [ output, options ] = Fourier( varargin )
 %
 %   Contact: m.m.span@rug.nl
 
-% Fourier was, historically, the one transformation with no such check --
-% a no-argument call fell through both branches below (options never
-% assigned) and only failed later, at `input = varargin{1}`, with a raw
-% "index exceeds array bounds" instead of the app's usual friendly
-% "Problem in <Name>: ..." message every other transformation gives. Now
-% goes through the same TransTools.InitGuard every other transformation
-% (that takes options at all) uses.
 [options, interactive] = TransTools.InitGuard(nargin, 'Alakazam:Fourier', varargin{2:end});
 
 if interactive
@@ -182,27 +178,28 @@ end
 %
 % total length of 'fullwin' must match the datalength
 sizeofwin  = floor((options.Window_Length/100) * nsamp);
-% this is the number of samples the window is unequal to 1. Both begin and
-% end. if it is uneven it mus be made even. This is done by adding one.
-if (mod(sizeofwin,2)) 
+% The number of samples the window differs from 1, half at each end, so it
+% must be even.
+if (mod(sizeofwin,2))
     sizeofwin=sizeofwin+1; 
 end
-% the number of samples that are 'unchanged' by the window is 'the rest'
+% The rest of the samples are left unchanged by the window.
 additional = zeros(nsamp - sizeofwin,1)+1;
 
 prev = TransTools.WindowByName(options.Window, sizeofwin);
 
 fullwin = [prev(1:floor(length(prev)/2)); additional; prev(floor(length(prev)/2+1):end)]';
 fullwin = fullwin(1:nsamp);
+corrected = fullwin / rms(fullwin);      % the taper's correction, see the header
 
 %--------------------------------------------------------------------------
 % THE FFT LENGTH. Max: the segment's own length, padded to a power of two.
 % Other: the length that gives the requested spacing, but never shorter than
 % the segment. fft(x, NFFT) with NFFT below the segment's length transforms
 % only its first NFFT samples, so a spacing coarser than the segment's own
-% silently dropped the rest of every segment (at 200 Hz, a 1 s segment and
-% 2 Hz, 72 of its 200 samples; manual issue M9). Such a spacing is padded up
-% to the segment's own instead, which is then the same as Max.
+% would silently drop the rest of every segment (at 200 Hz, a 1 s segment
+% and 2 Hz, 72 of its 200 samples). Such a spacing is padded up to the
+% segment's own instead, which is then the same as Max.
 NFFT = 2^nextpow2(nsamp);
 if strcmpi(options.Resolution, 'Other')
     NFFT = max(NFFT, 2^nextpow2(floor(input.srate/options.ResVal)));
@@ -226,55 +223,13 @@ rotation = exp(-1i * 2 * pi * (0:NFFT - 1) * input.srate / NFFT * firstSampleTim
 for seg = 1:nseg
         TransTools.BusyGate('progress', seg/nseg);
 
-        % A CHANNEL REJECTED IN THIS SEGMENT STAYS OUT OF THE RATIO. Its NaN made
-        % the ratio NaN, and so every channel's spectrum in the segment, though
-        % rejection is meant to take out that channel alone.
-        intactChannels = all(isfinite(input.data(:,:,seg)), 2);
-        if any(intactChannels)
-            vunw = var(input.data(intactChannels,:,seg));
-            vwin = var(fullwin.*input.data(intactChannels,:,seg));
-            norm = vunw/vwin;
-        else
-            norm = NaN;     % the whole segment is rejected, and stays NaN
-        end
-        
-        corrwin = repmat(fullwin ./ norm, nchan,1);
-
-        % The complex spectrum is the base quantity: every Output is a
-        % fixed transform of it (Volt is its magnitude, BVA CORRECT --
-        % verified against BrainVision Analyzer's own output; Power and the
-        % two densities follow from that). So it is computed once per
-        % segment and reshaped per Output, rather than the same fft() call
-        % repeated under near-identical branches that each recompute it
-        % while only one ever runs, options.Output being a single fixed
-        % string.
-        %
-        % 'Complex' is simply this quantity before abs() is taken, which is
-        % why it costs nothing to offer: the phase was always computed here
-        % and then thrown away.
         if strcmpi(options.Output, 'PSD')
-            % CALIBRATED WELCH PERIODOGRAM, in units^2/Hz, and deliberately
-            % NOT routed through corrwin above. Two things make the older
-            % outputs uncalibrated, and this branch avoids both.
-            %
-            % First, the fold. FullSpectrum doubles the AMPLITUDE, so
-            % squaring it for Power multiplies the one-sided power by 4
-            % where the fold calls for 2; with FullSpectrum off it is 2x too
-            % small instead. Measured against a signal of known variance,
-            % the integral came out at exactly 2.0015x and 0.5004x. Doubling
-            % power directly, and leaving DC and Nyquist alone because they
-            % have no mirror partner, is what makes the integral land on 1.
-            %
-            % Second, the window. Dividing by sum(w.^2) is the standard
-            % Welch normalisation and removes the taper's effect on total
-            % power. The corrwin path instead divides the window by a ratio
-            % of variances taken from the segment's OWN data, which makes
-            % the transform non-linear (mean(Fourier) and Fourier(mean)
-            % differ by 15% under a Hanning taper, and agree to 5e-16
-            % untapered) and leaves the scale depending on the signal.
-            %
-            % FullSpectrum is ignored here: a PSD is one-sided by
-            % definition, so there is no second convention to offer.
+            % CALIBRATED WELCH PERIODOGRAM, in units^2/Hz. The fold doubles
+            % the POWER, and leaves DC and Nyquist alone because they have no
+            % mirror partner, so the integral over frequency is the mean
+            % square. (FullSpectrum doubles the amplitude, which is four times
+            % the power.) FullSpectrum is ignored: a PSD is one-sided by
+            % definition.
             Xw = fft(fullwin .* input.data(:,:,seg), NFFT, 2);
             P  = (abs(Xw) .^ 2) ./ (input.srate * sum(fullwin .^ 2));
             P(:, 2:NFFT/2) = 2 * P(:, 2:NFFT/2);
@@ -282,15 +237,11 @@ for seg = 1:nseg
             continue;
         end
 
-        % Along the rows (dimension 2), with no transposes. The transform
-        % used to be written fft(x', NFFT)', and ' is the CONJUGATE
-        % transpose: on the complex result it stored conj(X), so every
-        % 'Complex' phase had the wrong sign (the magnitudes, being abs(),
-        % never showed it). The phase is that of exp(-i*2*pi*f*t) with t the
-        % dataset's own time: from the event in an epoch, as in SpectralMeasure
-        % and FieldTrip. It used to be counted from the segment's first sample,
-        % which moved it by 2*pi*f times the prestimulus interval.
-        spec = fs * fft(corrwin .* input.data(:,:,seg), NFFT, 2) / nsamp;
+        % The complex spectrum, of which every other output is a fixed
+        % transform. Its phase is that of exp(-i*2*pi*f*t) with t the dataset's
+        % own time: from the event in an epoch, as in SpectralMeasure and
+        % FieldTrip.
+        spec = fs * fft(corrected .* input.data(:,:,seg), NFFT, 2) / nsamp;
         switch lower(options.Output)
             case 'complex'
                 data(:,:,seg) = spec .* rotation;
@@ -307,6 +258,7 @@ end
 
 output.data = gather(data(:,1:NFFT/2+1,:));
 output.pnts = NFFT/2+1;
+end
 
 function t0 = firstSampleTime(input, nsamp)
 %FIRSTSAMPLETIME  The time of the segment's first sample, in seconds: an epoch's
@@ -321,6 +273,7 @@ function t0 = firstSampleTime(input, nsamp)
     if ~strcmpi(char(string(TransTools.FieldOr(input, 'DataFormat', ''))), 'CONTINUOUS')
         t0 = t0 / 1000;
     end
+end
 
 function tf = toLogical(v)
 %TOLOGICAL  Coerce a stored FullSpectrum value to logical, tolerating an
@@ -331,4 +284,5 @@ elseif isnumeric(v)
     tf = v ~= 0;
 else
     tf = any(strcmpi(char(string(v)), {'on', 'true', 'yes', '1'}));
+end
 end

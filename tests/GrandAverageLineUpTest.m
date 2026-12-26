@@ -11,6 +11,7 @@ classdef GrandAverageLineUpTest < matlab.unittest.TestCase
     methods (TestClassSetup)
         function addSourceToPath(testCase)
             root = fileparts(fileparts(mfilename('fullpath')));
+            testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'src', 'Transformations')));
             testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root, 'src')));
         end
     end
@@ -94,6 +95,21 @@ classdef GrandAverageLineUpTest < matlab.unittest.TestCase
             r = GrandAverage(testCase.files({a, b}), false);
             testCase.verifyTrue(isnan(r.ersp(1, 1, 1, 1)));
             testCase.verifyFalse(isnan(r.ersp(2, 1, 1, 1)));
+        end
+
+        function mapsWithOneBinAreAveraged(testCase)
+        %   MATLAB drops a last dimension of one, so a map of one bin has three.
+            for field = {'ersp', 'coherence'}
+                a = mapSubject();
+                a.bindesc = a.bindesc(1);
+                map = a.ersp(:, :, :, 1);
+                a = rmfield(a, 'ersp');
+                a.(field{1}) = map;
+                b = a;
+                b.(field{1}) = map + 2;
+                r = GrandAverage(testCase.files({a, b}), false);
+                testCase.verifyEqual(r.(field{1}), map + 1, 'AbsTol', 1e-12, field{1});
+            end
         end
 
         function mapsWithDifferentFrequenciesAreRefused(testCase)

@@ -3,7 +3,9 @@ function stat = runMontecarlo(cfg, timelocks, workers)
 %   split across parallel workers.
 %
 %   STAT = runMontecarlo(CFG, TIMELOCKS, WORKERS). With WORKERS <= 1 this is
-%   a plain call and nothing below applies.
+%   a plain call and nothing below applies. Nor does it for an exhaustive run
+%   (cfg.numrandomization = 'all'), which is one fixed set of relabellings and
+%   at most a thousand or two of them.
 %
 %   WHY THIS IS STATISTICALLY THE SAME TEST, not an approximation of it. A
 %   Monte Carlo permutation test draws N independent random relabellings
@@ -37,7 +39,7 @@ function stat = runMontecarlo(cfg, timelocks, workers)
 %   automatically.
 %
 %   See also SOURCECLUSTERSTATS, CLUSTERSTATS.TFCESTATFUN.
-    if nargin < 3 || isempty(workers) || workers <= 1
+    if nargin < 3 || isempty(workers) || workers <= 1 || ~isnumeric(cfg.numrandomization)
         stat = ft_timelockstatistics(cfg, timelocks{:});
         return;
     end

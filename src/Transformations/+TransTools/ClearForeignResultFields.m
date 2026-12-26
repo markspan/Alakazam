@@ -18,15 +18,13 @@ function EEG = ClearForeignResultFields(EEG, varargin)
 %   pattern, checked in that order. Every one of these transformations does
 %   EEG = input, then adds only its own field(s) -- so chaining one onto
 %   another's result (an entirely normal workflow: they all just need
-%   EPOCHED data, most with a reference channel) used to leave the final
+%   EPOCHED data, most with a reference channel) would leave the final
 %   struct carrying BOTH transformations' fields. Since the check is
 %   evaluated top to bottom and stops at the first match, a result left
 %   carrying an EARLIER-checked sibling's stale, non-empty field renders
-%   with that sibling's view instead of its own -- reported directly for
-%   CoherenceMap/CoherenceTopography: "coherence map and coherence
-%   topography look to give the same plots." See CoherenceChainingTest.m
-%   for that specific case, and the *ChainingTest.m files alongside it for
-%   the others this was found to also reach.
+%   with that sibling's view instead of its own: a coherence topography, say,
+%   as a coherence map. See CoherenceChainingTest.m and the *ChainingTest.m
+%   files alongside it.
 %
 %   Only a transformation checked EARLIER in plotEpoched's elseif chain than
 %   the caller needs clearing here: the caller's own id always matches its

@@ -26,9 +26,7 @@ function [EEG, opts] = Baseline(input, varargin)
 %   because it is one mean and one subtraction over Alakazam's own data
 %   layout. EEGLAB's pop_rmbase takes the samples inside the window instead
 %   and refuses a window reaching past the epoch, so it would differ by a
-%   sample wherever a window's ends fall between samples. This used to take
-%   the sample at or before each end, one sample earlier than FieldTrip and
-%   ERPLAB for a window starting between samples.
+%   sample wherever a window's ends fall between samples.
 
 [opts, interactive] = TransTools.InitGuard(nargin, 'Alakazam:Baseline', varargin{:});
 

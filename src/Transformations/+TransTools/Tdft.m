@@ -36,8 +36,8 @@ function X = Tdft(V, f, t, tapers)
     index = f * nsamp * dt + 1;          % goertzel's (fractional) DFT index
     rotation = exp(-1i * 2 * pi * f * t(1));
     % A REJECTED TRIAL IS NaN, and goertzel refuses non-finite input, so only
-    % the intact columns are transformed; a column with any NaN stays NaN, as
-    % it did when this was a sum, and the callers' 'omitnan' leaves it out.
+    % the intact columns are transformed; a column with any NaN stays NaN,
+    % and the callers' 'omitnan' leaves it out.
     X = complex(nan(K, nT, class(V)));
     intact = all(isfinite(V), 1);
     if any(intact)

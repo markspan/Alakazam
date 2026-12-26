@@ -36,7 +36,7 @@ function brainPatch = DrawBrainMap(ax, values, chanlocs, mapLimit, mesh, brainPa
 %   to each electrode and each mesh vertex, rather than flat Euclidean
 %   distance, since both point sets sit roughly on concentric spherical
 %   shells around the head centre. This is NOT topoplot.m's biharmonic
-%   spherical spline (DrawScalpMap's own 'v4' griddata), nor a port of
+%   spline on the flat head (DrawScalpMap's own 'v4' griddata), nor a port of
 %   EEGLAB's headplot.m (which needs its own precomputed .spl file per
 %   montage/mesh pair, out of scope for an 81,924-vertex mesh headplot was
 %   never set up for) -- a simpler, direct approximation. Smooth, and

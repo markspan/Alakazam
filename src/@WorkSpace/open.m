@@ -35,11 +35,8 @@ function open(this,~,~)
                 'exist on this computer, or "Edit WorkSpace" to point the ', ...
                 'Raw, Cache and Exports directories at valid local folders.\n\n', ...
                 '(%s)'], dirPath, reason);
-            % LEGACY-JAVA-GUI: msgbox is a classic Java/AWT dialog, not a
-            % uifigure -- see migration.md's "old-style Java-based
-            % graphics" checklist.
-            uiwait(msgbox(explanation, ...
-                'Alakazam: workspace directory problem', 'warn', 'modal'));
+            uiwait(infoDialog(explanation, ...
+                'Alakazam: workspace directory problem', 'warning'));
             return;
         end
     end
@@ -50,9 +47,8 @@ function open(this,~,~)
     % why: RawDirectory is not guaranteed to end in a path separator.
     %
     % A recording that cannot be read is set aside and reported, together
-    % with the others, once everything readable is open. One unreadable file
-    % used to stop the whole workspace from opening, which is the wrong
-    % price for a single bad file among forty good ones.
+    % with the others, once everything readable is open: a single bad file
+    % among forty good ones must not keep the workspace closed.
     unreadable = {};
     for format = rawFormats()
         for e = 1:numel(format.extensions)

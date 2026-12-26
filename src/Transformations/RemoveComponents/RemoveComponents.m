@@ -18,7 +18,7 @@ function [EEG, opts] = RemoveComponents(input, varargin)
 %   epoched data alike; segmenting first is not required.
 %
 %   Because the chosen component numbers are specific to one ICA
-%   decomposition (ICA is not deterministic across runs), this transform is
+%   decomposition, and another dataset has another, this transform is
 %   inspection-driven and is not registered as recalculable: the stored
 %   options record which components were removed for provenance, and a compute
 %   pass subtracts them from whatever decomposition the dataset then carries.
@@ -28,6 +28,7 @@ function [EEG, opts] = RemoveComponents(input, varargin)
 %     [EEG, opts] = RemoveComponents(input, opts)  % subtract opts.components
 [opts, interactive] = TransTools.InitGuard(nargin, 'Alakazam:RemoveComponents', varargin{:});
 
+TransTools.RefuseAverage(input, 'RemoveComponents');
 EEG = ensureDecomposition(input);
 
 if interactive
@@ -44,12 +45,12 @@ if interactive
     % An equivalent dipole per component, for its residual variance: a
     % physical criterion independent of ICLabel's classifier, and most
     % informative where the two disagree. Only on the interactive path,
-    % because it costs seconds per component and nothing but the selector
-    % reads it. See ComponentDipoles for why a dipole fit is the right
-    % question to ask of a component and the wrong one to ask of an ERP.
-    rv = ComponentDipoles(EEG);
+    % because it takes some seconds and nothing but the selector reads it. See
+    % ComponentDipoles for why a dipole fit is the right question to ask of a
+    % component and the wrong one to ask of an ERP.
+    [rv, whyNoDipoles] = ComponentDipoles(EEG);
 
-    [removed, ok] = RemoveComponentsDialog(icl, EEG.icawinv, dispLocs, EEG.icaact, EEG.srate, rv);
+    [removed, ok] = RemoveComponentsDialog(icl, EEG.icawinv, dispLocs, EEG.icaact, EEG.srate, rv, whyNoDipoles);
     if ~ok
         EEG = [];   % cancelled -- no node, no compute
         opts = [];   % the contract is two outputs; both must be assigned
@@ -81,6 +82,7 @@ EEG.etc.alz.manualICA = struct( ...
     'removed',     opts.components(:)', ...
     'nRemoved',    numel(opts.components), ...
     'nComponents', nComponents, ...
+    'channels',    {{EEG.chanlocs(EEG.icachansind).labels}}, ...
     'decomposition', struct('icaweights', EEG.icaweights, 'icasphere', EEG.icasphere, ...
         'icawinv', EEG.icawinv, 'icachansind', EEG.icachansind, 'icatype', icaTypeOf(EEG)));
 
@@ -147,23 +149,12 @@ function EEG = ensureDecomposition(input)
     end
 
     eegOnly = pop_select(EEG, 'channel', eegIdx);
-    % Always give pop_runica an explicit algorithm so it runs headless: with
-    % no options it opens EEGLAB's own ICA GUI. ICA needs no epoching -- runica
-    % decomposes continuous and epoched data alike (epoched data is just
-    % reshaped to 2-D internally), so nothing here requires segmented data.
-    % Wrapped because runica seeds itself with the legacy rand('state', ...)
-    % syntax, which leaves the whole session unable to call rng(). See
-    % TransTools.WithRestoredRng.
-    if ~isempty(which('fastica'))
-        icaType = 'fastica';
-        eegOnly = TransTools.WithRestoredRng(@() pop_runica(eegOnly, 'icatype', 'fastica'));
-    else
-        icaType = 'runica';
-        eegOnly = TransTools.WithRestoredRng(@() ...
-            pop_runica(eegOnly, 'icatype', 'runica', 'extended', 1));
-    end
-    eegOnly = iclabel(eegOnly, TransTools.IclabelNetwork());
-    EEG.etc.alz.icaType = icaType;   % which algorithm, for the record below
+    % Decomposed as AutoEyeICA decomposes it: as many components as the data
+    % have dimensions, from a fixed seed.
+    plan = TransTools.IcaPlan(eegOnly.data);
+    eegOnly = TransTools.RunIca(eegOnly, plan);
+    eegOnly = TransTools.ClassifyComponents(eegOnly);
+    EEG.etc.alz.icaType = plan.icatype;   % which algorithm, for the record below
 
     EEG.icaweights  = eegOnly.icaweights;
     EEG.icasphere   = eegOnly.icasphere;
@@ -192,6 +183,6 @@ function EEG = classifyOnSubset(EEG)
     eegOnly.icachansind = 1:numel(EEG.icachansind);
     eegOnly.icaact      = [];
     eegOnly = eeg_checkset(eegOnly);
-    eegOnly = iclabel(eegOnly, TransTools.IclabelNetwork());
+    eegOnly = TransTools.ClassifyComponents(eegOnly);
     EEG.etc.ic_classification = eegOnly.etc.ic_classification;
 end

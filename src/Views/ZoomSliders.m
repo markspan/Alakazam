@@ -6,11 +6,6 @@ classdef ZoomSliders < handle
 %   view's own: the channel and bin are dropdowns above it, stepped by the
 %   keys too, and the axes toolbar pans.
 %
-%   It used to be ZoomPanButtons, which also built a row of channel-step,
-%   pan and bin-step buttons with a channel dropdown squeezed in at its end.
-%   Both views moved their choices into dropdowns above the plot, as the
-%   other views have them, which left the sliders alone.
-%
 %   THE X AXIS IS OWNED HERE. The zoom is a fraction of the frequency range
 %   up to Nyquist, fixed for the view's whole life, so it is applied to the
 %   axes directly and never touched by the view's own redraw. It is

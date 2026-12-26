@@ -46,7 +46,7 @@ function context = EpochNeighbours(events, zeroSamples, srate, windowMs, zeroLat
     end
     types = arrayfun(@(e) char(string(e.type)), events, 'UniformOutput', false);
     latency = double([events.latency]);
-    keep = ~strcmpi(types, 'boundary');
+    keep = ~TransTools.IsBoundary(events);
     types = types(keep);
     latency = latency(keep);
     context.types = unique(types, 'stable');
